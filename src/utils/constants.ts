@@ -106,3 +106,6 @@ export const COMET = {
 
 // Halo around the trail: a small blurred copy of it, drawn underneath.
 export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 3 } as const;
+
+// Output gain before the limiter. Without it the app plays far below other apps.
+export const OUTPUT_DRIVE = 5;

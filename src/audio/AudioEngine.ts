@@ -13,7 +13,8 @@ import {
   TRAIL,
   SIZE,
   REVERB,
-  ECHO
+  ECHO,
+  OUTPUT_DRIVE
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -191,7 +192,7 @@ export class AudioEngine {
   }
 
   private outputLevel(): number {
-    return this.masterVolume * this.sizeLevel;
+    return this.masterVolume * this.sizeLevel * OUTPUT_DRIVE;
   }
 
   private applyOutputLevel(): void {
