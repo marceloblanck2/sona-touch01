@@ -32,6 +32,9 @@ export interface AudioMappings {
   y: 'none' | 'frequency' | 'filter' | 'harmonics' | 'amplitude' | 'pan';
 }
 
+export type TonalAxis = 'x' | 'y';
+export type ExpressionMode = 'pan' | 'intensity' | 'delay';
+
 // Formant frequencies for vowel sounds (Hz)
 const VOWEL_FORMANTS = {
   O: { f: [380, 750, 2400], q: [6, 5, 4], gain: [1, 0.35, 0.15] },
@@ -63,6 +66,8 @@ export class AudioEngine {
     warmth: 0.5,
   };
   private mappings: AudioMappings = { x: 'frequency', y: 'filter' };
+  private tonalAxis: TonalAxis = 'y';
+  private expressionMode: ExpressionMode = 'pan';
   private gridMode: 'grid' | 'flow' = 'grid';
   private isInitialized = false;
   private activePointers: Set<number> = new Set();
@@ -162,6 +167,39 @@ export class AudioEngine {
     this.mappings = mappings;
   }
 
+  setTonalAxis(axis: TonalAxis): void {
+    this.tonalAxis = axis;
+  }
+
+  getTonalAxis(): TonalAxis {
+    return this.tonalAxis;
+  }
+
+  setExpressionMode(mode: ExpressionMode): void {
+    this.expressionMode = mode;
+  }
+
+  getExpressionMode(): ExpressionMode {
+    return this.expressionMode;
+  }
+
+  private getTonalAndExpressionValues(x: number, y: number): {
+    tonalValue: number;
+    expressionValue: number;
+  } {
+    if (this.tonalAxis === 'x') {
+      return {
+        tonalValue: x,
+        expressionValue: 1 - y,
+      };
+    }
+
+    return {
+      tonalValue: 1 - y,
+      expressionValue: x,
+    };
+  }
+
   setTonalField(field: TonalField | null): void {
     this.tonalField = field;
 
@@ -243,17 +281,18 @@ export class AudioEngine {
       return null;
     }
 
-    // 1. Compute raw frequency from X position via note index
-    //    (matches updateVoiceFromXY frequency mapping)
-    const value = x; // X is the pad axis where frequency lives by default
-    const index = value * (this.scaleNotes.length - 1);
+    // 1. Compute raw frequency from the tonal axis via note index.
+    //    The tonal axis is configurable (default Y); the other axis carries expression.
+    const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
+
+    const index = tonalValue * (this.scaleNotes.length - 1);
     const lo = Math.floor(index);
     const hi = Math.min(lo + 1, this.scaleNotes.length - 1);
     const t = index - lo;
     const rawFreq = this.scaleNotes[lo].freq + (this.scaleNotes[hi].freq - this.scaleNotes[lo].freq) * t;
 
-    // 2. Resolve via gravity
-    const resolved = resolveNote(rawFreq, this.scaleNotes, y);
+    // 2. Resolve via gravity (the expression axis sets the tension)
+    const resolved = resolveNote(rawFreq, this.scaleNotes, expressionValue);
     if (!resolved) {
       this.resolvedStates.delete(touchId);
       return null;
@@ -288,8 +327,8 @@ export class AudioEngine {
     const totalSpan = Math.max(this.scaleNotes.length - 1, 1);
     const scaleDegreeNormalized = noteIndex / totalSpan;
 
-    // 5. yEnergy: Y baixo = energia alta (Y=0 top, Y=1 bottom in pad coords)
-    const yEnergy = 1 - y;
+    // 5. Energy follows the expression axis (X when the tonal axis is Y)
+    const yEnergy = expressionValue;
 
     // 6. Build ResolvedState
     const state = buildResolvedState({
@@ -519,14 +558,25 @@ export class AudioEngine {
       panner.pan.setValueAtTime((x - 0.5) * 2, this.audioContext.currentTime);
     }
 
+    const delayNode = this.audioContext.createDelay(1.0);
+    delayNode.delayTime.setValueAtTime(0.18, this.audioContext.currentTime);
+
+    const delayGain = this.audioContext.createGain();
+    delayGain.gain.setValueAtTime(0, this.audioContext.currentTime);
+
     filter.connect(voiceGain);
 
     if (panner) {
       voiceGain.connect(panner);
+      delayGain.connect(panner);
       panner.connect(this.masterGain);
     } else {
       voiceGain.connect(this.masterGain);
+      delayGain.connect(this.masterGain);
     }
+
+    voiceGain.connect(delayNode);
+    delayNode.connect(delayGain);
 
     oscillators.forEach(osc => osc.start());
     noiseSource.start();
@@ -561,6 +611,9 @@ export class AudioEngine {
       currentFrequency: this.synestheticParams.frequency,
       currentAmplitude: 0.25,
     };
+
+    voice.delayNode = delayNode;
+    voice.delayGain = delayGain;
 
     VoiceManager.addVoice(touchId, voice);
 
@@ -652,7 +705,10 @@ export class AudioEngine {
   private updateVoiceFromXY(voice: Voice, x: number, y: number): void {
     if (!this.audioContext || !voice.isActive) return;
 
-    if (voice.panner) {
+    const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
+    const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
+
+    if (voice.panner && !tonalModeActive) {
       voice.panner.pan.setTargetAtTime(
         (x - 0.5) * 2,
         this.audioContext.currentTime,
@@ -660,9 +716,13 @@ export class AudioEngine {
       );
     }
 
-    const yIntensity = 1 - y;
+    const expressiveIntensity =
+      tonalModeActive && this.expressionMode === 'intensity'
+        ? expressionValue
+        : 1 - y;
+
     const velocityBoost = Math.min(voice.velocity * 0.35, 0.2);
-    const newIntensity = Math.max(0, Math.min(1, yIntensity * 0.65 + velocityBoost + 0.1));
+    const newIntensity = Math.max(0, Math.min(1, expressiveIntensity * 0.65 + velocityBoost + 0.1));
 
     voice.intensity = voice.intensity + (newIntensity - voice.intensity) * 0.08;
 
@@ -722,7 +782,7 @@ export class AudioEngine {
           break;
         }
 
-        case 'filter':
+        case 'filter': {
           const filterFreq = 300 + value * 6000 * this.synestheticParams.filterBrightness;
           voice.filter.frequency.setTargetAtTime(
             filterFreq,
@@ -730,8 +790,9 @@ export class AudioEngine {
             RHYTHM.FAST
           );
           break;
+        }
 
-        case 'harmonics':
+        case 'harmonics': {
           if (voice.formantGains) {
             voice.formantGains.forEach((gain, i) => {
               const baseGain = [1, 0.6, 0.35][i] || 0.5;
@@ -744,8 +805,9 @@ export class AudioEngine {
             });
           }
           break;
+        }
 
-        case 'amplitude':
+        case 'amplitude': {
           voice.currentAmplitude = value;
           voice.masterGain.gain.setTargetAtTime(
             value * VOICE_PEAK_GAIN * 1.6,
@@ -753,16 +815,66 @@ export class AudioEngine {
             RHYTHM.FAST
           );
           break;
+        }
 
-        case 'pan':
-          voice.panner.pan.setTargetAtTime(
-            (value - 0.5) * 2,
-            this.audioContext!.currentTime,
-            RHYTHM.FAST
-          );
+        case 'pan': {
+          if (voice.panner) {
+            voice.panner.pan.setTargetAtTime(
+              (value - 0.5) * 2,
+              this.audioContext!.currentTime,
+              RHYTHM.FAST
+            );
+          }
           break;
+        }
       }
     };
+
+    if (tonalModeActive) {
+      applyMapping('frequency', tonalValue);
+
+      const delayGain = voice.delayGain;
+
+      if (voice.panner) {
+        const panValue = this.expressionMode === 'pan'
+          ? (expressionValue - 0.5) * 2
+          : 0;
+
+        voice.panner.pan.setTargetAtTime(
+          panValue,
+          this.audioContext.currentTime,
+          RHYTHM.FAST
+        );
+      }
+
+      if (this.expressionMode === 'intensity') {
+        voice.masterGain.gain.setTargetAtTime(
+          expressionValue * VOICE_PEAK_GAIN * 1.6,
+          this.audioContext.currentTime,
+          RHYTHM.FAST
+        );
+      } else {
+        voice.masterGain.gain.setTargetAtTime(
+          voice.intensity * VOICE_PEAK_GAIN,
+          this.audioContext.currentTime,
+          RHYTHM.FAST
+        );
+      }
+
+      if (delayGain) {
+        const delayMix = this.expressionMode === 'delay'
+          ? expressionValue * 0.45
+          : 0;
+
+        delayGain.gain.setTargetAtTime(
+          delayMix,
+          this.audioContext.currentTime,
+          RHYTHM.FAST
+        );
+      }
+
+      return;
+    }
 
     if (this.mappings.x !== 'none') applyMapping(this.mappings.x, x);
     if (this.mappings.y !== 'none') applyMapping(this.mappings.y, 1 - y);

@@ -11,17 +11,29 @@ interface TouchPoint {
   y: number;
 }
 
+interface ResolvedVisualState {
+  hue?: number;
+  saturation?: number;
+  lightness?: number;
+  scale?: number;
+  glow?: number;
+}
+
 interface XYPadProps {
   gridMode: GridMode;
   color: HSLColor;
   trailDuration: number;
   glowSize: number;
+  hueRange?: [number, number];
   getVoiceColor?: (touchId: number) => { h: number; s: number; l: number } | null;
+  getResolvedState?: (touchId: number) => ResolvedVisualState | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
   onTouchEnd: (id: number) => void;
   onInteractionStart: () => void;
   isFullscreen?: boolean;
+  noteMarkers?: Array<{ position: number; role: string; weight: number }>;
+  frequencyAxis?: 'x' | 'y';
   onAdjustGlow?: (delta: number) => void;
   onAdjustTrail?: (delta: number) => void;
   onAdjustVolume?: (delta: number) => void;
@@ -64,7 +76,6 @@ const mapRange = (
 };
 
 const remapHueToControlledSpectrum = (hue: number): number => {
-  // Pass through — hue already mapped by frequencyToHue (wave-to-wave correspondence)
   return ((hue % 360) + 360) % 360;
 };
 
@@ -81,12 +92,16 @@ export const XYPad: React.FC<XYPadProps> = ({
   color,
   trailDuration,
   glowSize,
+  hueRange = [0, 270],
   getVoiceColor,
+  getResolvedState,
   onTouchStart,
   onTouchMove,
   onTouchEnd,
   onInteractionStart,
   isFullscreen = false,
+  noteMarkers = [],
+  frequencyAxis = 'x',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -176,9 +191,9 @@ export const XYPad: React.FC<XYPadProps> = ({
   const getFallbackVisualColor = useCallback((x: number, y: number, speed: number): GestureColorState => {
     const normalizedSpeed = clamp(speed * 8, 0, 1);
 
-    const hueBase = mapRange(x, 0, 1, 0, 270);  // wave-to-wave: red→violet
+    const hueBase = hueRange[0] + x * (hueRange[1] - hueRange[0]);
     const hueDrift = mapRange(normalizedSpeed, 0, 1, -5, 10);
-    const hue = clamp(hueBase + hueDrift, 0, 270);
+    const hue = hueBase + hueDrift;
 
     const saturation = clamp(
       mapRange(y, 1, 0, 62, 94) + normalizedSpeed * 6,
@@ -193,10 +208,25 @@ export const XYPad: React.FC<XYPadProps> = ({
     );
 
     return { hue, saturation, lightness };
-  }, []);
+  }, [hueRange]);
 
   const getVisualColorForPointer = useCallback((pointerId: number, x: number, y: number, speed: number) => {
     const fallback = getFallbackVisualColor(x, y, speed);
+    const resolved = getResolvedState ? getResolvedState(pointerId) : null;
+
+    if (
+      resolved &&
+      typeof resolved.hue === 'number' &&
+      typeof resolved.saturation === 'number' &&
+      typeof resolved.lightness === 'number'
+    ) {
+      return {
+        hue: remapHueToControlledSpectrum(resolved.hue),
+        saturation: clamp(resolved.saturation, 40, 98),
+        lightness: clamp(resolved.lightness, 10, 88),
+      };
+    }
+
     const audioColor = getVoiceColor ? getVoiceColor(pointerId) : null;
 
     if (!audioColor) {
@@ -210,7 +240,7 @@ export const XYPad: React.FC<XYPadProps> = ({
       saturation: clamp(audioColor.s * 0.75 + fallback.saturation * 0.25, 40, 98),
       lightness: clamp(audioColor.l * 0.7 + fallback.lightness * 0.3, 10, 88),
     };
-  }, [getFallbackVisualColor, getVoiceColor]);
+  }, [getFallbackVisualColor, getVoiceColor, getResolvedState]);
 
   const updateGestureColor = useCallback((x: number, y: number, pointerId?: number) => {
     const prevPos = lastPositionRef.current;
@@ -480,6 +510,72 @@ export const XYPad: React.FC<XYPadProps> = ({
     e.stopPropagation();
   }, []);
 
+  const renderNoteMarkers = () => {
+    if (!noteMarkers || noteMarkers.length === 0) return null;
+
+    return (
+      <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 5 }}>
+        {noteMarkers.map((note, i) => {
+          const pct = note.position * 100;
+
+          const roleOpacity: Record<string, number> = {
+            anchor: 0.55,
+            color: 0.35,
+            opening: 0.30,
+            tension: 0.45,
+            shadow: 0.22,
+            motion: 0.15,
+            resolution: 0.38,
+          };
+          const opacity = roleOpacity[note.role] ?? 0.2;
+          const r = note.role === 'anchor' ? 3.5 : note.role === 'tension' ? 3 : 2;
+
+          const hue = hueRange[0] + note.position * (hueRange[1] - hueRange[0]);
+
+          if (frequencyAxis === 'x') {
+            return (
+              <g key={i}>
+                <line
+                  x1={`${pct}%`} y1="0"
+                  x2={`${pct}%`} y2="100%"
+                  stroke={`hsl(${hue} 70% 65%)`}
+                  strokeWidth="0.5"
+                  strokeDasharray={note.role === 'anchor' ? 'none' : '3 6'}
+                  opacity={opacity * 0.6}
+                />
+                <circle
+                  cx={`${pct}%`} cy="50%"
+                  r={r}
+                  fill={`hsl(${hue} 80% 70%)`}
+                  opacity={opacity}
+                />
+              </g>
+            );
+          } else {
+            return (
+              <g key={i}>
+                <line
+                  x1="0" y1={`${pct}%`}
+                  x2="100%" y2={`${pct}%`}
+                  stroke={`hsl(${hue} 70% 65%)`}
+                  strokeWidth="0.5"
+                  strokeDasharray={note.role === 'anchor' ? 'none' : '3 6'}
+                  opacity={opacity * 0.6}
+                />
+                <circle
+                  cx="50%" cy={`${pct}%`}
+                  r={r}
+                  fill={`hsl(${hue} 80% 70%)`}
+                  opacity={opacity}
+                />
+              </g>
+            );
+          }
+        })}
+      </svg>
+    );
+  };
+
   const renderGrid = () => {
     if (gridMode !== 'grid') return null;
 
@@ -527,6 +623,8 @@ export const XYPad: React.FC<XYPadProps> = ({
     return Array.from(touchPoints.values()).map(point => {
       const visual = touchVisualsRef.current.get(point.id);
       const pointColor = visual?.color ?? gestureColorRef.current;
+      const resolved = getResolvedState ? getResolvedState(point.id) : null;
+
       const ageMs = visual ? now - visual.bornAt : 0;
       const timeSinceMoveMs = visual ? now - visual.lastMoveAt : 0;
       const lastSpeed = visual?.lastSpeed ?? 0;
@@ -543,11 +641,30 @@ export const XYPad: React.FC<XYPadProps> = ({
             );
 
       const freqBias = mapRange(point.x, 0, 1, 1.12, 0.88);
-      const scale = Math.max(0.66, 1 + attackBoost + movementBoost - idleShrink);
-      const size = glowSize * 62 * scale * freqBias;
+      const resolvedScale = typeof resolved?.scale === 'number' ? resolved.scale : 1;
+      const resolvedGlow = typeof resolved?.glow === 'number' ? resolved.glow : 0.5;
+
+      // glow do ResolvedState é intensidade, não tamanho bruto
+      const glowMultiplier = 0.85 + resolvedGlow * 0.55;
+
+      const scale = Math.max(
+        0.66,
+        (1 + attackBoost + movementBoost - idleShrink) * resolvedScale
+      );
+
+      const size = glowSize * 62 * scale * freqBias * glowMultiplier;
       const coreSize = size * 0.34;
-      const glowAlpha = clamp(0.30 + attackBoost * 0.34 + movementBoost * 0.28, 0.28, 0.84);
-      const shadowAlpha = clamp(0.32 + attackBoost * 0.38 + movementBoost * 0.32, 0.30, 0.96);
+      const glowAlpha = clamp(
+        0.24 + resolvedGlow * 0.42 + attackBoost * 0.22 + movementBoost * 0.22,
+        0.24,
+        0.90
+      );
+
+      const shadowAlpha = clamp(
+        0.26 + resolvedGlow * 0.48 + attackBoost * 0.24 + movementBoost * 0.24,
+        0.26,
+        0.98
+      );
 
       return (
         <div
@@ -620,6 +737,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     >
       {renderGrid()}
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
+      {renderNoteMarkers()}
       {renderTouchPoints()}
 
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
