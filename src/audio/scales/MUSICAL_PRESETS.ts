@@ -38,28 +38,30 @@ export const MUSICAL_PRESETS: TonalField[] = [
     hueEnd: 260,    // violeta
     visualMode: 'hidden',
   },
+  // The three fields share the tonic (D4 = 288 Hz): only the colour of the scale
+  // changes, so the difference can be heard.
   {
-    id: 'tonal-a-minor',
-    name: 'Lá menor — Melancolia Difusa',
-    emotionalCharacter: 'melancolia difusa, introspecção',
-    rootMidi: 57,    // A3 = 216 Hz — alinhado ao range do engine (216–864 Hz)
+    id: 'tonal-d-major',
+    name: 'Ré maior — Clareza Aberta',
+    emotionalCharacter: 'clareza, leveza, abertura',
+    rootMidi: 62,
     octaves: 4,
-    scaleKey: 'natural_minor',
-    glideTime: 0.04,
-    hueStart: 260,  // violeta
-    hueEnd: 180,    // ciano
+    scaleKey: 'major',
+    glideTime: 0.012,
+    hueStart: 30,   // laranja
+    hueEnd: 140,    // verde
     visualMode: 'hidden',
   },
   {
-    id: 'tonal-c-major',
-    name: 'Dó maior — Clareza Aberta',
-    emotionalCharacter: 'clareza, leveza, abertura',
-    rootMidi: 60,    // C4 = 257 Hz — alinhado ao range do engine
+    id: 'tonal-d-minor',
+    name: 'Ré menor — Melancolia Difusa',
+    emotionalCharacter: 'melancolia difusa, introspecção',
+    rootMidi: 62,
     octaves: 4,
-    scaleKey: 'major',
-    glideTime: 0.04,
-    hueStart: 30,   // laranja
-    hueEnd: 140,    // verde
+    scaleKey: 'natural_minor',
+    glideTime: 0.012,
+    hueStart: 260,  // violeta
+    hueEnd: 180,    // ciano
     visualMode: 'hidden',
   },
   {
@@ -69,7 +71,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
     rootMidi: 62,    // D4 = 288 Hz — alinhado ao range do engine
     octaves: 4,
     scaleKey: 'harmonic_minor',
-    glideTime: 0.05, // slightly slower glide — tensão que resolve devagar
+    glideTime: 0.012,
     hueStart: 0,    // vermelho
     hueEnd: 300,    // magenta/violeta — tensão dramática
     visualMode: 'hidden',

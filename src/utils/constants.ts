@@ -25,15 +25,23 @@ export const PHI_HARMONICS = [
   1 / (PHI * PHI),
 ] as const;
 
-// Grid configurations
-export const GRID_3x3 = 3;
-export const GRID_6x6 = 6;
+// Gesture speed -> timbre. Speed is in pad widths per second.
+export const FLOW = {
+  SPEED_FULL: 1.5,        // speed at which the sound is fully open
+  HARMONICS_MIN: 0.01,    // sawtooth level when still
+  HARMONICS_MAX: 0.18,    // sawtooth level at full speed
+  CUTOFF_MIN_RATIO: 2,    // low-pass cutoff = note frequency x ratio
+  CUTOFF_MAX_RATIO: 10,
+  REST_AFTER_MS: 90,      // no pointer movement for this long = still
+  ATTACK: 0.08,
+  RELEASE: 0.3,
+} as const;
 
-// Zone behaviors based on 3-6-9
-export const ZONE_BEHAVIORS = {
-  HARMONIC_DENSITY: [3, 6, 9, 6, 9, 3, 9, 3, 6], // per zone
-  MODULATION_SPEED: [0.3, 0.6, 0.9, 0.6, 0.9, 0.3, 0.9, 0.3, 0.6],
-  REPETITION_RATE: [3, 6, 9, 3, 6, 9, 3, 6, 9],
+// Locked note: a soft sustained copy of one note, like a pedal
+export const LOCK = {
+  LEVEL: 0.07,
+  ATTACK: 0.15,
+  RELEASE: 0.25,
 } as const;
 
 // Audio mapping options
@@ -64,4 +72,3 @@ export const GESTURE = {
 } as const;
 
 export type MappingOption = typeof MAPPING_OPTIONS[number]['value'];
-export type GridMode = 'grid' | 'flow';

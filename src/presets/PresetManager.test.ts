@@ -7,7 +7,6 @@ function customPresetSettings(): Omit<Preset, 'id' | 'name' | 'description' | 'c
   return {
     mappingX: 'frequency',
     mappingY: 'filter',
-    mode: 'flow',
     color: { h: 10, s: 80, l: 50 }, // vibrant/warm -> deterministic mood
     modulationIntensity: 0.5,
     behavior: { glowSize: 1, trailDuration: 2, motionResponse: 0.5 },

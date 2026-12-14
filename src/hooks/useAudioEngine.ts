@@ -7,11 +7,12 @@ import {
   AudioMappings,
   ResolvedState,
   TonalAxis,
+  Timbre,
   ExpressionMode,
 } from '../audio/AudioEngine';
 import { TonalField } from '../audio/scales/MUSICAL_PRESETS';
 import { HSLColor, colorToAudioParams, applySynthColor } from '../utils/colorUtils';
-import { MappingOption, GridMode } from '../utils/constants';
+import { MappingOption } from '../utils/constants';
 
 export interface TouchPoint {
   id: number;
@@ -27,7 +28,6 @@ export function useAudioEngine() {
   const [mappings, setMappings] = useState<AudioMappings>({ x: 'frequency', y: 'filter' });
   const [tonalAxis, setTonalAxisState] = useState<TonalAxis>('y');
   const [expressionMode, setExpressionModeState] = useState<ExpressionMode>('pan');
-  const [gridMode, setGridMode] = useState<GridMode>('grid');
   const [color, setColor] = useState<HSLColor>({ h: 38, s: 75, l: 55 });
   const [masterVolume, setMasterVolume] = useState(0.5);
   const [waveformData, setWaveformData] = useState<Float32Array>(new Float32Array(0));
@@ -119,12 +119,22 @@ export function useAudioEngine() {
     audioEngine.setExpressionMode(mode);
   }, []);
 
-  const updateGridMode = useCallback((mode: GridMode) => {
+  const [lockedNote, setLockedNote] = useState<string | null>(null);
+
+  const toggleNoteLock = useCallback(() => {
+    setLockedNote(audioEngine.toggleNoteLock());
+  }, []);
+
+  const [timbre, setTimbreState] = useState<Timbre>('current');
+
+  const updateTimbre = useCallback((next: Timbre) => {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
-    audioEngine.setGridMode(mode);
-    setGridMode(mode);
+    audioEngine.setTimbre(next);
+    setTimbreState(next);
+    setLockedNote(null);
     setActiveVoices(0);
+    setResolvedStates(new Map());
   }, []);
 
   const updateColor = useCallback((newColor: HSLColor) => {
@@ -155,6 +165,7 @@ export function useAudioEngine() {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
     audioEngine.stopAllSound();
+    setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
   }, []);
@@ -279,21 +290,16 @@ export function useAudioEngine() {
   const applySettings = useCallback((settings: {
     mappingX: MappingOption;
     mappingY: MappingOption;
-    mode: GridMode;
     color: HSLColor;
   }) => {
     audioEngine.resetAudioState();
+    setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
 
     const newMappings = { x: settings.mappingX, y: settings.mappingY };
     setMappings(newMappings);
     audioEngine.setMappings(newMappings);
-
-    // The engine must follow the mode too; otherwise the screen shows Flow
-    // while the engine keeps running Grid.
-    audioEngine.setGridMode(settings.mode);
-    setGridMode(settings.mode);
 
     setColor(settings.color);
     const params = colorToAudioParams(settings.color);
@@ -324,7 +330,6 @@ export function useAudioEngine() {
     mappings,
     tonalAxis,
     expressionMode,
-    gridMode,
     color,
     masterVolume,
     waveformData,
@@ -332,7 +337,6 @@ export function useAudioEngine() {
     updateMapping,
     updateTonalAxis,
     updateExpressionMode,
-    updateGridMode,
     updateColor,
     updateVolume,
     handleTouchStart,
@@ -340,6 +344,10 @@ export function useAudioEngine() {
     handleTouchEnd,
     applySettings,
     stopAllSound,
+    lockedNote,
+    toggleNoteLock,
+    timbre,
+    updateTimbre,
     getVoiceColor,
     getAverageColor,
     tonalField,

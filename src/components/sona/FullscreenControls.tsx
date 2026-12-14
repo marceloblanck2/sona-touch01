@@ -1,17 +1,15 @@
 import React from 'react';
 import { HSLColor } from '../../utils/colorUtils';
-import { GridMode, MappingOption, MAPPING_OPTIONS } from '../../utils/constants';
+import { MappingOption, MAPPING_OPTIONS } from '../../utils/constants';
 import { Volume2, Brush, Circle, Minimize2 } from 'lucide-react';
 
 interface FullscreenControlsProps {
   color: HSLColor;
-  gridMode: GridMode;
   volume: number;
   trailDuration: number;
   glowSize: number;
   mappingX: MappingOption;
   mappingY: MappingOption;
-  onModeChange: (mode: GridMode) => void;
   onVolumeChange: (v: number) => void;
   onTrailChange: (d: number) => void;
   onSizeChange: (s: number) => void;
@@ -47,13 +45,11 @@ const getClosestStepIndex = (value: number, steps: number[]) => {
 
 export const FullscreenControls: React.FC<FullscreenControlsProps> = ({
   color,
-  gridMode,
   volume,
   trailDuration,
   glowSize,
   mappingX,
   mappingY,
-  onModeChange,
   onVolumeChange,
   onTrailChange,
   onSizeChange,
@@ -210,51 +206,7 @@ export const FullscreenControls: React.FC<FullscreenControlsProps> = ({
         <span>Exit</span>
       </button>
 
-      <div className={`flex gap-2 ${isLandscape ? 'pr-0' : 'pr-16'}`} onPointerDown={stopAll}>
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            stopAll(e);
-            onModeChange('grid');
-          }}
-          className="h-8 px-3 rounded-md text-[11px] font-medium transition-all"
-          style={{
-            background:
-              gridMode === 'grid'
-                ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`
-                : 'hsl(220 15% 12%)',
-            color: gridMode === 'grid' ? accentColor : 'hsl(220 10% 60%)',
-            border:
-              gridMode === 'grid'
-                ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.4)`
-                : '1px solid hsl(220 15% 18%)',
-          }}
-        >
-          Grid
-        </button>
-
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            stopAll(e);
-            onModeChange('flow');
-          }}
-          className="h-8 px-3 rounded-md text-[11px] font-medium transition-all"
-          style={{
-            background:
-              gridMode === 'flow'
-                ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`
-                : 'hsl(220 15% 12%)',
-            color: gridMode === 'flow' ? accentColor : 'hsl(220 10% 60%)',
-            border:
-              gridMode === 'flow'
-                ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.4)`
-                : '1px solid hsl(220 15% 18%)',
-          }}
-        >
-          Flow
-        </button>
-      </div>
+      <div className={`h-8 ${isLandscape ? 'pr-0' : 'pr-16'}`} />
 
       <div className="flex flex-col gap-2 w-full">
         {renderMappingSelect('X', mappingX, onMappingXChange)}

@@ -7,6 +7,7 @@ import { ControlPanel } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
 import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
+import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
@@ -38,7 +39,6 @@ export const SonaPad: React.FC = () => {
     mappings,
     tonalAxis,
     expressionMode,
-    gridMode,
     color,
     masterVolume,
     waveformData,
@@ -46,7 +46,6 @@ export const SonaPad: React.FC = () => {
     updateMapping,
     updateTonalAxis,
     updateExpressionMode,
-    updateGridMode,
     updateColor,
     updateVolume,
     handleTouchStart,
@@ -54,6 +53,10 @@ export const SonaPad: React.FC = () => {
     handleTouchEnd,
     applySettings,
     stopAllSound,
+    lockedNote,
+    toggleNoteLock,
+    timbre,
+    updateTimbre,
     getVoiceColor,
     tonalField,
     updateTonalField,
@@ -66,7 +69,6 @@ export const SonaPad: React.FC = () => {
     applySettings({
       mappingX: 'pan',
       mappingY: 'frequency',
-      mode: 'flow',
       color: { h: 210, s: 60, l: 55 },
     });
 
@@ -75,11 +77,33 @@ export const SonaPad: React.FC = () => {
     updateVolume(glowToVolume(0.75));
   }, [applySettings, updateVolume]);
 
+  // Space bar locks and releases the note
+  useEffect(() => {
+    const isSpaceOutsideFields = (e: KeyboardEvent) =>
+      e.code === 'Space' &&
+      !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select'));
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isSpaceOutsideFields(e)) return;
+      e.preventDefault(); // no page scroll, no click on a focused button
+      if (!e.repeat) toggleNoteLock();
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (isSpaceOutsideFields(e)) e.preventDefault();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [toggleNoteLock]);
+
   const handleLoadPreset = useCallback((preset: Preset) => {
     applySettings({
       mappingX: preset.mappingX,
       mappingY: preset.mappingY,
-      mode: preset.mode,
       color: preset.color,
     });
 
@@ -138,7 +162,6 @@ export const SonaPad: React.FC = () => {
 
         <div className="relative h-full w-full p-1">
           <XYPad
-            gridMode={gridMode}
             color={color}
             trailDuration={trailDuration}
             glowSize={glowSize}
@@ -180,6 +203,7 @@ export const SonaPad: React.FC = () => {
               <Minimize2 size={14} />
               <span>Exit</span>
             </button>
+            <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
           </div>
         </div>
       </div>
@@ -201,6 +225,8 @@ export const SonaPad: React.FC = () => {
         <DebugOverlay />
 
         <Header
+          lockedNote={lockedNote}
+          onToggleLock={toggleNoteLock}
           activeVoices={activeVoices}
           color={color}
           isInitialized={isInitialized}
@@ -231,7 +257,6 @@ export const SonaPad: React.FC = () => {
               </button>
 
               <XYPad
-                gridMode={gridMode}
                 color={color}
                 trailDuration={trailDuration}
                 glowSize={glowSize}
@@ -278,11 +303,12 @@ export const SonaPad: React.FC = () => {
               }}
             >
               <ControlPanel
+                timbre={timbre}
+                onTimbreChange={updateTimbre}
                 mappingX={mappings.x}
                 mappingY={mappings.y}
                 tonalAxis={tonalAxis}
                 expressionMode={expressionMode}
-                mode={gridMode}
                 color={color}
                 volume={masterVolume}
                 trailDuration={trailDuration}
@@ -291,7 +317,6 @@ export const SonaPad: React.FC = () => {
                 onMappingYChange={(v) => updateMapping('y', v)}
                 onTonalAxisChange={updateTonalAxis}
                 onExpressionModeChange={updateExpressionMode}
-                onModeChange={updateGridMode}
                 onColorChange={updateColor}
                 onVolumeChange={updateVolume}
                 onTrailDurationChange={setTrailDuration}
@@ -309,7 +334,6 @@ export const SonaPad: React.FC = () => {
                 currentSettings={{
                   mappingX: mappings.x,
                   mappingY: mappings.y,
-                  mode: gridMode,
                   color,
                 }}
                 onLoadPreset={handleLoadPreset}

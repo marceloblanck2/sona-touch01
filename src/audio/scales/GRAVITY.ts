@@ -79,18 +79,31 @@ export function resolveFrequency(
   return note ? note.freq : rawFreq;
 }
 
+// Smallest band a note can have, before its pull is added.
+const MIN_BAND = 0.5;
+
 /**
- * Blend rawFreq toward resolvedFreq based on gesture velocity.
- * Slow gesture → strong snap to scale.
- * Fast gesture → more continuous / glissando.
- *
- * @param velocity normalized 0-1 (0 = still, 1 = fast)
+ * Band of each note along the tonal axis (0-1). Strong notes get wider bands,
+ * but every note keeps its own, so the whole scale can be played.
  */
-export function applyVelocityModulation(
-  rawFreq: number,
-  resolvedFreq: number,
-  velocity: number
-): number {
-  const snap = 1 - Math.min(velocity, 1);
-  return rawFreq + (resolvedFreq - rawFreq) * snap;
+export function noteBands(scaleNotes: ScaleNote[], y: number): Array<{ start: number; end: number }> {
+  const sizes = scaleNotes.map((note) => MIN_BAND + note.weight * getRoleWeight(note.role, y));
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+
+  let edge = 0;
+  return sizes.map((size) => {
+    const start = edge;
+    edge += size / total;
+    return { start, end: edge };
+  });
+}
+
+/**
+ * The note under a position of the tonal axis. Null without scale notes.
+ */
+export function resolveStep(position: number, scaleNotes: ScaleNote[], y: number): ScaleNote | null {
+  if (scaleNotes.length === 0) return null;
+
+  const index = noteBands(scaleNotes, y).findIndex((band) => position < band.end);
+  return scaleNotes[index === -1 ? scaleNotes.length - 1 : index];
 }

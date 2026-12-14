@@ -8,14 +8,15 @@ import {
   MAX_VOICES,
   RHYTHM,
   PHI_HARMONICS,
-  ZONE_BEHAVIORS
+  FLOW,
+  LOCK
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
 import { LoopManager } from './LoopManager';
 import { SCALES } from './scales/SCALES';
-import { buildScaleFrequencies, ScaleNote } from './scales/TUNING';
-import { resolveNote, applyVelocityModulation } from './scales/GRAVITY';
+import { buildScaleFrequencies, freqToNoteLabel, ScaleNote } from './scales/TUNING';
+import { resolveStep, noteBands } from './scales/GRAVITY';
 import { TonalField, MUSICAL_PRESETS } from './scales/MUSICAL_PRESETS';
 import {
   ResolvedState,
@@ -34,6 +35,9 @@ export interface AudioMappings {
 
 export type TonalAxis = 'x' | 'y';
 export type ExpressionMode = 'pan' | 'intensity' | 'delay';
+// 'pure' is a single sine with nothing else in the path: a reference to tell
+// apart problems of the timbre from problems of the audio output.
+export type Timbre = 'pure' | 'current';
 
 // Formant frequencies for vowel sounds (Hz)
 const VOWEL_FORMANTS = {
@@ -47,6 +51,7 @@ const VOWEL_FORMANTS = {
 const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
+const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -68,9 +73,12 @@ export class AudioEngine {
   private mappings: AudioMappings = { x: 'frequency', y: 'filter' };
   private tonalAxis: TonalAxis = 'y';
   private expressionMode: ExpressionMode = 'pan';
-  private gridMode: 'grid' | 'flow' = 'grid';
   private isInitialized = false;
   private activePointers: Set<number> = new Set();
+  private lock: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
+  private lastPlayedFrequency: number | null = null;
+  private masterVolume = 0.5;
+  private timbre: Timbre = 'current';
 
   // Tonal field
   private tonalField: TonalField | null = null;
@@ -120,7 +128,7 @@ export class AudioEngine {
     VoiceManager.setAudioContext(this.audioContext);
 
     this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(0.5, this.audioContext.currentTime);
+    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -223,6 +231,11 @@ export class AudioEngine {
     this.scaleNotes = buildScaleFrequencies(field.rootMidi, scaleDef, field.octaves, minFreq, maxFreq);
   }
 
+  setTimbre(timbre: Timbre): void {
+    this.stopAllSound();
+    this.timbre = timbre;
+  }
+
   getTonalPresets(): TonalField[] {
     return MUSICAL_PRESETS;
   }
@@ -238,9 +251,9 @@ export class AudioEngine {
 
   getNoteMarkers(): Array<{ position: number; role: string; weight: number }> {
     if (this.scaleNotes.length === 0) return [];
-    const total = this.scaleNotes.length - 1;
+    const bands = noteBands(this.scaleNotes, 0.5);
     return this.scaleNotes.map((note, i) => ({
-      position: total > 0 ? i / total : 0,
+      position: (bands[i].start + bands[i].end) / 2,
       role: note.role,
       weight: note.weight,
     }));
@@ -285,14 +298,8 @@ export class AudioEngine {
     //    The tonal axis is configurable (default Y); the other axis carries expression.
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
 
-    const index = tonalValue * (this.scaleNotes.length - 1);
-    const lo = Math.floor(index);
-    const hi = Math.min(lo + 1, this.scaleNotes.length - 1);
-    const t = index - lo;
-    const rawFreq = this.scaleNotes[lo].freq + (this.scaleNotes[hi].freq - this.scaleNotes[lo].freq) * t;
-
-    // 2. Resolve via gravity (the expression axis sets the tension)
-    const resolved = resolveNote(rawFreq, this.scaleNotes, expressionValue);
+    // 2. The note whose band holds this position (the expression axis shapes the bands)
+    const resolved = resolveStep(tonalValue, this.scaleNotes, expressionValue);
     if (!resolved) {
       this.resolvedStates.delete(touchId);
       return null;
@@ -358,16 +365,17 @@ export class AudioEngine {
       if (voice && voice.isActive) {
         // velocity 0 means: no new movement this frame, allow restingDuration to grow.
         this.updateResolvedState(id, voice.x, voice.y, 0);
+
+        // No pointer events arrive while the finger is still: close the timbre here.
+        if (voice.velocity > 0 && performance.now() - voice.lastUpdate > FLOW.REST_AFTER_MS) {
+          voice.velocity = 0;
+          this.applyFlowBehaviors(voice);
+        }
       }
     });
   }
 
   // ============================================================================
-
-  setGridMode(mode: 'grid' | 'flow'): void {
-    this.stopAllSound();
-    this.gridMode = mode;
-  }
 
   private interpolateFormants(
     vowel1: typeof VOWEL_FORMANTS.A,
@@ -418,7 +426,7 @@ export class AudioEngine {
 
     this.activePointers.add(touchId);
 
-    const zone = this.calculateZone(x, y);
+    if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
 
     const oscillators: OscillatorNode[] = [];
     const gains: GainNode[] = [];
@@ -459,6 +467,16 @@ export class AudioEngine {
     osc4.connect(gain4);
     oscillators.push(osc4);
     gains.push(gain4);
+
+    // Harmonics layer: opened by gesture speed (see applyFlowBehaviors)
+    const osc5 = this.audioContext.createOscillator();
+    osc5.type = 'sawtooth';
+    osc5.frequency.value = baseFreq;
+    const gain5 = this.audioContext.createGain();
+    gain5.gain.value = FLOW.HARMONICS_MIN;
+    osc5.connect(gain5);
+    oscillators.push(osc5);
+    gains.push(gain5);
 
     const noiseBuffer = this.audioContext.createBuffer(1, this.audioContext.sampleRate * 2, this.audioContext.sampleRate);
     const noiseData = noiseBuffer.getChannelData(0);
@@ -508,6 +526,7 @@ export class AudioEngine {
     vibratoGain.connect(osc1.frequency);
     vibratoGain.connect(osc2.frequency);
     vibratoGain.connect(osc4.frequency);
+    vibratoGain.connect(osc5.frequency);
 
     const tremoloLFO = this.audioContext.createOscillator();
     tremoloLFO.type = 'sine';
@@ -596,7 +615,6 @@ export class AudioEngine {
       isActive: true,
       x,
       y,
-      zone,
       velocity: 0,
       lastUpdate: performance.now(),
       createdAt: performance.now(),
@@ -621,6 +639,69 @@ export class AudioEngine {
     this.lastMoveTimestamps.set(touchId, performance.now());
     this.updateResolvedState(touchId, x, y, 0);
 
+    this.applyFlowBehaviors(voice);
+    this.updateVoiceFromXY(voice, x, y);
+
+    return voice;
+  }
+
+  // One sine -> voice gain -> (pan / delay) -> master. No filter, noise or modulation.
+  private startPureVoice(touchId: number, x: number, y: number): Voice {
+    const context = this.audioContext!;
+    const time = context.currentTime;
+
+    const osc = context.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = this.synestheticParams.frequency;
+    const level = context.createGain();
+    level.gain.value = PURE_LEVEL;
+
+    const filter = context.createBiquadFilter(); // not connected
+    const voiceGain = context.createGain();
+    voiceGain.gain.setValueAtTime(0, time);
+    const panner =
+      typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+    const delayNode = context.createDelay(1.0);
+    delayNode.delayTime.setValueAtTime(0.18, time);
+    const delayGain = context.createGain();
+    delayGain.gain.setValueAtTime(0, time);
+
+    osc.connect(level);
+    level.connect(voiceGain);
+    const output = panner ?? this.masterGain!;
+    voiceGain.connect(output);
+    voiceGain.connect(delayNode);
+    delayNode.connect(delayGain);
+    delayGain.connect(output);
+    panner?.connect(this.masterGain!);
+
+    osc.start();
+    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
+
+    const voice: Voice = {
+      id: touchId,
+      oscillators: [osc],
+      gains: [level],
+      masterGain: voiceGain,
+      filter,
+      panner,
+      isActive: true,
+      x,
+      y,
+      velocity: 0,
+      lastUpdate: performance.now(),
+      createdAt: performance.now(),
+      releaseTimers: [],
+      delayNode,
+      delayGain,
+      intensity: 0.25,
+      currentFrequency: this.synestheticParams.frequency,
+      currentAmplitude: 0.25,
+    };
+
+    VoiceManager.addVoice(touchId, voice);
+    this.lastMoveTimestamps.set(touchId, performance.now());
+    this.updateResolvedState(touchId, x, y, 0);
     this.updateVoiceFromXY(voice, x, y);
 
     return voice;
@@ -638,19 +719,11 @@ export class AudioEngine {
     const distance = Math.sqrt(dx * dx + dy * dy);
     voice.velocity = dt > 0 ? distance / dt : 0;
 
-    const newZone = this.calculateZone(x, y);
-    if (this.gridMode === 'grid' && newZone !== voice.zone) {
-      this.onZoneChange(voice, newZone);
-    }
-
-    if (this.gridMode === 'flow') {
-      this.applyFlowBehaviors(voice);
-    }
+    this.applyFlowBehaviors(voice);
 
     VoiceManager.updateVoice(touchId, {
       x,
       y,
-      zone: newZone,
       velocity: voice.velocity,
       lastUpdate: now,
     });
@@ -669,7 +742,61 @@ export class AudioEngine {
     this.lastMoveTimestamps.delete(touchId);
   }
 
+  /**
+   * Lock the note that is sounding (or the last one played) as a soft
+   * background note. Calling it again releases it.
+   * Returns the locked note name, or null when nothing is locked.
+   */
+  toggleNoteLock(): string | null {
+    if (this.lock) {
+      this.releaseNoteLock();
+      return null;
+    }
+    if (!this.audioContext || !this.masterGain) return null;
+
+    // With several touches, take the most recent one.
+    const sounding = VoiceManager.getAllVoiceIds()
+      .map((id) => VoiceManager.getVoice(id))
+      .filter((voice): voice is Voice => !!voice && voice.isActive)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    const frequency = sounding?.currentFrequency ?? this.lastPlayedFrequency;
+    if (!frequency) return null;
+
+    const time = this.audioContext.currentTime;
+    const gain = this.audioContext.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(LOCK.LEVEL, time, LOCK.ATTACK);
+    gain.connect(this.masterGain);
+
+    const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
+    const oscillators = waves.map((type, i) => {
+      const osc = this.audioContext!.createOscillator();
+      const level = this.audioContext!.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, time);
+      level.gain.value = i === 0 ? 1 : 0.3;
+      osc.connect(level);
+      level.connect(gain);
+      osc.start();
+      return osc;
+    });
+
+    this.lock = { oscillators, gain };
+    return freqToNoteLabel(frequency);
+  }
+
+  releaseNoteLock(): void {
+    if (!this.lock || !this.audioContext) return;
+
+    const time = this.audioContext.currentTime;
+    this.lock.gain.gain.setTargetAtTime(0, time, LOCK.RELEASE);
+    this.lock.oscillators.forEach((osc) => osc.stop(time + LOCK.RELEASE * 6));
+    this.lock = null;
+  }
+
   stopAllSound(): void {
+    this.releaseNoteLock();
+    this.lastPlayedFrequency = null;
     this.activePointers.clear();
     this.resolvedStates.clear();
     this.lastMoveTimestamps.clear();
@@ -680,7 +807,7 @@ export class AudioEngine {
       const currentTime = this.audioContext.currentTime;
       this.masterGain.gain.cancelScheduledValues(currentTime);
       this.masterGain.gain.setValueAtTime(0, currentTime);
-      this.masterGain.gain.setValueAtTime(0.5, currentTime + 0.05);
+      this.masterGain.gain.setValueAtTime(this.masterVolume, currentTime + 0.05);
     }
 
     console.log('SØNA Touch 01 — All audio stopped successfully.');
@@ -704,6 +831,7 @@ export class AudioEngine {
 
   private updateVoiceFromXY(voice: Voice, x: number, y: number): void {
     if (!this.audioContext || !voice.isActive) return;
+    this.lastPlayedFrequency = voice.currentFrequency;
 
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
@@ -742,30 +870,21 @@ export class AudioEngine {
 
           // Read from resolvedState when tonal field is active (single source of truth)
           // Fallback to inline computation when chromatic
-          let rawFreq: number;
           let freq: number;
 
           if (this.scaleNotes.length > 0) {
-            const index = value * (this.scaleNotes.length - 1);
-            const lo = Math.floor(index);
-            const hi = Math.min(lo + 1, this.scaleNotes.length - 1);
-            const t = index - lo;
-            rawFreq = this.scaleNotes[lo].freq + (this.scaleNotes[hi].freq - this.scaleNotes[lo].freq) * t;
-
+            // With a tonal field the pitch moves only in scale steps, at any speed.
             const resolvedState = this.resolvedStates.get(voice.id);
-            if (resolvedState) {
-              const normVel = Math.min((voice.velocity ?? 0) / 2.0, 1);
-              freq = applyVelocityModulation(rawFreq, resolvedState.frequency, normVel);
-            } else {
-              freq = rawFreq;
-            }
+            freq = resolvedState
+              ? resolvedState.frequency
+              : resolveStep(value, this.scaleNotes, 0.5)!.freq;
           } else {
-            rawFreq = baseFreq * (0.5 + value * 1.5);
-            freq = rawFreq;
+            freq = baseFreq * (0.5 + value * 1.5);
           }
 
           const glideTime = this.tonalField?.glideTime ?? RHYTHM.FAST;
           voice.currentFrequency = freq;
+          this.lastPlayedFrequency = freq;
 
           if (voice.oscillators[0]) {
             voice.oscillators[0].frequency.setTargetAtTime(freq, this.audioContext!.currentTime, glideTime);
@@ -778,6 +897,9 @@ export class AudioEngine {
           }
           if (voice.oscillators[3]) {
             voice.oscillators[3].frequency.setTargetAtTime(freq * 0.998, this.audioContext!.currentTime, glideTime);
+          }
+          if (voice.oscillators[4]) {
+            voice.oscillators[4].frequency.setTargetAtTime(freq, this.audioContext!.currentTime, glideTime);
           }
           break;
         }
@@ -923,7 +1045,8 @@ export class AudioEngine {
   }
 
   private updateBreath(voice: Voice): void {
-    if (!this.audioContext || !voice.gains) return;
+    // The last gain is the breath noise; the pure voice has none.
+    if (!this.audioContext || !voice.gains || this.timbre === 'pure') return;
 
     const time = this.audioContext.currentTime;
 
@@ -953,6 +1076,9 @@ export class AudioEngine {
     if (voice.oscillators[3]) {
       voice.oscillators[3].frequency.setTargetAtTime(baseFreq * 0.998, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
+    if (voice.oscillators[4]) {
+      voice.oscillators[4].frequency.setTargetAtTime(baseFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
+    }
 
     const brightness = this.synestheticParams.filterBrightness;
     const warmth = this.synestheticParams.warmth;
@@ -971,65 +1097,35 @@ export class AudioEngine {
     this.updateVibrato(voice);
   }
 
-  private calculateZone(x: number, y: number): number {
-    const gridSize = 3;
-    const col = Math.min(Math.floor(x * gridSize), gridSize - 1);
-    const row = Math.min(Math.floor(y * gridSize), gridSize - 1);
-    return row * gridSize + col;
-  }
-
-  private onZoneChange(voice: Voice, newZone: number): void {
-    if (!this.audioContext || !voice.isActive) return;
-
-    const harmonicDensity = ZONE_BEHAVIORS.HARMONIC_DENSITY[newZone] / 9;
-    const modulationSpeed = ZONE_BEHAVIORS.MODULATION_SPEED[newZone];
-
-    const gainLevels = [0.5, 0.35, 0.2, 0.15];
-    voice.gains.forEach((gain, i) => {
-      const baseLevel = gainLevels[i] || 0.1;
-      const zoneBoost = 1 + harmonicDensity * 0.5;
-      gain.gain.setTargetAtTime(
-        baseLevel * zoneBoost,
-        this.audioContext!.currentTime,
-        modulationSpeed
-      );
-    });
-
-    voice.intensity = Math.max(0, Math.min(1, voice.intensity + (harmonicDensity - 0.5) * 0.2));
-    this.updateFormants(voice);
-  }
-
+  // Gesture speed shapes the timbre: still = round and soft, fast = bright and rich.
   private applyFlowBehaviors(voice: Voice): void {
-    if (!this.audioContext || !voice.isActive) return;
+    if (!this.audioContext || !voice.isActive || this.timbre === 'pure') return;
 
-    const velocity = voice.velocity;
+    const speed = Math.min(voice.velocity / FLOW.SPEED_FULL, 1);
     const time = this.audioContext.currentTime;
+    const smoothing = speed > 0.15 ? FLOW.ATTACK : FLOW.RELEASE;
 
-    const velocityIntensity = Math.min(velocity * 1.5, 0.85);
-    voice.intensity = voice.intensity + (velocityIntensity - voice.intensity) * 0.06;
+    voice.intensity = voice.intensity + (speed * 0.85 - voice.intensity) * 0.06;
 
-    if (velocity < 0.08) {
-      voice.filter.Q.setTargetAtTime(0.8, time, 0.6);
-      if (voice.vibratoGain) {
-        voice.vibratoGain.gain.setTargetAtTime(0, time, 0.5);
-      }
-    }
-    else if (velocity > 0.35) {
-      const boost = 1 + velocity * 0.4;
-      if (voice.formantGains) {
-        voice.formantGains.forEach((gain, i) => {
-          const baseGain = [0.85, 0.5, 0.25][i] || 0.4;
-          gain.gain.setTargetAtTime(baseGain * boost, time, RHYTHM.MEDIUM);
-        });
-      }
-    }
-
-    const filterFreq = 800 + velocity * 2500 * this.synestheticParams.filterBrightness;
-    voice.filter.frequency.setTargetAtTime(
-      Math.min(filterFreq, 5500),
+    voice.gains[4]?.gain.setTargetAtTime(
+      FLOW.HARMONICS_MIN + speed * (FLOW.HARMONICS_MAX - FLOW.HARMONICS_MIN),
       time,
-      RHYTHM.MEDIUM
+      smoothing
     );
+
+    // When the user maps an axis to the filter, that mapping owns the cutoff.
+    const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
+    const filterIsMapped = this.mappings.x === 'filter' || this.mappings.y === 'filter';
+    if (tonalModeActive || !filterIsMapped) {
+      const ratio =
+        FLOW.CUTOFF_MIN_RATIO + speed * (FLOW.CUTOFF_MAX_RATIO - FLOW.CUTOFF_MIN_RATIO);
+      voice.filter.frequency.setTargetAtTime(
+        Math.min(voice.currentFrequency * ratio, 8000),
+        time,
+        smoothing
+      );
+      voice.filter.Q.setTargetAtTime(0.8 + speed * 1.2, time, smoothing);
+    }
 
     this.updateFormants(voice);
     this.updateVibrato(voice);
@@ -1053,9 +1149,10 @@ export class AudioEngine {
   }
 
   setMasterVolume(volume: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, volume));
     if (this.masterGain && this.audioContext) {
       this.masterGain.gain.setTargetAtTime(
-        Math.max(0, Math.min(1, volume)),
+        this.masterVolume,
         this.audioContext.currentTime,
         0.05
       );
@@ -1158,6 +1255,7 @@ export class AudioEngine {
     if (!AudioContextClass) return;
 
     this.audioContext = new AudioContextClass();
+    this.lock = null;
 
     try {
       const buffer = this.audioContext.createBuffer(1, 1, 22050);
@@ -1168,6 +1266,7 @@ export class AudioEngine {
     } catch (e) {}
 
     this.masterGain = this.audioContext.createGain();
+    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -1206,6 +1305,7 @@ export class AudioEngine {
   dispose(): void {
     this.stopAllSound();
     this.audioContext?.close();
+    this.lock = null;
     this.isInitialized = false;
   }
 }

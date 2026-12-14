@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveNote, resolveFrequency, applyVelocityModulation } from './GRAVITY';
+import { resolveNote, resolveFrequency } from './GRAVITY';
 import { ScaleNote } from './TUNING';
 
 function makeNote(partial: Partial<ScaleNote>): ScaleNote {
@@ -67,25 +67,5 @@ describe('resolveFrequency', () => {
   it('returns the resolved note frequency when a match exists', () => {
     const note = makeNote({ freq: 432 });
     expect(resolveFrequency(430, [note], 0.5)).toBe(432);
-  });
-});
-
-describe('applyVelocityModulation', () => {
-  it('snaps fully to resolvedFreq when velocity is 0 (still)', () => {
-    expect(applyVelocityModulation(400, 432, 0)).toBeCloseTo(432, 10);
-  });
-
-  it('stays at rawFreq (no snap) when velocity is 1 (fast)', () => {
-    expect(applyVelocityModulation(400, 432, 1)).toBeCloseTo(400, 10);
-  });
-
-  it('clamps velocity above 1 to behave the same as velocity = 1', () => {
-    const atOne = applyVelocityModulation(400, 432, 1);
-    const atTwo = applyVelocityModulation(400, 432, 2);
-    expect(atTwo).toBeCloseTo(atOne, 10);
-  });
-
-  it('blends exactly halfway at velocity = 0.5', () => {
-    expect(applyVelocityModulation(400, 432, 0.5)).toBeCloseTo(416, 10);
   });
 });

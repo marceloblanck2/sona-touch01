@@ -2,12 +2,15 @@ import React from 'react';
 import { HSLColor } from '../../utils/colorUtils';
 import { VoiceIndicator } from './VoiceIndicator';
 import { StopButton } from './StopButton';
+import { LockButton } from './LockButton';
 
 interface HeaderProps {
   activeVoices: number;
   color: HSLColor;
   isInitialized: boolean;
   onStop: () => void;
+  lockedNote: string | null;
+  onToggleLock: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -15,9 +18,11 @@ export const Header: React.FC<HeaderProps> = ({
   color,
   isInitialized,
   onStop,
+  lockedNote,
+  onToggleLock,
 }) => {
   return (
-    <header className="flex items-center justify-between py-4 bg-transparent">
+    <header className="flex flex-wrap items-center justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
         <h1
           className="text-2xl font-semibold tracking-[0.2em]"
@@ -65,10 +70,12 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
+        <LockButton lockedNote={lockedNote} onToggle={onToggleLock} color={color} />
+
         <StopButton
           onStop={onStop}
           color={color}
-          activeVoices={activeVoices}
+          activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
         />
 
         <VoiceIndicator activeVoices={activeVoices} color={color} />

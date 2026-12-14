@@ -2,18 +2,16 @@
 
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
-import { ModeToggle } from './ModeToggle';
 import { ColorPicker } from './ColorPicker';
-import { MappingOption, GridMode } from '../../utils/constants';
+import { MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
-import { TonalAxis, ExpressionMode } from '../../audio/AudioEngine';
+import { TonalAxis, ExpressionMode, Timbre } from '../../audio/AudioEngine';
 
 interface ControlPanelProps {
   mappingX: MappingOption;
   mappingY: MappingOption;
   tonalAxis: TonalAxis;
   expressionMode: ExpressionMode;
-  mode: GridMode;
   color: HSLColor;
   volume: number;
   trailDuration: number;
@@ -22,7 +20,8 @@ interface ControlPanelProps {
   onMappingYChange: (value: MappingOption) => void;
   onTonalAxisChange: (axis: TonalAxis) => void;
   onExpressionModeChange: (mode: ExpressionMode) => void;
-  onModeChange: (mode: GridMode) => void;
+  timbre: Timbre;
+  onTimbreChange: (timbre: Timbre) => void;
   onColorChange: (color: HSLColor) => void;
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
@@ -128,7 +127,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   mappingY,
   tonalAxis,
   expressionMode,
-  mode,
   color,
   volume,
   trailDuration,
@@ -137,7 +135,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onMappingYChange,
   onTonalAxisChange,
   onExpressionModeChange,
-  onModeChange,
+  timbre,
+  onTimbreChange,
   onColorChange,
   onVolumeChange,
   onTrailDurationChange,
@@ -147,9 +146,31 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     <div className="space-y-4">
       <div className="space-y-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Mode
+          Timbre
         </label>
-        <ModeToggle mode={mode} onChange={onModeChange} color={color} />
+        <div className="grid grid-cols-2 gap-2">
+          {(['pure', 'current'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => onTimbreChange(option)}
+              aria-pressed={timbre === option}
+              className="h-9 rounded-lg text-sm font-medium transition-all"
+              style={{
+                background:
+                  timbre === option
+                    ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`
+                    : 'hsl(220 15% 12%)',
+                border:
+                  timbre === option
+                    ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
+                    : '1px solid hsl(220 15% 18%)',
+              }}
+            >
+              {option === 'pure' ? 'Puro' : 'Atual'}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-2">

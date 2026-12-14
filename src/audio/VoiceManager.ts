@@ -30,7 +30,6 @@ export interface ManagedVoice {
   isActive: boolean;
   x: number;
   y: number;
-  zone: number;
   velocity: number;
   lastUpdate: number;
   createdAt: number;

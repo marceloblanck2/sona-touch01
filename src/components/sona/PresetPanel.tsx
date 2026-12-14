@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { Preset, presetManager } from '../../presets/PresetManager';
-import { MappingOption, GridMode } from '../../utils/constants';
+import { MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { Plus, Trash2, Check } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -11,7 +11,6 @@ interface PresetPanelProps {
   currentSettings: {
     mappingX: MappingOption;
     mappingY: MappingOption;
-    mode: GridMode;
     color: HSLColor;
   };
   onLoadPreset: (preset: Preset) => void;
@@ -42,7 +41,6 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
     const newPreset = presetManager.createPreset({
       mappingX: currentSettings.mappingX,
       mappingY: currentSettings.mappingY,
-      mode: currentSettings.mode,
       color: currentSettings.color,
       modulationIntensity: 0.5,
 
