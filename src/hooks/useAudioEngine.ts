@@ -290,6 +290,9 @@ export function useAudioEngine() {
     setMappings(newMappings);
     audioEngine.setMappings(newMappings);
 
+    // The engine must follow the mode too; otherwise the screen shows Flow
+    // while the engine keeps running Grid.
+    audioEngine.setGridMode(settings.mode);
     setGridMode(settings.mode);
 
     setColor(settings.color);
