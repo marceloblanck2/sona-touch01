@@ -23,7 +23,7 @@ interface TrailCanvasProps {
 }
 
 // Circular buffer for trail points — avoids GC pressure
-const MAX_TRAIL_POINTS = 2000;
+const MAX_TRAIL_POINTS = 4000; // a fast 8 s gesture must not lose its tail early
 
 class TrailBuffer {
   private points: TrailPoint[] = new Array(MAX_TRAIL_POINTS);
@@ -123,32 +123,38 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
       const now = performance.now();
       const durationMs = trailDuration * 1000;
 
-      // Draw each trail point
+      // Draw oldest first. Each point replaces what is under it instead of
+      // adding to it: stacked points would stay saturated and hide the fade.
       trailBuffer.forEach((point) => {
         const age = now - point.timestamp;
         if (age > durationMs) return; // expired
 
-        // Opacity: 1 at birth → 0 at death, with easing
+        // 1 at birth, 0 at the trail time: fading starts with the attack
         const life = 1 - age / durationMs;
-        const easedLife = life * life; // quadratic ease-out for natural fade
 
-        // Size grows slightly as it fades (like smoke dissipating)
-        const size = point.size * glowSize * (1 + (1 - life) * 0.5);
+        // Older points are thinner, so the trail recedes from its tail
+        const size = point.size * glowSize * (0.6 + 0.6 * life);
 
         const px = point.x * rect.width;
         const py = point.y * rect.height;
+        const tone = `${point.hue}, ${point.saturation}%, ${point.lightness}%`;
 
-        // Draw glow
-        const gradient = ctx.createRadialGradient(px, py, 0, px, py, size);
-        gradient.addColorStop(0, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, ${easedLife * 0.6})`);
-        gradient.addColorStop(0.4, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, ${easedLife * 0.3})`);
-        gradient.addColorStop(1, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, 0)`);
+        const paint = (operation: GlobalCompositeOperation, alpha: number) => {
+          const gradient = ctx.createRadialGradient(px, py, 0, px, py, size);
+          gradient.addColorStop(0, `hsla(${tone}, ${alpha})`);
+          gradient.addColorStop(0.4, `hsla(${tone}, ${alpha * 0.5})`);
+          gradient.addColorStop(1, `hsla(${tone}, 0)`);
+          ctx.globalCompositeOperation = operation;
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(px, py, size, 0, Math.PI * 2);
+          ctx.fill();
+        };
 
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(px, py, size, 0, Math.PI * 2);
-        ctx.fill();
+        paint('destination-out', 1); // clear under the point
+        paint('lighter', 0.85 * life); // then lay its own brightness
       });
+      ctx.globalCompositeOperation = 'source-over';
 
       animFrameRef.current = requestAnimationFrame(render);
     };
