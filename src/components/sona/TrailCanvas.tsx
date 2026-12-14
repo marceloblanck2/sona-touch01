@@ -23,6 +23,7 @@ interface TrailCanvasProps {
 }
 
 // Circular buffer for trail points — avoids GC pressure
+const THINNING_MS = 2000; // time to reach half size, whatever the trail length
 const MAX_TRAIL_POINTS = 4000; // a fast 8 s gesture must not lose its tail early
 
 class TrailBuffer {
@@ -132,8 +133,9 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
         // 1 at birth, 0 at the trail time: fading starts with the attack
         const life = 1 - age / durationMs;
 
-        // Older points are thinner, so the trail recedes from its tail
-        const size = point.size * glowSize * (0.6 + 0.6 * life);
+        // Thins to half as soon as it is left behind, then only fades.
+        // A trail shorter than THINNING_MS ends before getting there.
+        const size = point.size * glowSize * (1 - 0.5 * Math.min(age / THINNING_MS, 1));
 
         const px = point.x * rect.width;
         const py = point.y * rect.height;

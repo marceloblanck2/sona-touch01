@@ -88,7 +88,7 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 9;
+const MAX_TRAIL_STEPS_PER_FRAME = 24;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -369,7 +369,7 @@ export const XYPad: React.FC<XYPadProps> = ({
         const dx = x - prevX;
         const dy = y - prevY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 30)));
+        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 90)));
 
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
