@@ -15,7 +15,8 @@ import {
   REVERB,
   ECHO,
   OUTPUT_DRIVE,
-  FINGER_DUCK
+  FINGER_DUCK_DB,
+  FINGER_DUCK_STEP_DB
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -77,6 +78,14 @@ const norm = (value: number, min: number, max: number) =>
 // Square root: the first steps above the smallest size are the most audible.
 const sizeToLevel = (size: number) =>
   SIZE.FLOOR + (1 - SIZE.FLOOR) * Math.sqrt(norm(size, SIZE.MIN, SIZE.MAX));
+
+const fingerGain = (fingers: number) => {
+  const last = FINGER_DUCK_DB.length - 1;
+  const db = fingers - 1 <= last
+    ? FINGER_DUCK_DB[fingers - 1]
+    : FINGER_DUCK_DB[last] + (fingers - 1 - last) * FINGER_DUCK_STEP_DB;
+  return Math.pow(10, -db / 20);
+};
 
 const trailToAmount = (seconds: number) => norm(seconds, TRAIL.MIN, TRAIL.MAX);
 
@@ -194,7 +203,7 @@ export class AudioEngine {
 
   private outputLevel(): number {
     const fingers = Math.max(1, VoiceManager.getAllVoiceIds().length);
-    return this.masterVolume * this.sizeLevel * OUTPUT_DRIVE * Math.pow(fingers, -FINGER_DUCK);
+    return this.masterVolume * this.sizeLevel * OUTPUT_DRIVE * fingerGain(fingers);
   }
 
   private applyOutputLevel(): void {

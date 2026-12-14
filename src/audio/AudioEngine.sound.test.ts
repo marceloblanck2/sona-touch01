@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AudioEngine } from './AudioEngine';
 import { MUSICAL_PRESETS } from './scales/MUSICAL_PRESETS';
-import { ECHO, FINGER_DUCK, FLOW, OUTPUT_DRIVE, REVERB, SIZE, TRAIL } from '../utils/constants';
+import { ECHO, FINGER_DUCK_DB, FLOW, OUTPUT_DRIVE, REVERB, SIZE, TRAIL } from '../utils/constants';
 
 // Minimal Web Audio stand-in: records the last value set on each parameter.
 const param = () => {
@@ -207,7 +207,7 @@ describe('space around the sound', () => {
     const one = inside(engine).masterGain.gain.last;
 
     await engine.createVoice(2, 0.3, 0.3);
-    expect(inside(engine).masterGain.gain.last).toBeCloseTo(one * 2 ** -FINGER_DUCK);
+    expect(inside(engine).masterGain.gain.last).toBeCloseTo(one * 10 ** (-FINGER_DUCK_DB[1] / 20));
 
     engine.releaseVoice(2);
     expect(inside(engine).masterGain.gain.last).toBeCloseTo(one);
