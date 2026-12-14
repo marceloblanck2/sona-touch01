@@ -36,12 +36,16 @@ export const SonaPad: React.FC = () => {
     isInitialized,
     activeVoices,
     mappings,
+    tonalAxis,
+    expressionMode,
     gridMode,
     color,
     masterVolume,
     waveformData,
     initialize,
     updateMapping,
+    updateTonalAxis,
+    updateExpressionMode,
     updateGridMode,
     updateColor,
     updateVolume,
@@ -53,21 +57,24 @@ export const SonaPad: React.FC = () => {
     getVoiceColor,
     tonalField,
     updateTonalField,
+    hueRange,
+    noteMarkers,
+    getResolvedState,
   } = useAudioEngine();
 
-useEffect(() => {
-  applySettings({
-    mappingX: 'pan',
-    mappingY: 'frequency',
-    mode: 'flow',
-    color: { h: 210, s: 60, l: 55 },
-  });
+  useEffect(() => {
+    applySettings({
+      mappingX: 'pan',
+      mappingY: 'frequency',
+      mode: 'flow',
+      color: { h: 210, s: 60, l: 55 },
+    });
 
-  setGlowSize(0.75);
-  setTrailDuration(3);
-  updateVolume(glowToVolume(0.75));
-}, [applySettings, updateVolume]);
-  
+    setGlowSize(0.75);
+    setTrailDuration(3);
+    updateVolume(glowToVolume(0.75));
+  }, [applySettings, updateVolume]);
+
   const handleLoadPreset = useCallback((preset: Preset) => {
     applySettings({
       mappingX: preset.mappingX,
@@ -100,6 +107,14 @@ useEffect(() => {
     updateVolume(next);
   }, [masterVolume, updateVolume]);
 
+  const frequencyAxis = tonalField
+    ? tonalAxis
+    : mappings.x === 'frequency'
+      ? 'x'
+      : mappings.y === 'frequency'
+        ? 'y'
+        : 'x';
+
   if (isFullscreen) {
     const fullscreenBg = `
       radial-gradient(ellipse at 50% 50%, hsl(${color.h} ${color.s}% ${color.l}% / 0.08) 0%, transparent 60%),
@@ -128,6 +143,10 @@ useEffect(() => {
             trailDuration={trailDuration}
             glowSize={glowSize}
             getVoiceColor={getVoiceColor}
+            getResolvedState={getResolvedState}
+            hueRange={hueRange}
+            noteMarkers={noteMarkers}
+            frequencyAxis={frequencyAxis}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -217,6 +236,10 @@ useEffect(() => {
                 trailDuration={trailDuration}
                 glowSize={glowSize}
                 getVoiceColor={getVoiceColor}
+                getResolvedState={getResolvedState}
+                hueRange={hueRange}
+                noteMarkers={noteMarkers}
+                frequencyAxis={frequencyAxis}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -257,6 +280,8 @@ useEffect(() => {
               <ControlPanel
                 mappingX={mappings.x}
                 mappingY={mappings.y}
+                tonalAxis={tonalAxis}
+                expressionMode={expressionMode}
                 mode={gridMode}
                 color={color}
                 volume={masterVolume}
@@ -264,6 +289,8 @@ useEffect(() => {
                 glowSize={glowSize}
                 onMappingXChange={(v) => updateMapping('x', v)}
                 onMappingYChange={(v) => updateMapping('y', v)}
+                onTonalAxisChange={updateTonalAxis}
+                onExpressionModeChange={updateExpressionMode}
                 onModeChange={updateGridMode}
                 onColorChange={updateColor}
                 onVolumeChange={updateVolume}

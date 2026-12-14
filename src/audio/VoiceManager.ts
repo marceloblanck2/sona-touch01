@@ -42,6 +42,9 @@ export interface ManagedVoice {
   vibratoGain?: GainNode;
   tremoloLFO?: OscillatorNode;
   tremoloGain?: GainNode;
+  // Expression mode 'delay' (tonal field)
+  delayNode?: DelayNode;
+  delayGain?: GainNode;
   intensity: number;
   currentFrequency: number;
   currentAmplitude: number;
