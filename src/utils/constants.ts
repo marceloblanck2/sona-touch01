@@ -109,3 +109,7 @@ export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 3 } as const;
 
 // Output gain before the limiter. Without it the app plays far below other apps.
 export const OUTPUT_DRIVE = 5;
+
+// Each extra finger lowers the output a little, so the sum does not pile up
+// into the limiter: 2 fingers -2.1 dB, 4 fingers -4.2 dB, 6 fingers -5.4 dB.
+export const FINGER_DUCK = 0.35;

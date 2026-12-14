@@ -14,7 +14,8 @@ import {
   SIZE,
   REVERB,
   ECHO,
-  OUTPUT_DRIVE
+  OUTPUT_DRIVE,
+  FINGER_DUCK
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -192,7 +193,8 @@ export class AudioEngine {
   }
 
   private outputLevel(): number {
-    return this.masterVolume * this.sizeLevel * OUTPUT_DRIVE;
+    const fingers = Math.max(1, VoiceManager.getAllVoiceIds().length);
+    return this.masterVolume * this.sizeLevel * OUTPUT_DRIVE * Math.pow(fingers, -FINGER_DUCK);
   }
 
   private applyOutputLevel(): void {
@@ -779,6 +781,7 @@ export class AudioEngine {
     };
 
     VoiceManager.addVoice(touchId, voice);
+    this.applyOutputLevel();
 
     // Initialize resolvedState for this touch
     this.lastMoveTimestamps.set(touchId, performance.now());
@@ -836,6 +839,7 @@ export class AudioEngine {
     };
 
     VoiceManager.addVoice(touchId, voice);
+    this.applyOutputLevel();
     this.lastMoveTimestamps.set(touchId, performance.now());
     this.updateResolvedState(touchId, x, y, 0);
     this.updateVoiceFromXY(voice, x, y);
@@ -887,6 +891,7 @@ export class AudioEngine {
     this.activePointers.delete(touchId);
     LoopManager.clearLoop(touchId);
     VoiceManager.removeVoice(touchId);
+    this.applyOutputLevel();
     this.resolvedStates.delete(touchId);
     this.lastMoveTimestamps.delete(touchId);
     return echo;

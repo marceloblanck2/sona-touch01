@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AudioEngine } from './AudioEngine';
 import { MUSICAL_PRESETS } from './scales/MUSICAL_PRESETS';
-import { ECHO, FLOW, OUTPUT_DRIVE, REVERB, SIZE, TRAIL } from '../utils/constants';
+import { ECHO, FINGER_DUCK, FLOW, OUTPUT_DRIVE, REVERB, SIZE, TRAIL } from '../utils/constants';
 
 // Minimal Web Audio stand-in: records the last value set on each parameter.
 const param = () => {
@@ -198,6 +198,20 @@ describe('space around the sound', () => {
 
     expect(small).toBeCloseTo(0.8 * SIZE.FLOOR * OUTPUT_DRIVE);
     expect(large).toBeCloseTo(0.8 * OUTPUT_DRIVE);
+  });
+
+  it('each extra finger lowers the output, and lifting restores it', async () => {
+    const engine = makeEngine('tonal-d-major');
+    engine.stopAllSound();
+    await engine.createVoice(1, 0.5, 0.5);
+    const one = inside(engine).masterGain.gain.last;
+
+    await engine.createVoice(2, 0.3, 0.3);
+    expect(inside(engine).masterGain.gain.last).toBeCloseTo(one * 2 ** -FINGER_DUCK);
+
+    engine.releaseVoice(2);
+    expect(inside(engine).masterGain.gain.last).toBeCloseTo(one);
+    engine.stopAllSound();
   });
 
   it('a longer trail gives more reverb, within the limit', () => {
