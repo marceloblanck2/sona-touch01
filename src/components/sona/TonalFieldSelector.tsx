@@ -103,7 +103,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
       </div>
 
       <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-        Gesto lento → notas definidas · Gesto rápido → glissando
+        Campo ativo → degraus da escala · Livre → glissando
       </p>
     </div>
   );

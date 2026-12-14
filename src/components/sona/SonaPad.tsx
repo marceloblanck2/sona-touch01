@@ -7,6 +7,7 @@ import { ControlPanel } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
 import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
+import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
@@ -52,6 +53,8 @@ export const SonaPad: React.FC = () => {
     handleTouchEnd,
     applySettings,
     stopAllSound,
+    lockedNote,
+    toggleNoteLock,
     getVoiceColor,
     tonalField,
     updateTonalField,
@@ -71,6 +74,29 @@ export const SonaPad: React.FC = () => {
     setTrailDuration(3);
     updateVolume(glowToVolume(0.75));
   }, [applySettings, updateVolume]);
+
+  // Space bar locks and releases the note
+  useEffect(() => {
+    const isSpaceOutsideFields = (e: KeyboardEvent) =>
+      e.code === 'Space' &&
+      !(e.target instanceof HTMLElement && e.target.closest('input, textarea, select'));
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isSpaceOutsideFields(e)) return;
+      e.preventDefault(); // no page scroll, no click on a focused button
+      if (!e.repeat) toggleNoteLock();
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (isSpaceOutsideFields(e)) e.preventDefault();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [toggleNoteLock]);
 
   const handleLoadPreset = useCallback((preset: Preset) => {
     applySettings({
@@ -175,6 +201,7 @@ export const SonaPad: React.FC = () => {
               <Minimize2 size={14} />
               <span>Exit</span>
             </button>
+            <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
           </div>
         </div>
       </div>
@@ -196,6 +223,8 @@ export const SonaPad: React.FC = () => {
         <DebugOverlay />
 
         <Header
+          lockedNote={lockedNote}
+          onToggleLock={toggleNoteLock}
           activeVoices={activeVoices}
           color={color}
           isInitialized={isInitialized}

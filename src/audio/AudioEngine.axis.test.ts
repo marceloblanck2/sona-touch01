@@ -88,11 +88,9 @@ async function touch(engine: AudioEngine, x: number, y: number) {
   return result;
 }
 
-// A Y position whose raw frequency lands exactly on a scale note,
-// so gravity cannot pull it to a neighbour.
+// The Y position at the centre of a note's band.
 function yOnScaleNote(engine: AudioEngine, index: number): number {
-  const notes = (engine as unknown as { scaleNotes: unknown[] }).scaleNotes;
-  return 1 - index / (notes.length - 1);
+  return 1 - engine.getNoteMarkers()[index].position;
 }
 
 describe('pitch axis with a tonal field', () => {

@@ -118,6 +118,12 @@ export function useAudioEngine() {
     audioEngine.setExpressionMode(mode);
   }, []);
 
+  const [lockedNote, setLockedNote] = useState<string | null>(null);
+
+  const toggleNoteLock = useCallback(() => {
+    setLockedNote(audioEngine.toggleNoteLock());
+  }, []);
+
   const updateColor = useCallback((newColor: HSLColor) => {
     setColor(newColor);
     const params = colorToAudioParams(newColor);
@@ -146,6 +152,7 @@ export function useAudioEngine() {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
     audioEngine.stopAllSound();
+    setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
   }, []);
@@ -273,6 +280,7 @@ export function useAudioEngine() {
     color: HSLColor;
   }) => {
     audioEngine.resetAudioState();
+    setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
 
@@ -323,6 +331,8 @@ export function useAudioEngine() {
     handleTouchEnd,
     applySettings,
     stopAllSound,
+    lockedNote,
+    toggleNoteLock,
     getVoiceColor,
     getAverageColor,
     tonalField,

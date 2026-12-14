@@ -1,5 +1,5 @@
-// What the ear should be able to tell apart: a tonic drone, three fields on the
-// same tonic, and a timbre that follows gesture speed.
+// What the ear should be able to tell apart: three fields on the same tonic
+// played in scale steps, a lockable note, a timbre that follows gesture speed.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AudioEngine } from './AudioEngine';
@@ -62,9 +62,6 @@ class FakeAudioContext {
 }
 
 type Param = { last: number };
-type Internals = {
-  drone: { gain: { gain: Param } } | null;
-};
 
 function makeEngine(fieldId: string | null): AudioEngine {
   (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
@@ -75,41 +72,59 @@ function makeEngine(fieldId: string | null): AudioEngine {
   return engine;
 }
 
-const droneLevel = (engine: AudioEngine) =>
-  (engine as unknown as Internals).drone?.gain.gain.last ?? 0;
+const fields = MUSICAL_PRESETS.filter((p) => p.scaleKey !== 'chromatic');
 
 describe('tonal fields', () => {
-  it('share the same tonic', () => {
-    const roots = MUSICAL_PRESETS.filter((p) => p.scaleKey !== 'chromatic').map((p) => p.rootMidi);
-    expect(roots).toHaveLength(3);
-    expect(new Set(roots).size).toBe(1);
-  });
-});
-
-describe('tonic drone', () => {
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
-  it('sounds while there is a touch and stops on release', async () => {
-    const engine = makeEngine('tonal-d-major');
-    await engine.createVoice(1, 0.5, 0.5);
-    const one = droneLevel(engine);
-    expect(one).toBeGreaterThan(0);
-
-    await engine.createVoice(2, 0.5, 0.2);
-    expect(droneLevel(engine)).toBeLessThan(one);
-
-    engine.releaseVoice(2);
-    engine.releaseVoice(1);
-    expect(droneLevel(engine)).toBe(0);
+  it('share the same tonic', () => {
+    expect(fields).toHaveLength(3);
+    expect(new Set(fields.map((p) => p.rootMidi)).size).toBe(1);
   });
 
-  it('stays silent without a tonal field', async () => {
-    const engine = makeEngine(null);
-    await engine.createVoice(1, 0.5, 0.5);
-    expect(droneLevel(engine)).toBe(0);
+  it.each(fields)('$id: a fast sweep plays only scale steps, and all of them', async (field) => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const engine = makeEngine(field.id);
+    const scale = (engine as unknown as { scaleNotes: { freq: number }[] }).scaleNotes
+      .map((note) => note.freq);
+    const voice = await engine.createVoice(1, 0.5, 1);
+    const heard = new Set<number>([voice!.currentFrequency]);
+
+    for (let step = 1; step <= 2000; step++) {
+      now += 0.1; // 5 pad heights per second
+      engine.updateVoice(1, 0.5, 1 - step / 2000);
+      heard.add(voice!.currentFrequency);
+    }
+
+    expect([...heard].sort((a, b) => a - b)).toEqual(scale);
     engine.releaseVoice(1);
+  });
+});
+
+describe('note lock', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  it('locks the last note played and releases it', async () => {
+    const engine = makeEngine('tonal-d-major');
+    expect(engine.toggleNoteLock()).toBeNull(); // nothing played yet
+
+    await engine.createVoice(1, 0.5, 1);
+    engine.releaseVoice(1);
+    expect(engine.toggleNoteLock()).toBe('D4');
+    expect(engine.toggleNoteLock()).toBeNull();
+  });
+
+  it('is released by Stop', async () => {
+    const engine = makeEngine('tonal-d-major');
+    await engine.createVoice(1, 0.5, 1);
+    engine.toggleNoteLock();
+    engine.stopAllSound();
+    expect(engine.toggleNoteLock()).toBeNull();
   });
 });
 

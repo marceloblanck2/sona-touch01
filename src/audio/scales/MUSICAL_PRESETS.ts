@@ -39,7 +39,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
     visualMode: 'hidden',
   },
   // The three fields share the tonic (D4 = 288 Hz): only the colour of the scale
-  // changes, so the difference can be heard against the drone.
+  // changes, so the difference can be heard.
   {
     id: 'tonal-d-major',
     name: 'Ré maior — Clareza Aberta',
@@ -47,7 +47,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
     rootMidi: 62,
     octaves: 4,
     scaleKey: 'major',
-    glideTime: 0.04,
+    glideTime: 0.012,
     hueStart: 30,   // laranja
     hueEnd: 140,    // verde
     visualMode: 'hidden',
@@ -59,7 +59,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
     rootMidi: 62,
     octaves: 4,
     scaleKey: 'natural_minor',
-    glideTime: 0.04,
+    glideTime: 0.012,
     hueStart: 260,  // violeta
     hueEnd: 180,    // ciano
     visualMode: 'hidden',
@@ -71,7 +71,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
     rootMidi: 62,    // D4 = 288 Hz — alinhado ao range do engine
     octaves: 4,
     scaleKey: 'harmonic_minor',
-    glideTime: 0.05, // slightly slower glide — tensão que resolve devagar
+    glideTime: 0.012,
     hueStart: 0,    // vermelho
     hueEnd: 300,    // magenta/violeta — tensão dramática
     visualMode: 'hidden',

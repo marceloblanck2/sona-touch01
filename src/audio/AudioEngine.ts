@@ -9,14 +9,14 @@ import {
   RHYTHM,
   PHI_HARMONICS,
   FLOW,
-  DRONE
+  LOCK
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
 import { LoopManager } from './LoopManager';
 import { SCALES } from './scales/SCALES';
-import { buildScaleFrequencies, midiToFreq432, ScaleNote } from './scales/TUNING';
-import { resolveNote, applyVelocityModulation } from './scales/GRAVITY';
+import { buildScaleFrequencies, freqToNoteLabel, ScaleNote } from './scales/TUNING';
+import { resolveStep, noteBands } from './scales/GRAVITY';
 import { TonalField, MUSICAL_PRESETS } from './scales/MUSICAL_PRESETS';
 import {
   ResolvedState,
@@ -71,7 +71,9 @@ export class AudioEngine {
   private expressionMode: ExpressionMode = 'pan';
   private isInitialized = false;
   private activePointers: Set<number> = new Set();
-  private drone: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
+  private lock: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
+  private lastPlayedFrequency: number | null = null;
+  private masterVolume = 0.5;
 
   // Tonal field
   private tonalField: TonalField | null = null;
@@ -121,7 +123,7 @@ export class AudioEngine {
     VoiceManager.setAudioContext(this.audioContext);
 
     this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(0.5, this.audioContext.currentTime);
+    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -210,7 +212,6 @@ export class AudioEngine {
 
     if (!field || field.scaleKey === 'chromatic') {
       this.scaleNotes = [];
-      this.updateDrone();
       return;
     }
 
@@ -223,54 +224,6 @@ export class AudioEngine {
     const minFreq = BASE_FREQUENCY * 0.25;
     const maxFreq = BASE_FREQUENCY * 4.0;
     this.scaleNotes = buildScaleFrequencies(field.rootMidi, scaleDef, field.octaves, minFreq, maxFreq);
-    this.updateDrone();
-  }
-
-  /**
-   * Tonic drone, one octave below the field root (plus the root itself).
-   * Sounds only while there is a touch and a tonal field is active.
-   */
-  private updateDrone(): void {
-    if (!this.audioContext || !this.masterGain) return;
-
-    const field = this.scaleNotes.length > 0 ? this.tonalField : null;
-    const touches = this.activePointers.size;
-    const sounding = !!field && touches > 0;
-
-    if (!this.drone) {
-      if (!sounding) return;
-      const gain = this.audioContext.createGain();
-      gain.gain.value = 0;
-      gain.connect(this.masterGain);
-
-      const oscillators = (['sine', 'triangle'] as const).map((type, i) => {
-        const osc = this.audioContext!.createOscillator();
-        const level = this.audioContext!.createGain();
-        osc.type = type;
-        level.gain.value = i === 0 ? 1 : 0.5;
-        osc.connect(level);
-        level.connect(gain);
-        osc.start();
-        return osc;
-      });
-      this.drone = { oscillators, gain };
-    }
-
-    const time = this.audioContext.currentTime;
-
-    if (field) {
-      const tonic = midiToFreq432(field.rootMidi - 12);
-      this.drone.oscillators.forEach((osc, i) => {
-        osc.frequency.setValueAtTime(tonic * (i + 1), time);
-      });
-    }
-
-    const share = Math.max(DRONE.MIN_SHARE, 1 - DRONE.PER_TOUCH_STEP * (touches - 1));
-    this.drone.gain.gain.setTargetAtTime(
-      sounding ? DRONE.LEVEL * share : 0,
-      time,
-      sounding ? DRONE.ATTACK : DRONE.RELEASE
-    );
   }
 
   getTonalPresets(): TonalField[] {
@@ -288,9 +241,9 @@ export class AudioEngine {
 
   getNoteMarkers(): Array<{ position: number; role: string; weight: number }> {
     if (this.scaleNotes.length === 0) return [];
-    const total = this.scaleNotes.length - 1;
+    const bands = noteBands(this.scaleNotes, 0.5);
     return this.scaleNotes.map((note, i) => ({
-      position: total > 0 ? i / total : 0,
+      position: (bands[i].start + bands[i].end) / 2,
       role: note.role,
       weight: note.weight,
     }));
@@ -335,14 +288,8 @@ export class AudioEngine {
     //    The tonal axis is configurable (default Y); the other axis carries expression.
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
 
-    const index = tonalValue * (this.scaleNotes.length - 1);
-    const lo = Math.floor(index);
-    const hi = Math.min(lo + 1, this.scaleNotes.length - 1);
-    const t = index - lo;
-    const rawFreq = this.scaleNotes[lo].freq + (this.scaleNotes[hi].freq - this.scaleNotes[lo].freq) * t;
-
-    // 2. Resolve via gravity (the expression axis sets the tension)
-    const resolved = resolveNote(rawFreq, this.scaleNotes, expressionValue);
+    // 2. The note whose band holds this position (the expression axis shapes the bands)
+    const resolved = resolveStep(tonalValue, this.scaleNotes, expressionValue);
     if (!resolved) {
       this.resolvedStates.delete(touchId);
       return null;
@@ -682,7 +629,6 @@ export class AudioEngine {
 
     this.applyFlowBehaviors(voice);
     this.updateVoiceFromXY(voice, x, y);
-    this.updateDrone();
 
     return voice;
   }
@@ -720,22 +666,73 @@ export class AudioEngine {
     VoiceManager.removeVoice(touchId);
     this.resolvedStates.delete(touchId);
     this.lastMoveTimestamps.delete(touchId);
-    this.updateDrone();
+  }
+
+  /**
+   * Lock the note that is sounding (or the last one played) as a soft
+   * background note. Calling it again releases it.
+   * Returns the locked note name, or null when nothing is locked.
+   */
+  toggleNoteLock(): string | null {
+    if (this.lock) {
+      this.releaseNoteLock();
+      return null;
+    }
+    if (!this.audioContext || !this.masterGain) return null;
+
+    // With several touches, take the most recent one.
+    const sounding = VoiceManager.getAllVoiceIds()
+      .map((id) => VoiceManager.getVoice(id))
+      .filter((voice): voice is Voice => !!voice && voice.isActive)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    const frequency = sounding?.currentFrequency ?? this.lastPlayedFrequency;
+    if (!frequency) return null;
+
+    const time = this.audioContext.currentTime;
+    const gain = this.audioContext.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(LOCK.LEVEL, time, LOCK.ATTACK);
+    gain.connect(this.masterGain);
+
+    const oscillators = (['sine', 'triangle'] as const).map((type, i) => {
+      const osc = this.audioContext!.createOscillator();
+      const level = this.audioContext!.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, time);
+      level.gain.value = i === 0 ? 1 : 0.3;
+      osc.connect(level);
+      level.connect(gain);
+      osc.start();
+      return osc;
+    });
+
+    this.lock = { oscillators, gain };
+    return freqToNoteLabel(frequency);
+  }
+
+  releaseNoteLock(): void {
+    if (!this.lock || !this.audioContext) return;
+
+    const time = this.audioContext.currentTime;
+    this.lock.gain.gain.setTargetAtTime(0, time, LOCK.RELEASE);
+    this.lock.oscillators.forEach((osc) => osc.stop(time + LOCK.RELEASE * 6));
+    this.lock = null;
   }
 
   stopAllSound(): void {
+    this.releaseNoteLock();
+    this.lastPlayedFrequency = null;
     this.activePointers.clear();
     this.resolvedStates.clear();
     this.lastMoveTimestamps.clear();
     LoopManager.clearAllLoops();
     VoiceManager.removeAllVoices();
-    this.updateDrone();
 
     if (this.masterGain && this.audioContext) {
       const currentTime = this.audioContext.currentTime;
       this.masterGain.gain.cancelScheduledValues(currentTime);
       this.masterGain.gain.setValueAtTime(0, currentTime);
-      this.masterGain.gain.setValueAtTime(0.5, currentTime + 0.05);
+      this.masterGain.gain.setValueAtTime(this.masterVolume, currentTime + 0.05);
     }
 
     console.log('SØNA Touch 01 — All audio stopped successfully.');
@@ -759,6 +756,7 @@ export class AudioEngine {
 
   private updateVoiceFromXY(voice: Voice, x: number, y: number): void {
     if (!this.audioContext || !voice.isActive) return;
+    this.lastPlayedFrequency = voice.currentFrequency;
 
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
@@ -797,30 +795,21 @@ export class AudioEngine {
 
           // Read from resolvedState when tonal field is active (single source of truth)
           // Fallback to inline computation when chromatic
-          let rawFreq: number;
           let freq: number;
 
           if (this.scaleNotes.length > 0) {
-            const index = value * (this.scaleNotes.length - 1);
-            const lo = Math.floor(index);
-            const hi = Math.min(lo + 1, this.scaleNotes.length - 1);
-            const t = index - lo;
-            rawFreq = this.scaleNotes[lo].freq + (this.scaleNotes[hi].freq - this.scaleNotes[lo].freq) * t;
-
+            // With a tonal field the pitch moves only in scale steps, at any speed.
             const resolvedState = this.resolvedStates.get(voice.id);
-            if (resolvedState) {
-              const normVel = Math.min((voice.velocity ?? 0) / 2.0, 1);
-              freq = applyVelocityModulation(rawFreq, resolvedState.frequency, normVel);
-            } else {
-              freq = rawFreq;
-            }
+            freq = resolvedState
+              ? resolvedState.frequency
+              : resolveStep(value, this.scaleNotes, 0.5)!.freq;
           } else {
-            rawFreq = baseFreq * (0.5 + value * 1.5);
-            freq = rawFreq;
+            freq = baseFreq * (0.5 + value * 1.5);
           }
 
           const glideTime = this.tonalField?.glideTime ?? RHYTHM.FAST;
           voice.currentFrequency = freq;
+          this.lastPlayedFrequency = freq;
 
           if (voice.oscillators[0]) {
             voice.oscillators[0].frequency.setTargetAtTime(freq, this.audioContext!.currentTime, glideTime);
@@ -1084,9 +1073,10 @@ export class AudioEngine {
   }
 
   setMasterVolume(volume: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, volume));
     if (this.masterGain && this.audioContext) {
       this.masterGain.gain.setTargetAtTime(
-        Math.max(0, Math.min(1, volume)),
+        this.masterVolume,
         this.audioContext.currentTime,
         0.05
       );
@@ -1189,7 +1179,7 @@ export class AudioEngine {
     if (!AudioContextClass) return;
 
     this.audioContext = new AudioContextClass();
-    this.drone = null;
+    this.lock = null;
 
     try {
       const buffer = this.audioContext.createBuffer(1, 1, 22050);
@@ -1200,6 +1190,7 @@ export class AudioEngine {
     } catch (e) {}
 
     this.masterGain = this.audioContext.createGain();
+    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -1238,7 +1229,7 @@ export class AudioEngine {
   dispose(): void {
     this.stopAllSound();
     this.audioContext?.close();
-    this.drone = null;
+    this.lock = null;
     this.isInitialized = false;
   }
 }

@@ -29,21 +29,19 @@ export const PHI_HARMONICS = [
 export const FLOW = {
   SPEED_FULL: 1.5,        // speed at which the sound is fully open
   HARMONICS_MIN: 0.01,    // sawtooth level when still
-  HARMONICS_MAX: 0.3,     // sawtooth level at full speed
+  HARMONICS_MAX: 0.18,    // sawtooth level at full speed
   CUTOFF_MIN_RATIO: 2,    // low-pass cutoff = note frequency x ratio
-  CUTOFF_MAX_RATIO: 14,
+  CUTOFF_MAX_RATIO: 10,
   REST_AFTER_MS: 90,      // no pointer movement for this long = still
   ATTACK: 0.08,
   RELEASE: 0.3,
 } as const;
 
-// Tonic drone: the reference that lets the ear tell the tonal fields apart
-export const DRONE = {
-  LEVEL: 0.05,
-  PER_TOUCH_STEP: 0.15,   // each extra touch takes energy from the drone
-  MIN_SHARE: 0.4,
+// Locked note: a soft sustained copy of one note, like a pedal
+export const LOCK = {
+  LEVEL: 0.07,
   ATTACK: 0.15,
-  RELEASE: 0.4,
+  RELEASE: 0.25,
 } as const;
 
 // Audio mapping options

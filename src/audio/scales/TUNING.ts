@@ -31,6 +31,14 @@ export function midiToOctave(midi: number): number {
 }
 
 /**
+ * Nearest note name with octave for a frequency at 432 Hz tuning, e.g. "D4".
+ */
+export function freqToNoteLabel(freq: number): string {
+  const midi = Math.round(A4_MIDI + 12 * Math.log2(freq / A4_FREQ));
+  return `${midiToNoteName(midi)}${midiToOctave(midi)}`;
+}
+
+/**
  * Enriched ScaleNote — carries all metadata needed for ResolvedState.
  * Computed once at scale build time so resolveGesture has zero overhead.
  */
