@@ -79,17 +79,19 @@ export const TRAIL = { MIN: 0.5, MAX: 8 } as const;
 export const SIZE = { MIN: 0.3, MAX: 3, DEFAULT: 0.75, FLOOR: 0.35 } as const;
 export const REVERB = {
   WET_MIN: 0.03,
-  WET_MAX: 0.3, // the wet signal always stays well below the dry one
-  SECONDS_MIN: 0.4,
-  SECONDS_MAX: 3,
-} as const;
+  WET_MAX: 0.6, // the wet signal stays below the dry one
+} as const; // the tail lasts as long as the visual trail
 export const ECHO = {
   TAP_MS: 250,
   TAP_DISTANCE: 0.04, // pad widths
-  // level steps follow 1/phi^2, 1/phi^4, 1/phi^6; the last repeat is very short
-  PULSES: [
-    { delay: 0.3, level: 0.38, length: 0.12 },
-    { delay: 0.6, level: 0.15, length: 0.08 },
-    { delay: 0.9, level: 0.06, length: 0.03 },
+  // seconds between repeats; 0 turns the echo off. MIN stays above TAP_MS.
+  TIME_MIN: 0.3,
+  TIME_MAX: 0.9,
+  TIME_STEP: 0.1,
+  // level steps follow 1/phi, 1/phi^2, 1/phi^3; the last repeat is very short
+  REPEATS: [
+    { level: 0.618, length: 0.2 },
+    { level: 0.382, length: 0.12 },
+    { level: 0.236, length: 0.05 },
   ],
 } as const;

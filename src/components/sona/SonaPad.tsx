@@ -12,7 +12,7 @@ import { TonalFieldSelector } from './TonalFieldSelector';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine } from '../../audio/AudioEngine';
-import { SIZE, TRAIL } from '../../utils/constants';
+import { ECHO, SIZE, TRAIL } from '../../utils/constants';
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -22,6 +22,7 @@ export const SonaPad: React.FC = () => {
   const [trailDuration, setTrailDuration] = useState(3);
   const [glowSize, setGlowSize] = useState<number>(SIZE.DEFAULT);
   const [isLandscape, setIsLandscape] = useState(false);
+  const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_MIN);
 
   useEffect(() => {
     const check = () => setIsLandscape(window.innerWidth > window.innerHeight);
@@ -76,6 +77,10 @@ export const SonaPad: React.FC = () => {
   useEffect(() => {
     audioEngine.setSize(glowSize);
   }, [glowSize]);
+
+  useEffect(() => {
+    audioEngine.setEchoTime(echoTime);
+  }, [echoTime]);
 
   useEffect(() => {
     audioEngine.setTrail(trailDuration);
@@ -319,6 +324,8 @@ export const SonaPad: React.FC = () => {
                 onVolumeChange={updateVolume}
                 onTrailDurationChange={setTrailDuration}
                 onGlowSizeChange={setGlowSize}
+                echoTime={echoTime}
+                onEchoTimeChange={setEchoTime}
               />
             </div>
 

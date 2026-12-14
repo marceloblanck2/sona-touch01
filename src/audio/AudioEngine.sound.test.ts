@@ -185,7 +185,7 @@ describe('space around the sound', () => {
     engine as unknown as {
       masterGain: { gain: Param };
       reverb: { wet: { gain: { value: number } } };
-      echoes: Set<unknown>;
+      ringing: Set<unknown>;
     };
 
   it('size sets the level and Volume stays the ceiling', () => {
@@ -211,26 +211,35 @@ describe('space around the sound', () => {
     expect(long).toBeCloseTo(REVERB.WET_MAX);
   });
 
-  it('echoes a tap three times, and not a held or dragged touch', async () => {
-    let now = 1000;
-    vi.spyOn(performance, 'now').mockImplementation(() => now);
-    const engine = makeEngine('tonal-d-major');
+  it.each(['pure', 'current'] as const)(
+    '%s: a tap repeats the voice three times; held or dragged touches do not',
+    async (timbre) => {
+      let now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const engine = makeEngine('tonal-d-major');
+      engine.setTimbre(timbre);
 
-    await engine.createVoice(1, 0.5, 0.5);
-    now += 100;
-    expect(engine.releaseVoice(1)).toHaveLength(3);
-    expect(inside(engine).echoes.size).toBe(3);
+      await engine.createVoice(1, 0.5, 0.5);
+      now += 100;
+      expect(engine.releaseVoice(1)!.map((pulse) => pulse.delay)).toEqual(
+        [1, 2, 3].map((n) => expect.closeTo(n * ECHO.TIME_MIN - 0.005))
+      );
+      expect(inside(engine).ringing.size).toBe(1);
 
-    await engine.createVoice(2, 0.5, 0.5);
-    now += ECHO.TAP_MS + 50;
-    expect(engine.releaseVoice(2)).toBeNull();
+      await engine.createVoice(2, 0.5, 0.5);
+      now += ECHO.TAP_MS + 50;
+      expect(engine.releaseVoice(2)).toBeNull();
 
-    await engine.createVoice(3, 0.2, 0.5);
-    now += 100;
-    engine.updateVoice(3, 0.6, 0.5);
-    expect(engine.releaseVoice(3)).toBeNull();
+      await engine.createVoice(3, 0.2, 0.5);
+      now += 100;
+      engine.updateVoice(3, 0.6, 0.5);
+      expect(engine.releaseVoice(3)).toBeNull();
 
-    engine.stopAllSound();
-    expect(inside(engine).echoes.size).toBe(0);
+      engine.stopAllSound();
+      expect(inside(engine).ringing.size).toBe(0);
+
+      engine.setEchoTime(0);
+      await engine.createVoice(4, 0.5, 0.5);
+      expect(engine.releaseVoice(4)).toBeNull();
   });
 });

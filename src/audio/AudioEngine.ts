@@ -31,7 +31,18 @@ import {
 // Re-export types for compatibility
 export type Voice = ManagedVoice;
 export type { ResolvedState };
-export type EchoPulse = (typeof ECHO.PULSES)[number];
+export interface EchoPulse {
+  delay: number;
+  level: number;
+  length: number;
+}
+
+// Delayed copies of one voice, silent until the touch turns out to be a tap.
+interface EchoLine {
+  taps: { delay: DelayNode; gate: GainNode; seconds: number }[];
+  startedAt: number; // audio clock
+  cleanup?: ReturnType<typeof setTimeout>;
+}
 
 export interface AudioMappings {
   x: 'none' | 'frequency' | 'filter' | 'harmonics' | 'amplitude' | 'pan';
@@ -96,7 +107,9 @@ export class AudioEngine {
   private trailAmount = trailToAmount(3);
   private reverb: { convolver: ConvolverNode; wet: GainNode } | null = null;
   private tapStarts: Map<number, { x: number; y: number; time: number }> = new Map();
-  private echoes: Set<{ oscillators: OscillatorNode[]; gain: GainNode }> = new Set();
+  private echoTime: number = ECHO.TIME_MIN;
+  private echoLines: Map<number, EchoLine> = new Map(); // touches still down
+  private ringing: Set<EchoLine> = new Set(); // taps still repeating
   private timbre: Timbre = 'current';
 
   // Tonal field
@@ -207,14 +220,13 @@ export class AudioEngine {
     if (!context || !this.masterGain || !this.masterLimiter) return;
     if (typeof context.createConvolver !== 'function') return;
 
-    const seconds =
-      REVERB.SECONDS_MIN + this.trailAmount * (REVERB.SECONDS_MAX - REVERB.SECONDS_MIN);
+    const seconds = TRAIL.MIN + this.trailAmount * (TRAIL.MAX - TRAIL.MIN);
     const length = Math.ceil(context.sampleRate * seconds);
     const impulse = context.createBuffer(2, length, context.sampleRate);
     for (let channel = 0; channel < 2; channel++) {
       const data = impulse.getChannelData(channel);
       for (let i = 0; i < length; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2);
       }
     }
 
@@ -241,50 +253,63 @@ export class AudioEngine {
     this.reverb = null;
   }
 
-  // Short repeats of a tapped note. Returns their timing so the pad can draw them.
-  private playEcho(frequency: number): ReadonlyArray<EchoPulse> {
+  /** Seconds between echo repeats; 0 turns the echo off. */
+  setEchoTime(seconds: number): void {
+    this.echoTime = seconds > 0 ? Math.max(ECHO.TIME_MIN, Math.min(ECHO.TIME_MAX, seconds)) : 0;
+  }
+
+  // The echo repeats the voice itself, so it has whatever timbre the voice has.
+  private openEchoLine(touchId: number, source: AudioNode): void {
     const context = this.audioContext!;
-    const pure = this.timbre === 'pure';
-    const waves: OscillatorType[] = pure ? ['sine'] : ['sine', 'triangle'];
-    const peak = VOICE_PEAK_GAIN * (pure ? PURE_LEVEL : 0.7);
+    if (!this.echoTime) return;
 
-    ECHO.PULSES.forEach(({ delay, level, length }) => {
-      const start = context.currentTime + delay;
-      const gain = context.createGain();
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.setTargetAtTime(peak * level, start, 0.012);
-      gain.gain.setTargetAtTime(0, start + length, length / 2);
-      gain.connect(this.masterGain!);
+    const taps = ECHO.REPEATS.map((_, i) => {
+      const seconds = this.echoTime * (i + 1);
+      const delay = context.createDelay(ECHO.TIME_MAX * ECHO.REPEATS.length);
+      delay.delayTime.setValueAtTime(seconds, context.currentTime);
+      const gate = context.createGain();
+      gate.gain.value = 0;
+      source.connect(delay);
+      delay.connect(gate);
+      gate.connect(this.masterGain!);
+      return { delay, gate, seconds };
+    });
+    this.echoLines.set(touchId, { taps, startedAt: context.currentTime });
+  }
 
-      const echo = { oscillators: [] as OscillatorNode[], gain };
-      echo.oscillators = waves.map((type, i) => {
-        const osc = context.createOscillator();
-        const mix = context.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(frequency, context.currentTime);
-        mix.gain.value = i === 0 ? 1 : 0.3;
-        osc.connect(mix);
-        mix.connect(gain);
-        osc.start(start);
-        osc.stop(start + length * 4);
-        return osc;
-      });
-      echo.oscillators[0].onended = () => {
-        gain.disconnect();
-        this.echoes.delete(echo);
-      };
-      this.echoes.add(echo);
+  // Opens one gate per repeat. Returns their timing so the pad can draw them.
+  private ringEcho(line: EchoLine): EchoPulse[] {
+    const now = this.audioContext!.currentTime;
+    const pulses = line.taps.map(({ gate, seconds }, i) => {
+      const { level, length } = ECHO.REPEATS[i];
+      const start = Math.max(now, line.startedAt + seconds - 0.005);
+      gate.gain.setValueAtTime(level, start);
+      gate.gain.setTargetAtTime(0, start + length, length / 4);
+      return { delay: start - now, level, length };
     });
 
-    return ECHO.PULSES;
+    this.ringing.add(line);
+    const last = pulses[pulses.length - 1];
+    line.cleanup = setTimeout(
+      () => this.closeEchoLine(line),
+      (last.delay + last.length * 3) * 1000
+    );
+    return pulses;
+  }
+
+  private closeEchoLine(line: EchoLine): void {
+    clearTimeout(line.cleanup);
+    line.taps.forEach(({ delay, gate }) => {
+      delay.disconnect();
+      gate.disconnect();
+    });
+    this.ringing.delete(line);
   }
 
   private stopEchoes(): void {
-    this.echoes.forEach(({ oscillators, gain }) => {
-      gain.disconnect();
-      oscillators.forEach((osc) => osc.stop());
-    });
-    this.echoes.clear();
+    this.echoLines.forEach((line) => this.closeEchoLine(line));
+    this.echoLines.clear();
+    this.ringing.forEach((line) => this.closeEchoLine(line));
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -717,6 +742,8 @@ export class AudioEngine {
       voiceGain.connect(this.masterGain);
     }
 
+    this.openEchoLine(touchId, panner ?? voiceGain);
+
     oscillators.forEach(osc => osc.start());
     noiseSource.start();
     vibratoLFO.start();
@@ -783,6 +810,7 @@ export class AudioEngine {
     const output = panner ?? this.masterGain!;
     voiceGain.connect(output);
     panner?.connect(this.masterGain!);
+    this.openEchoLine(touchId, panner ?? voiceGain);
 
     osc.start();
     voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
@@ -842,7 +870,7 @@ export class AudioEngine {
   }
 
   /** Ends a touch. A short, still tap leaves an echo; its pulses are returned. */
-  releaseVoice(touchId: number): ReadonlyArray<EchoPulse> | null {
+  releaseVoice(touchId: number): EchoPulse[] | null {
     const voice = VoiceManager.getVoice(touchId);
     const start = this.tapStarts.get(touchId);
     this.tapStarts.delete(touchId);
@@ -850,9 +878,10 @@ export class AudioEngine {
       !!voice && voice.isActive && !!start &&
       performance.now() - start.time <= ECHO.TAP_MS &&
       Math.hypot(voice.x - start.x, voice.y - start.y) <= ECHO.TAP_DISTANCE;
-    const echo = tapped && this.audioContext && this.masterGain
-      ? this.playEcho(voice!.currentFrequency)
-      : null;
+    const line = this.echoLines.get(touchId);
+    this.echoLines.delete(touchId);
+    const echo = line && tapped ? this.ringEcho(line) : null;
+    if (line && !tapped) this.closeEchoLine(line);
 
     this.activePointers.delete(touchId);
     LoopManager.clearLoop(touchId);
@@ -1366,7 +1395,7 @@ export class AudioEngine {
     this.audioContext = new AudioContextClass();
     this.lock = null;
     this.reverb = null;
-    this.echoes.clear();
+    this.stopEchoes();
 
     try {
       const buffer = this.audioContext.createBuffer(1, 1, 22050);
