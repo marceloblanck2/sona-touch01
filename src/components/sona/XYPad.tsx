@@ -67,6 +67,8 @@ interface TouchVisualState {
   lastMoveAt: number;
   lastSpeed: number;
   pace: number; // smoothed pad widths per second
+  previousPace: number;
+  frameMs: number; // time covered by the latest movement
   color: GestureColorState;
 }
 
@@ -89,7 +91,7 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 48;
+const MAX_TRAIL_STEPS_PER_FRAME = 24;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -356,6 +358,8 @@ export const XYPad: React.FC<XYPadProps> = ({
         // After a rest the elapsed time says nothing about the new movement: cap it.
         const now = performance.now();
         const seconds = clamp(now - visual.lastMoveAt, 8, 50) / 1000;
+        visual.frameMs = seconds * 1000;
+        visual.previousPace = visual.pace;
         visual.pace = visual.pace * 0.6 + (speed / seconds) * 0.4;
         visual.lastMoveAt = now;
         visual.lastSpeed = speed;
@@ -370,18 +374,25 @@ export const XYPad: React.FC<XYPadProps> = ({
     const trailAdd = (window as any).__sonaTrailAdd;
 
     updates.forEach(({ id, x, y, prevX, prevY, color }) => {
-      const pace = touchVisualsRef.current.get(id)?.pace ?? 0;
+      const visual = touchVisualsRef.current.get(id);
+      const pace = visual?.pace ?? 0;
+      const previousPace = visual?.previousPace ?? pace;
+      const frameMs = visual?.frameMs ?? 0;
       if (trailAdd) {
         const dx = x - prevX;
         const dy = y - prevY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 160)));
+        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 90)));
 
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const ix = prevX + dx * t;
           const iy = prevY + dy * t;
-          trailAdd(ix, iy, color.hue, color.saturation, color.lightness, pace);
+          // age and speed change gradually along the stretch, so the width does too
+          trailAdd(
+            ix, iy, color.hue, color.saturation, color.lightness,
+            previousPace + (pace - previousPace) * t, id, false, (1 - t) * frameMs
+          );
         }
       }
 
@@ -438,6 +449,8 @@ export const XYPad: React.FC<XYPadProps> = ({
       lastMoveAt: now,
       lastSpeed: 0,
       pace: 0,
+      previousPace: 0,
+      frameMs: 0,
       color: initialColor,
     });
 
@@ -455,7 +468,10 @@ export const XYPad: React.FC<XYPadProps> = ({
         y,
         initialColor.hue,
         initialColor.saturation,
-        initialColor.lightness
+        initialColor.lightness,
+        0,
+        id,
+        true // a new line starts here
       );
     }
 

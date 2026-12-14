@@ -82,9 +82,9 @@ export const REVERB = {
   WET_MAX: 0.6, // the wet signal stays below the dry one
 } as const; // the tail lasts as long as the visual trail
 export const ECHO = {
-  TAP_MS: 250,
+  TAP_MS: 300,
   TAP_DISTANCE: 0.04, // pad widths
-  // seconds between repeats; 0 turns the echo off. MIN stays above TAP_MS.
+  // seconds between repeats; 0 turns the echo off. MIN is not below TAP_MS.
   TIME_MIN: 0.3,
   TIME_MAX: 0.9,
   TIME_STEP: 0.1,
@@ -105,7 +105,7 @@ export const COMET = {
 } as const;
 
 // Halo around the trail: a small blurred copy of it, drawn underneath.
-export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 3 } as const;
+export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 2 } as const;
 
 // Output gain before the limiter. Without it the app plays far below other apps.
 export const OUTPUT_DRIVE = 5;

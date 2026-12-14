@@ -10,11 +10,12 @@ import { COMET, GLOW } from '../../utils/constants';
 interface TrailPoint {
   x: number;       // 0-1 normalized
   y: number;       // 0-1 normalized
+  fromX: number;   // previous point of the same touch (itself when it begins)
+  fromY: number;
   hue: number;
   saturation: number;
   lightness: number;
   timestamp: number;
-  size: number;     // base size of the glow
   thinningMs: number; // shorter for faster gestures
 }
 
@@ -25,7 +26,8 @@ interface TrailCanvasProps {
 }
 
 // Circular buffer for trail points — avoids GC pressure
-const MAX_TRAIL_POINTS = 4000; // a fast 8 s gesture must not lose its tail early
+const MAX_TRAIL_POINTS = 4000; // several fingers for 8 s without losing the tail
+const TRAIL_WIDTH = 32; // px at size 100%
 
 class TrailBuffer {
   private points: TrailPoint[] = new Array(MAX_TRAIL_POINTS);
@@ -56,6 +58,9 @@ class TrailBuffer {
   }
 }
 
+// Where each touch was last, to join its points into a line
+const lastPoints = new Map<number, { x: number; y: number }>();
+
 // Singleton buffer shared across renders
 const trailBuffer = new TrailBuffer();
 
@@ -72,14 +77,20 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
   const addTrailPoint = useCallback((
     x: number, y: number,
     hue: number, saturation: number, lightness: number,
-    speed = 0
+    speed = 0,
+    touchId = 0,
+    begins = false,
+    msAgo = 0 // points filled in between two frames were passed earlier
   ) => {
+    const from = (!begins && lastPoints.get(touchId)) || { x, y };
+    lastPoints.set(touchId, { x, y });
     const pace = Math.min(speed / COMET.FAST_SPEED, 1);
     trailBuffer.push({
       x, y,
+      fromX: from.x,
+      fromY: from.y,
       hue, saturation, lightness,
-      timestamp: performance.now(),
-      size: 24 + Math.random() * 8, // 80% of original size
+      timestamp: performance.now() - msAgo,
       thinningMs: COMET.SLOW_MS - pace * (COMET.SLOW_MS - COMET.FAST_MS),
     });
   }, []);
@@ -108,14 +119,17 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2); // enough for a soft trail
       const rect = canvas.getBoundingClientRect();
       
-      // Resize canvas if needed
-      if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-        ctx.scale(dpr, dpr);
+      // Resize only on a real change: canvas sizes are integers, and comparing
+      // them with a fractional size would reallocate the canvas every frame.
+      const pixelWidth = Math.round(rect.width * dpr);
+      const pixelHeight = Math.round(rect.height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
       // Clear
@@ -129,8 +143,9 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
       const now = performance.now();
       const durationMs = trailDuration * 1000;
 
-      // Draw oldest first. Each point replaces what is under it instead of
-      // adding to it: stacked points would stay saturated and hide the fade.
+      // Draw oldest first. Each stretch replaces what is under it instead of
+      // adding to it, so overlaps do not hide the fade.
+      ctx.lineCap = 'round';
       trailBuffer.forEach((point) => {
         const age = now - point.timestamp;
         if (age > durationMs) return; // expired
@@ -141,26 +156,20 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
         // Thins as soon as it is left behind, then only fades. A trail shorter
         // than the thinning time ends before getting all the way there.
         const thinned = Math.min(age / point.thinningMs, 1);
-        const size = point.size * glowSize * (1 - (1 - COMET.END_SIZE) * thinned);
+        const lineWidth = TRAIL_WIDTH * glowSize * (1 - (1 - COMET.END_SIZE) * thinned);
 
-        const px = point.x * rect.width;
-        const py = point.y * rect.height;
-        const tone = `${point.hue}, ${point.saturation}%, ${point.lightness}%`;
+        ctx.beginPath();
+        ctx.moveTo(point.fromX * rect.width, point.fromY * rect.height);
+        // a hair of length so that a single point still draws its round dot
+        ctx.lineTo(point.x * rect.width + 0.01, point.y * rect.height);
+        ctx.lineWidth = lineWidth;
 
-        const paint = (operation: GlobalCompositeOperation, alpha: number) => {
-          const gradient = ctx.createRadialGradient(px, py, 0, px, py, size);
-          gradient.addColorStop(0, `hsla(${tone}, ${alpha})`);
-          gradient.addColorStop(0.4, `hsla(${tone}, ${alpha * 0.5})`);
-          gradient.addColorStop(1, `hsla(${tone}, 0)`);
-          ctx.globalCompositeOperation = operation;
-          ctx.fillStyle = gradient;
-          ctx.beginPath();
-          ctx.arc(px, py, size, 0, Math.PI * 2);
-          ctx.fill();
-        };
-
-        paint('destination-out', 1); // clear under the point
-        paint('lighter', 0.85 * life); // then lay its own brightness
+        ctx.globalCompositeOperation = 'destination-out'; // clear under it
+        ctx.strokeStyle = '#000';
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over'; // then lay its own brightness
+        ctx.strokeStyle = `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, ${0.85 * life})`;
+        ctx.stroke();
       });
       ctx.globalCompositeOperation = 'source-over';
 
