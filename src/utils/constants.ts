@@ -99,7 +99,10 @@ export const ECHO = {
 // The trail thins to END_SIZE; the faster the gesture, the sooner it gets there.
 export const COMET = {
   END_SIZE: 0.3,
-  SLOW_MS: 2000,
-  FAST_MS: 300,
+  SLOW_MS: 3600,
+  FAST_MS: 1200,
   FAST_SPEED: 1.5, // pad widths per second
 } as const;
+
+// Halo around the trail: a small blurred copy of it, drawn underneath.
+export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 3 } as const;

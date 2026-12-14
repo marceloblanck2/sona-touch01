@@ -5,7 +5,7 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { HSLColor } from '../../utils/colorUtils';
-import { COMET } from '../../utils/constants';
+import { COMET, GLOW } from '../../utils/constants';
 
 interface TrailPoint {
   x: number;       // 0-1 normalized
@@ -65,6 +65,7 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
   color,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glowRef = useRef<HTMLCanvasElement>(null);
   const animFrameRef = useRef<number>(0);
 
   // Add a point to the trail (called from parent via ref)
@@ -163,6 +164,21 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
       });
       ctx.globalCompositeOperation = 'source-over';
 
+      // The halo takes its colours and its fade from the trail itself.
+      const glow = glowRef.current;
+      const glowCtx = glow?.getContext('2d');
+      if (glow && glowCtx) {
+        const width = Math.max(1, Math.round(rect.width * GLOW.SCALE));
+        const height = Math.max(1, Math.round(rect.height * GLOW.SCALE));
+        if (glow.width !== width || glow.height !== height) {
+          glow.width = width;
+          glow.height = height;
+        }
+        glowCtx.clearRect(0, 0, width, height);
+        // several passes make the halo of a thin tail strong enough to see
+        for (let i = 0; i < GLOW.PASSES; i++) glowCtx.drawImage(canvas, 0, 0, width, height);
+      }
+
       animFrameRef.current = requestAnimationFrame(render);
     };
 
@@ -174,10 +190,22 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
   }, [trailDuration, glowSize]);
 
   return (
+    <>
+    <canvas
+      ref={glowRef}
+      aria-hidden="true"
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      style={{
+        width: '100%',
+        height: '100%',
+        filter: `blur(${GLOW.BLUR_PX * Math.max(0.7, glowSize)}px) saturate(1.4)`,
+      }}
+    />
     <canvas
       ref={canvasRef}
       className="absolute inset-0 w-full h-full pointer-events-none"
       style={{ width: '100%', height: '100%' }}
     />
+    </>
   );
 };
