@@ -15,8 +15,8 @@ interface TonalFieldSelectorProps {
 // Small dot indicator per preset
 const FIELD_COLORS: Record<string, string> = {
   'tonal-free':       'hsl(220 40% 55%)',
-  'tonal-a-minor':    'hsl(240 55% 50%)',
-  'tonal-c-major':    'hsl(55 70% 60%)',
+  'tonal-d-minor':    'hsl(240 55% 50%)',
+  'tonal-d-major':    'hsl(55 70% 60%)',
   'tonal-d-harmonic': 'hsl(0 60% 42%)',
 };
 

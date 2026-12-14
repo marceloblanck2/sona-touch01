@@ -121,17 +121,7 @@
   .sona-glow {
     box-shadow: var(--shadow-glow);
   }
-  
-  .sona-grid-line {
-    stroke: var(--grid-line);
-    stroke-width: 1;
-  }
-  
-  .sona-grid-line-active {
-    stroke: var(--grid-line-active);
-    stroke-width: 1.5;
-  }
-  
+      
   /* Touch point styling */
   .touch-point {
     @apply absolute rounded-full pointer-events-none;

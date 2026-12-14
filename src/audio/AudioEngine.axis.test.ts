@@ -71,8 +71,8 @@ function makeEngine(withField: boolean): AudioEngine {
   engine.initialize();
   engine.setSynestheticParams(colorToAudioParams({ h: 210, s: 60, l: 55 }));
   engine.setMappings({ x: 'pan', y: 'frequency' });
-  const cMajor = MUSICAL_PRESETS.find((preset) => preset.id === 'tonal-c-major') ?? null;
-  engine.setTonalField(withField ? cMajor : null);
+  const major = MUSICAL_PRESETS.find((preset) => preset.id === 'tonal-d-major') ?? null;
+  engine.setTonalField(withField ? major : null);
   return engine;
 }
 

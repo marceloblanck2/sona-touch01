@@ -1,6 +1,6 @@
 // SØNA Pad v2 - Preset System with AI-assisted Naming
 
-import { MappingOption, GridMode, COLOR_MOODS } from '../utils/constants';
+import { MappingOption, COLOR_MOODS } from '../utils/constants';
 import { HSLColor, getColorMood } from '../utils/colorUtils';
 
 export interface PresetBehavior {
@@ -15,7 +15,6 @@ export interface Preset {
   description: string;
   mappingX: MappingOption;
   mappingY: MappingOption;
-  mode: GridMode;
   color: HSLColor;
   modulationIntensity: number;
   behavior: PresetBehavior;
@@ -30,8 +29,14 @@ const DEFAULT_BEHAVIOR: PresetBehavior = {
 };
 
 const normalizePreset = (preset: Preset): Preset => {
+  // Saved copies of the built-in presets take the current description.
+  const builtIn = preset.isDefault
+    ? DEFAULT_PRESETS.find((item) => item.id === preset.id)
+    : undefined;
+
   return {
     ...preset,
+    ...(builtIn ? { description: builtIn.description } : {}),
     behavior: {
       ...DEFAULT_BEHAVIOR,
       ...(preset.behavior ?? {}),
@@ -67,21 +72,19 @@ export function generatePresetName(
 export function generatePresetDescription(
   preset: Omit<Preset, 'id' | 'name' | 'description' | 'createdAt'>
 ): string {
-  const modeDesc = preset.mode === 'grid' ? 'structured zones' : 'fluid gestures';
   const xDesc = preset.mappingX !== 'none' ? preset.mappingX : 'static';
   const yDesc = preset.mappingY !== 'none' ? preset.mappingY : 'static';
 
-  return `X→${xDesc}, Y→${yDesc}, ${modeDesc}`;
+  return `X→${xDesc}, Y→${yDesc}`;
 }
 
 export const DEFAULT_PRESETS: Preset[] = [
   {
     id: 'default-0',
     name: 'SØM Touch',
-    description: 'X→pan, Y→frequency, fluid gestures',
+    description: 'X→pan, Y→frequency',
     mappingX: 'pan',
     mappingY: 'frequency',
-    mode: 'flow',
     color: { h: 210, s: 60, l: 55 },
     modulationIntensity: 0.6,
     behavior: {
@@ -95,10 +98,9 @@ export const DEFAULT_PRESETS: Preset[] = [
   {
     id: 'default-1',
     name: 'Solar Wave',
-    description: 'X→frequency, Y→filter, structured zones',
+    description: 'X→frequency, Y→filter',
     mappingX: 'frequency',
     mappingY: 'filter',
-    mode: 'grid',
     color: { h: 38, s: 75, l: 55 },
     modulationIntensity: 0.5,
     behavior: {
@@ -112,10 +114,9 @@ export const DEFAULT_PRESETS: Preset[] = [
   {
     id: 'default-2',
     name: 'Arctic Drift',
-    description: 'X→pan, Y→harmonics, fluid gestures',
+    description: 'X→pan, Y→harmonics',
     mappingX: 'pan',
     mappingY: 'harmonics',
-    mode: 'flow',
     color: { h: 200, s: 60, l: 50 },
     modulationIntensity: 0.7,
     behavior: {
@@ -129,10 +130,9 @@ export const DEFAULT_PRESETS: Preset[] = [
   {
     id: 'default-3',
     name: 'Deep Pulse',
-    description: 'X→filter, Y→amplitude, structured zones',
+    description: 'X→filter, Y→amplitude',
     mappingX: 'filter',
     mappingY: 'amplitude',
-    mode: 'grid',
     color: { h: 280, s: 50, l: 30 },
     modulationIntensity: 0.6,
     behavior: {
@@ -146,10 +146,9 @@ export const DEFAULT_PRESETS: Preset[] = [
   {
     id: 'default-4',
     name: 'Neon Spectrum',
-    description: 'X→harmonics, Y→frequency, fluid gestures',
+    description: 'X→harmonics, Y→frequency',
     mappingX: 'harmonics',
     mappingY: 'frequency',
-    mode: 'flow',
     color: { h: 320, s: 90, l: 60 },
     modulationIntensity: 0.8,
     behavior: {

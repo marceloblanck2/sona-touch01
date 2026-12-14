@@ -2,9 +2,8 @@
 
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
-import { ModeToggle } from './ModeToggle';
 import { ColorPicker } from './ColorPicker';
-import { MappingOption, GridMode } from '../../utils/constants';
+import { MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { TonalAxis, ExpressionMode } from '../../audio/AudioEngine';
 
@@ -13,7 +12,6 @@ interface ControlPanelProps {
   mappingY: MappingOption;
   tonalAxis: TonalAxis;
   expressionMode: ExpressionMode;
-  mode: GridMode;
   color: HSLColor;
   volume: number;
   trailDuration: number;
@@ -22,7 +20,6 @@ interface ControlPanelProps {
   onMappingYChange: (value: MappingOption) => void;
   onTonalAxisChange: (axis: TonalAxis) => void;
   onExpressionModeChange: (mode: ExpressionMode) => void;
-  onModeChange: (mode: GridMode) => void;
   onColorChange: (color: HSLColor) => void;
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
@@ -128,7 +125,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   mappingY,
   tonalAxis,
   expressionMode,
-  mode,
   color,
   volume,
   trailDuration,
@@ -137,7 +133,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onMappingYChange,
   onTonalAxisChange,
   onExpressionModeChange,
-  onModeChange,
   onColorChange,
   onVolumeChange,
   onTrailDurationChange,
@@ -145,13 +140,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Mode
-        </label>
-        <ModeToggle mode={mode} onChange={onModeChange} color={color} />
-      </div>
-
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           Tonal Control

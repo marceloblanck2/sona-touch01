@@ -38,7 +38,6 @@ export const SonaPad: React.FC = () => {
     mappings,
     tonalAxis,
     expressionMode,
-    gridMode,
     color,
     masterVolume,
     waveformData,
@@ -46,7 +45,6 @@ export const SonaPad: React.FC = () => {
     updateMapping,
     updateTonalAxis,
     updateExpressionMode,
-    updateGridMode,
     updateColor,
     updateVolume,
     handleTouchStart,
@@ -66,7 +64,6 @@ export const SonaPad: React.FC = () => {
     applySettings({
       mappingX: 'pan',
       mappingY: 'frequency',
-      mode: 'flow',
       color: { h: 210, s: 60, l: 55 },
     });
 
@@ -79,7 +76,6 @@ export const SonaPad: React.FC = () => {
     applySettings({
       mappingX: preset.mappingX,
       mappingY: preset.mappingY,
-      mode: preset.mode,
       color: preset.color,
     });
 
@@ -138,7 +134,6 @@ export const SonaPad: React.FC = () => {
 
         <div className="relative h-full w-full p-1">
           <XYPad
-            gridMode={gridMode}
             color={color}
             trailDuration={trailDuration}
             glowSize={glowSize}
@@ -231,7 +226,6 @@ export const SonaPad: React.FC = () => {
               </button>
 
               <XYPad
-                gridMode={gridMode}
                 color={color}
                 trailDuration={trailDuration}
                 glowSize={glowSize}
@@ -282,7 +276,6 @@ export const SonaPad: React.FC = () => {
                 mappingY={mappings.y}
                 tonalAxis={tonalAxis}
                 expressionMode={expressionMode}
-                mode={gridMode}
                 color={color}
                 volume={masterVolume}
                 trailDuration={trailDuration}
@@ -291,7 +284,6 @@ export const SonaPad: React.FC = () => {
                 onMappingYChange={(v) => updateMapping('y', v)}
                 onTonalAxisChange={updateTonalAxis}
                 onExpressionModeChange={updateExpressionMode}
-                onModeChange={updateGridMode}
                 onColorChange={updateColor}
                 onVolumeChange={updateVolume}
                 onTrailDurationChange={setTrailDuration}
@@ -309,7 +301,6 @@ export const SonaPad: React.FC = () => {
                 currentSettings={{
                   mappingX: mappings.x,
                   mappingY: mappings.y,
-                  mode: gridMode,
                   color,
                 }}
                 onLoadPreset={handleLoadPreset}

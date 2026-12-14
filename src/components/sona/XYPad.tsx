@@ -1,6 +1,4 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react';
-import { GRID_3x3 } from '../../utils/constants';
-import { GridMode } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { TrailCanvas } from './TrailCanvas';
 import { audioEngine } from '../../audio/AudioEngine';
@@ -20,7 +18,6 @@ interface ResolvedVisualState {
 }
 
 interface XYPadProps {
-  gridMode: GridMode;
   color: HSLColor;
   trailDuration: number;
   glowSize: number;
@@ -88,7 +85,6 @@ const GLOW_IDLE_SHRINK_AFTER_MS = 70;
 const GLOW_IDLE_SHRINK_DURATION_MS = 260;
 
 export const XYPad: React.FC<XYPadProps> = ({
-  gridMode,
   color,
   trailDuration,
   glowSize,
@@ -576,47 +572,6 @@ export const XYPad: React.FC<XYPadProps> = ({
     );
   };
 
-  const renderGrid = () => {
-    if (gridMode !== 'grid') return null;
-
-    const lines = [];
-    const gridSize = GRID_3x3;
-
-    for (let i = 1; i < gridSize; i++) {
-      const pos = (i / gridSize) * 100;
-
-      lines.push(
-        <line
-          key={`v-${i}`}
-          x1={`${pos}%`}
-          y1="0"
-          x2={`${pos}%`}
-          y2="100%"
-          className="sona-grid-line"
-          style={{ opacity: 0.3 }}
-        />
-      );
-
-      lines.push(
-        <line
-          key={`h-${i}`}
-          x1="0"
-          y1={`${pos}%`}
-          x2="100%"
-          y2={`${pos}%`}
-          className="sona-grid-line"
-          style={{ opacity: 0.3 }}
-        />
-      );
-    }
-
-    return (
-      <svg className="absolute inset-0 w-full h-full pointer-events-none">
-        {lines}
-      </svg>
-    );
-  };
-
   const renderTouchPoints = () => {
     const now = performance.now();
 
@@ -735,7 +690,6 @@ export const XYPad: React.FC<XYPadProps> = ({
       onPointerCancel={handlePointerUp}
       onContextMenu={handleContextMenu}
     >
-      {renderGrid()}
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}
@@ -752,15 +706,6 @@ export const XYPad: React.FC<XYPadProps> = ({
           className="h-px w-8 opacity-20"
           style={{ background: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
         />
-      </div>
-
-      <div className="absolute top-3 right-3 pointer-events-none">
-        <span
-          className="font-mono text-xs uppercase tracking-wider opacity-40"
-          style={{ color: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
-        >
-          {gridMode}
-        </span>
       </div>
 
       {touchPoints.size === 0 && (
