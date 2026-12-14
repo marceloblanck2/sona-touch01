@@ -55,6 +55,8 @@ export const SonaPad: React.FC = () => {
     stopAllSound,
     lockedNote,
     toggleNoteLock,
+    timbre,
+    updateTimbre,
     getVoiceColor,
     tonalField,
     updateTonalField,
@@ -301,6 +303,8 @@ export const SonaPad: React.FC = () => {
               }}
             >
               <ControlPanel
+                timbre={timbre}
+                onTimbreChange={updateTimbre}
                 mappingX={mappings.x}
                 mappingY={mappings.y}
                 tonalAxis={tonalAxis}

@@ -152,3 +152,24 @@ describe('gesture speed', () => {
     engine.releaseVoice(1);
   });
 });
+
+describe('pure timbre', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  it('is a single sine that keeps its level while moving', async () => {
+    const engine = makeEngine('tonal-d-major');
+    engine.setTimbre('pure');
+    const voice = await engine.createVoice(1, 0.5, 1);
+    const level = voice!.gains[0].gain.value;
+
+    engine.updateVoice(1, 0.5, 0.2);
+
+    expect(voice!.oscillators).toHaveLength(1);
+    expect(voice!.gains).toHaveLength(1);
+    expect(voice!.gains[0].gain.value).toBe(level);
+    expect(voice!.currentFrequency).toBeGreaterThan(288);
+    engine.releaseVoice(1);
+  });
+});

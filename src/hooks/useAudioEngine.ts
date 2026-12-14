@@ -7,6 +7,7 @@ import {
   AudioMappings,
   ResolvedState,
   TonalAxis,
+  Timbre,
   ExpressionMode,
 } from '../audio/AudioEngine';
 import { TonalField } from '../audio/scales/MUSICAL_PRESETS';
@@ -122,6 +123,18 @@ export function useAudioEngine() {
 
   const toggleNoteLock = useCallback(() => {
     setLockedNote(audioEngine.toggleNoteLock());
+  }, []);
+
+  const [timbre, setTimbreState] = useState<Timbre>('current');
+
+  const updateTimbre = useCallback((next: Timbre) => {
+    activeTouches.current.clear();
+    pendingVoiceCreations.current.clear();
+    audioEngine.setTimbre(next);
+    setTimbreState(next);
+    setLockedNote(null);
+    setActiveVoices(0);
+    setResolvedStates(new Map());
   }, []);
 
   const updateColor = useCallback((newColor: HSLColor) => {
@@ -333,6 +346,8 @@ export function useAudioEngine() {
     stopAllSound,
     lockedNote,
     toggleNoteLock,
+    timbre,
+    updateTimbre,
     getVoiceColor,
     getAverageColor,
     tonalField,

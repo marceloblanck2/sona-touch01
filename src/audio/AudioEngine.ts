@@ -35,6 +35,9 @@ export interface AudioMappings {
 
 export type TonalAxis = 'x' | 'y';
 export type ExpressionMode = 'pan' | 'intensity' | 'delay';
+// 'pure' is a single sine with nothing else in the path: a reference to tell
+// apart problems of the timbre from problems of the audio output.
+export type Timbre = 'pure' | 'current';
 
 // Formant frequencies for vowel sounds (Hz)
 const VOWEL_FORMANTS = {
@@ -48,6 +51,7 @@ const VOWEL_FORMANTS = {
 const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
+const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -74,6 +78,7 @@ export class AudioEngine {
   private lock: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
   private lastPlayedFrequency: number | null = null;
   private masterVolume = 0.5;
+  private timbre: Timbre = 'current';
 
   // Tonal field
   private tonalField: TonalField | null = null;
@@ -224,6 +229,11 @@ export class AudioEngine {
     const minFreq = BASE_FREQUENCY * 0.25;
     const maxFreq = BASE_FREQUENCY * 4.0;
     this.scaleNotes = buildScaleFrequencies(field.rootMidi, scaleDef, field.octaves, minFreq, maxFreq);
+  }
+
+  setTimbre(timbre: Timbre): void {
+    this.stopAllSound();
+    this.timbre = timbre;
   }
 
   getTonalPresets(): TonalField[] {
@@ -415,6 +425,8 @@ export class AudioEngine {
     }
 
     this.activePointers.add(touchId);
+
+    if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
 
     const oscillators: OscillatorNode[] = [];
     const gains: GainNode[] = [];
@@ -633,6 +645,68 @@ export class AudioEngine {
     return voice;
   }
 
+  // One sine -> voice gain -> (pan / delay) -> master. No filter, noise or modulation.
+  private startPureVoice(touchId: number, x: number, y: number): Voice {
+    const context = this.audioContext!;
+    const time = context.currentTime;
+
+    const osc = context.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = this.synestheticParams.frequency;
+    const level = context.createGain();
+    level.gain.value = PURE_LEVEL;
+
+    const filter = context.createBiquadFilter(); // not connected
+    const voiceGain = context.createGain();
+    voiceGain.gain.setValueAtTime(0, time);
+    const panner =
+      typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+    const delayNode = context.createDelay(1.0);
+    delayNode.delayTime.setValueAtTime(0.18, time);
+    const delayGain = context.createGain();
+    delayGain.gain.setValueAtTime(0, time);
+
+    osc.connect(level);
+    level.connect(voiceGain);
+    const output = panner ?? this.masterGain!;
+    voiceGain.connect(output);
+    voiceGain.connect(delayNode);
+    delayNode.connect(delayGain);
+    delayGain.connect(output);
+    panner?.connect(this.masterGain!);
+
+    osc.start();
+    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
+
+    const voice: Voice = {
+      id: touchId,
+      oscillators: [osc],
+      gains: [level],
+      masterGain: voiceGain,
+      filter,
+      panner,
+      isActive: true,
+      x,
+      y,
+      velocity: 0,
+      lastUpdate: performance.now(),
+      createdAt: performance.now(),
+      releaseTimers: [],
+      delayNode,
+      delayGain,
+      intensity: 0.25,
+      currentFrequency: this.synestheticParams.frequency,
+      currentAmplitude: 0.25,
+    };
+
+    VoiceManager.addVoice(touchId, voice);
+    this.lastMoveTimestamps.set(touchId, performance.now());
+    this.updateResolvedState(touchId, x, y, 0);
+    this.updateVoiceFromXY(voice, x, y);
+
+    return voice;
+  }
+
   updateVoice(touchId: number, x: number, y: number): void {
     const voice = VoiceManager.getVoice(touchId);
     if (!voice || !voice.isActive || !this.audioContext) return;
@@ -694,7 +768,8 @@ export class AudioEngine {
     gain.gain.setTargetAtTime(LOCK.LEVEL, time, LOCK.ATTACK);
     gain.connect(this.masterGain);
 
-    const oscillators = (['sine', 'triangle'] as const).map((type, i) => {
+    const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
+    const oscillators = waves.map((type, i) => {
       const osc = this.audioContext!.createOscillator();
       const level = this.audioContext!.createGain();
       osc.type = type;
@@ -970,7 +1045,8 @@ export class AudioEngine {
   }
 
   private updateBreath(voice: Voice): void {
-    if (!this.audioContext || !voice.gains) return;
+    // The last gain is the breath noise; the pure voice has none.
+    if (!this.audioContext || !voice.gains || this.timbre === 'pure') return;
 
     const time = this.audioContext.currentTime;
 
@@ -1023,7 +1099,7 @@ export class AudioEngine {
 
   // Gesture speed shapes the timbre: still = round and soft, fast = bright and rich.
   private applyFlowBehaviors(voice: Voice): void {
-    if (!this.audioContext || !voice.isActive) return;
+    if (!this.audioContext || !voice.isActive || this.timbre === 'pure') return;
 
     const speed = Math.min(voice.velocity / FLOW.SPEED_FULL, 1);
     const time = this.audioContext.currentTime;
