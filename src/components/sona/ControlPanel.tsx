@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
-import { ColorPicker } from './ColorPicker';
 import { MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { TonalAxis, ExpressionMode, Timbre } from '../../audio/AudioEngine';
@@ -22,7 +21,6 @@ interface ControlPanelProps {
   onExpressionModeChange: (mode: ExpressionMode) => void;
   timbre: Timbre;
   onTimbreChange: (timbre: Timbre) => void;
-  onColorChange: (color: HSLColor) => void;
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
   onGlowSizeChange: (size: number) => void;
@@ -137,7 +135,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onExpressionModeChange,
   timbre,
   onTimbreChange,
-  onColorChange,
   onVolumeChange,
   onTrailDurationChange,
   onGlowSizeChange,
@@ -220,12 +217,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               onClick={() => onExpressionModeChange('intensity')}
             />
 
-            <PillButton
-              active={expressionMode === 'delay'}
-              label="Delay"
-              color={color}
-              onClick={() => onExpressionModeChange('delay')}
-            />
           </div>
         </div>
       </div>
@@ -274,13 +265,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
           onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
         />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Color
-        </label>
-        <ColorPicker color={color} onChange={onColorChange} />
       </div>
     </div>
   );

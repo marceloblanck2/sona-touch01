@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AudioEngine } from './AudioEngine';
 import { MUSICAL_PRESETS } from './scales/MUSICAL_PRESETS';
-import { FLOW } from '../utils/constants';
+import { ECHO, FLOW, REVERB, SIZE, TRAIL } from '../utils/constants';
 
 // Minimal Web Audio stand-in: records the last value set on each parameter.
 const param = () => {
@@ -35,6 +35,7 @@ const node = () => ({
   buffer: null,
   loop: false,
   connect: () => {},
+  onended: null,
   disconnect: () => {},
   start: () => {},
   stop: () => {},
@@ -54,6 +55,7 @@ class FakeAudioContext {
   createStereoPanner = node;
   createBufferSource = node;
   createDelay = node;
+  createConvolver = node;
   createBuffer(_channels: number, length: number) {
     return { getChannelData: () => new Float32Array(length) };
   }
@@ -171,5 +173,64 @@ describe('pure timbre', () => {
     expect(voice!.gains[0].gain.value).toBe(level);
     expect(voice!.currentFrequency).toBeGreaterThan(288);
     engine.releaseVoice(1);
+  });
+});
+
+describe('space around the sound', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  const inside = (engine: AudioEngine) =>
+    engine as unknown as {
+      masterGain: { gain: Param };
+      reverb: { wet: { gain: { value: number } } };
+      echoes: Set<unknown>;
+    };
+
+  it('size sets the level and Volume stays the ceiling', () => {
+    const engine = makeEngine('tonal-d-major');
+    engine.setMasterVolume(0.8);
+    engine.setSize(SIZE.MIN);
+    const small = inside(engine).masterGain.gain.last;
+    engine.setSize(SIZE.MAX);
+    const large = inside(engine).masterGain.gain.last;
+
+    expect(small).toBeCloseTo(0.8 * SIZE.FLOOR);
+    expect(large).toBeCloseTo(0.8);
+  });
+
+  it('a longer trail gives more reverb, within the limit', () => {
+    const engine = makeEngine('tonal-d-major');
+    engine.setTrail(TRAIL.MIN);
+    const short = inside(engine).reverb.wet.gain.value;
+    engine.setTrail(TRAIL.MAX);
+    const long = inside(engine).reverb.wet.gain.value;
+
+    expect(short).toBeCloseTo(REVERB.WET_MIN);
+    expect(long).toBeCloseTo(REVERB.WET_MAX);
+  });
+
+  it('echoes a tap three times, and not a held or dragged touch', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const engine = makeEngine('tonal-d-major');
+
+    await engine.createVoice(1, 0.5, 0.5);
+    now += 100;
+    expect(engine.releaseVoice(1)).toHaveLength(3);
+    expect(inside(engine).echoes.size).toBe(3);
+
+    await engine.createVoice(2, 0.5, 0.5);
+    now += ECHO.TAP_MS + 50;
+    expect(engine.releaseVoice(2)).toBeNull();
+
+    await engine.createVoice(3, 0.2, 0.5);
+    now += 100;
+    engine.updateVoice(3, 0.6, 0.5);
+    expect(engine.releaseVoice(3)).toBeNull();
+
+    engine.stopAllSound();
+    expect(inside(engine).echoes.size).toBe(0);
   });
 });

@@ -26,7 +26,8 @@ interface XYPadProps {
   getResolvedState?: (touchId: number) => ResolvedVisualState | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
-  onTouchEnd: (id: number) => void;
+  /** Returns the echo pulses when the touch was a tap. */
+  onTouchEnd: (id: number) => ReadonlyArray<{ delay: number; level: number; length: number }> | null;
   onInteractionStart: () => void;
   isFullscreen?: boolean;
   noteMarkers?: Array<{ position: number; role: string; weight: number }>;
@@ -40,6 +41,17 @@ interface GestureColorState {
   hue: number;
   saturation: number;
   lightness: number;
+}
+
+// One ring per echo repeat, timed with the sound.
+interface Ripple {
+  key: string;
+  x: number;
+  y: number;
+  delay: number;
+  level: number;
+  length: number;
+  color: GestureColorState;
 }
 
 interface PendingMove {
@@ -103,6 +115,8 @@ export const XYPad: React.FC<XYPadProps> = ({
 
   const [touchPoints, setTouchPoints] = useState<Map<number, TouchPoint>>(new Map());
   const [isActive, setIsActive] = useState(false);
+  const [ripples, setRipples] = useState<Ripple[]>([]);
+  const rippleCount = useRef(0);
   const [, setAnimationTick] = useState(0);
   const hasInteracted = useRef(false);
   const activePointers = useRef<Set<number>>(new Set());
@@ -480,6 +494,9 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     e.preventDefault();
 
+    const last = getNormalizedCoords(e.clientX, e.clientY);
+    const rippleColor = touchVisualsRef.current.get(id)?.color ?? gestureColorRef.current;
+
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
     touchVisualsRef.current.delete(id);
@@ -494,12 +511,24 @@ export const XYPad: React.FC<XYPadProps> = ({
       return next;
     });
 
-    onTouchEnd(id);
+    const echo = onTouchEnd(id);
+    if (echo) {
+      const batch = ++rippleCount.current;
+      setRipples((prev) => [
+        ...prev,
+        ...echo.map((pulse, i) => ({
+          key: `${batch}-${i}`,
+          ...last,
+          ...pulse,
+          color: rippleColor,
+        })),
+      ]);
+    }
 
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
-  }, [onTouchEnd]);
+  }, [onTouchEnd, getNormalizedCoords]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -693,6 +722,23 @@ export const XYPad: React.FC<XYPadProps> = ({
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}
+      {ripples.map((ripple) => (
+        <div
+          key={ripple.key}
+          className="sona-ripple absolute rounded-full pointer-events-none"
+          style={{
+            left: `${ripple.x * 100}%`,
+            top: `${ripple.y * 100}%`,
+            width: glowSize * 130,
+            height: glowSize * 130,
+            border: `2px solid hsl(${ripple.color.hue} ${ripple.color.saturation}% ${clamp(ripple.color.lightness + 15, 45, 85)}%)`,
+            ['--ripple-opacity' as string]: 0.25 + ripple.level * 1.8,
+            animationDelay: `${ripple.delay}s`,
+            animationDuration: `${ripple.length * 4}s`,
+          }}
+          onAnimationEnd={() => setRipples((prev) => prev.filter((r) => r.key !== ripple.key))}
+        />
+      ))}
 
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div

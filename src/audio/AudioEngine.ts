@@ -9,7 +9,11 @@ import {
   RHYTHM,
   PHI_HARMONICS,
   FLOW,
-  LOCK
+  LOCK,
+  TRAIL,
+  SIZE,
+  REVERB,
+  ECHO
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -27,6 +31,7 @@ import {
 // Re-export types for compatibility
 export type Voice = ManagedVoice;
 export type { ResolvedState };
+export type EchoPulse = (typeof ECHO.PULSES)[number];
 
 export interface AudioMappings {
   x: 'none' | 'frequency' | 'filter' | 'harmonics' | 'amplitude' | 'pan';
@@ -34,7 +39,7 @@ export interface AudioMappings {
 }
 
 export type TonalAxis = 'x' | 'y';
-export type ExpressionMode = 'pan' | 'intensity' | 'delay';
+export type ExpressionMode = 'pan' | 'intensity';
 // 'pure' is a single sine with nothing else in the path: a reference to tell
 // apart problems of the timbre from problems of the audio output.
 export type Timbre = 'pure' | 'current';
@@ -52,6 +57,15 @@ const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
+
+const norm = (value: number, min: number, max: number) =>
+  Math.max(0, Math.min(1, (value - min) / (max - min)));
+
+// Square root: the first steps above the smallest size are the most audible.
+const sizeToLevel = (size: number) =>
+  SIZE.FLOOR + (1 - SIZE.FLOOR) * Math.sqrt(norm(size, SIZE.MIN, SIZE.MAX));
+
+const trailToAmount = (seconds: number) => norm(seconds, TRAIL.MIN, TRAIL.MAX);
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -77,7 +91,12 @@ export class AudioEngine {
   private activePointers: Set<number> = new Set();
   private lock: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
   private lastPlayedFrequency: number | null = null;
-  private masterVolume = 0.5;
+  private masterVolume = 0.55; // ceiling: size never goes above it
+  private sizeLevel = sizeToLevel(SIZE.DEFAULT);
+  private trailAmount = trailToAmount(3);
+  private reverb: { convolver: ConvolverNode; wet: GainNode } | null = null;
+  private tapStarts: Map<number, { x: number; y: number; time: number }> = new Map();
+  private echoes: Set<{ oscillators: OscillatorNode[]; gain: GainNode }> = new Set();
   private timbre: Timbre = 'current';
 
   // Tonal field
@@ -128,7 +147,7 @@ export class AudioEngine {
     VoiceManager.setAudioContext(this.audioContext);
 
     this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
+    this.masterGain.gain.setValueAtTime(this.outputLevel(), this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -142,6 +161,7 @@ export class AudioEngine {
     this.analyser.smoothingTimeConstant = 0.8;
 
     this.masterGain.connect(this.masterLimiter);
+    this.buildReverb();
     this.masterLimiter.connect(this.analyser);
     this.analyser.connect(this.audioContext.destination);
 
@@ -155,6 +175,116 @@ export class AudioEngine {
     }
 
     this.isInitialized = true;
+  }
+
+  private outputLevel(): number {
+    return this.masterVolume * this.sizeLevel;
+  }
+
+  private applyOutputLevel(): void {
+    if (!this.audioContext || !this.masterGain) return;
+    this.masterGain.gain.setTargetAtTime(this.outputLevel(), this.audioContext.currentTime, 0.05);
+  }
+
+  /** Size of the shapes: intensity, always below the Volume ceiling. */
+  setSize(size: number): void {
+    this.sizeLevel = sizeToLevel(size);
+    this.applyOutputLevel();
+  }
+
+  /** Trail length: the longer the trail, the larger the room. */
+  setTrail(seconds: number): void {
+    const amount = trailToAmount(seconds);
+    if (amount === this.trailAmount) return;
+    this.trailAmount = amount;
+    this.buildReverb();
+  }
+
+  // master -> convolver (decaying noise) -> wet -> limiter, beside the dry path
+  private buildReverb(): void {
+    this.dropReverb();
+    const context = this.audioContext;
+    if (!context || !this.masterGain || !this.masterLimiter) return;
+    if (typeof context.createConvolver !== 'function') return;
+
+    const seconds =
+      REVERB.SECONDS_MIN + this.trailAmount * (REVERB.SECONDS_MAX - REVERB.SECONDS_MIN);
+    const length = Math.ceil(context.sampleRate * seconds);
+    const impulse = context.createBuffer(2, length, context.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+      }
+    }
+
+    const convolver = context.createConvolver();
+    convolver.buffer = impulse;
+    const wet = context.createGain();
+    wet.gain.value = REVERB.WET_MIN + this.trailAmount * (REVERB.WET_MAX - REVERB.WET_MIN);
+
+    this.masterGain.connect(convolver);
+    convolver.connect(wet);
+    wet.connect(this.masterLimiter);
+    this.reverb = { convolver, wet };
+  }
+
+  private dropReverb(): void {
+    if (!this.reverb) return;
+    try {
+      this.masterGain?.disconnect(this.reverb.convolver);
+      this.reverb.convolver.disconnect();
+      this.reverb.wet.disconnect();
+    } catch (e) {
+      console.warn('[AudioEngine] reverb disconnect failed:', String(e));
+    }
+    this.reverb = null;
+  }
+
+  // Short repeats of a tapped note. Returns their timing so the pad can draw them.
+  private playEcho(frequency: number): ReadonlyArray<EchoPulse> {
+    const context = this.audioContext!;
+    const pure = this.timbre === 'pure';
+    const waves: OscillatorType[] = pure ? ['sine'] : ['sine', 'triangle'];
+    const peak = VOICE_PEAK_GAIN * (pure ? PURE_LEVEL : 0.7);
+
+    ECHO.PULSES.forEach(({ delay, level, length }) => {
+      const start = context.currentTime + delay;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, context.currentTime);
+      gain.gain.setTargetAtTime(peak * level, start, 0.012);
+      gain.gain.setTargetAtTime(0, start + length, length / 2);
+      gain.connect(this.masterGain!);
+
+      const echo = { oscillators: [] as OscillatorNode[], gain };
+      echo.oscillators = waves.map((type, i) => {
+        const osc = context.createOscillator();
+        const mix = context.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(frequency, context.currentTime);
+        mix.gain.value = i === 0 ? 1 : 0.3;
+        osc.connect(mix);
+        mix.connect(gain);
+        osc.start(start);
+        osc.stop(start + length * 4);
+        return osc;
+      });
+      echo.oscillators[0].onended = () => {
+        gain.disconnect();
+        this.echoes.delete(echo);
+      };
+      this.echoes.add(echo);
+    });
+
+    return ECHO.PULSES;
+  }
+
+  private stopEchoes(): void {
+    this.echoes.forEach(({ oscillators, gain }) => {
+      gain.disconnect();
+      oscillators.forEach((osc) => osc.stop());
+    });
+    this.echoes.clear();
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -425,6 +555,7 @@ export class AudioEngine {
     }
 
     this.activePointers.add(touchId);
+    this.tapStarts.set(touchId, { x, y, time: performance.now() });
 
     if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
 
@@ -577,25 +708,14 @@ export class AudioEngine {
       panner.pan.setValueAtTime((x - 0.5) * 2, this.audioContext.currentTime);
     }
 
-    const delayNode = this.audioContext.createDelay(1.0);
-    delayNode.delayTime.setValueAtTime(0.18, this.audioContext.currentTime);
-
-    const delayGain = this.audioContext.createGain();
-    delayGain.gain.setValueAtTime(0, this.audioContext.currentTime);
-
     filter.connect(voiceGain);
 
     if (panner) {
       voiceGain.connect(panner);
-      delayGain.connect(panner);
       panner.connect(this.masterGain);
     } else {
       voiceGain.connect(this.masterGain);
-      delayGain.connect(this.masterGain);
     }
-
-    voiceGain.connect(delayNode);
-    delayNode.connect(delayGain);
 
     oscillators.forEach(osc => osc.start());
     noiseSource.start();
@@ -630,9 +750,6 @@ export class AudioEngine {
       currentAmplitude: 0.25,
     };
 
-    voice.delayNode = delayNode;
-    voice.delayGain = delayGain;
-
     VoiceManager.addVoice(touchId, voice);
 
     // Initialize resolvedState for this touch
@@ -645,7 +762,7 @@ export class AudioEngine {
     return voice;
   }
 
-  // One sine -> voice gain -> (pan / delay) -> master. No filter, noise or modulation.
+  // One sine -> voice gain -> pan -> master. No filter, noise or modulation.
   private startPureVoice(touchId: number, x: number, y: number): Voice {
     const context = this.audioContext!;
     const time = context.currentTime;
@@ -661,18 +778,10 @@ export class AudioEngine {
     voiceGain.gain.setValueAtTime(0, time);
     const panner =
       typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
-    const delayNode = context.createDelay(1.0);
-    delayNode.delayTime.setValueAtTime(0.18, time);
-    const delayGain = context.createGain();
-    delayGain.gain.setValueAtTime(0, time);
-
     osc.connect(level);
     level.connect(voiceGain);
     const output = panner ?? this.masterGain!;
     voiceGain.connect(output);
-    voiceGain.connect(delayNode);
-    delayNode.connect(delayGain);
-    delayGain.connect(output);
     panner?.connect(this.masterGain!);
 
     osc.start();
@@ -692,8 +801,6 @@ export class AudioEngine {
       lastUpdate: performance.now(),
       createdAt: performance.now(),
       releaseTimers: [],
-      delayNode,
-      delayGain,
       intensity: 0.25,
       currentFrequency: this.synestheticParams.frequency,
       currentAmplitude: 0.25,
@@ -734,12 +841,25 @@ export class AudioEngine {
     this.updateVoiceFromXY(voice, x, y);
   }
 
-  releaseVoice(touchId: number): void {
+  /** Ends a touch. A short, still tap leaves an echo; its pulses are returned. */
+  releaseVoice(touchId: number): ReadonlyArray<EchoPulse> | null {
+    const voice = VoiceManager.getVoice(touchId);
+    const start = this.tapStarts.get(touchId);
+    this.tapStarts.delete(touchId);
+    const tapped =
+      !!voice && voice.isActive && !!start &&
+      performance.now() - start.time <= ECHO.TAP_MS &&
+      Math.hypot(voice.x - start.x, voice.y - start.y) <= ECHO.TAP_DISTANCE;
+    const echo = tapped && this.audioContext && this.masterGain
+      ? this.playEcho(voice!.currentFrequency)
+      : null;
+
     this.activePointers.delete(touchId);
     LoopManager.clearLoop(touchId);
     VoiceManager.removeVoice(touchId);
     this.resolvedStates.delete(touchId);
     this.lastMoveTimestamps.delete(touchId);
+    return echo;
   }
 
   /**
@@ -796,6 +916,9 @@ export class AudioEngine {
 
   stopAllSound(): void {
     this.releaseNoteLock();
+    this.stopEchoes();
+    this.buildReverb(); // cuts the tail that is still ringing
+    this.tapStarts.clear();
     this.lastPlayedFrequency = null;
     this.activePointers.clear();
     this.resolvedStates.clear();
@@ -807,7 +930,7 @@ export class AudioEngine {
       const currentTime = this.audioContext.currentTime;
       this.masterGain.gain.cancelScheduledValues(currentTime);
       this.masterGain.gain.setValueAtTime(0, currentTime);
-      this.masterGain.gain.setValueAtTime(this.masterVolume, currentTime + 0.05);
+      this.masterGain.gain.setValueAtTime(this.outputLevel(), currentTime + 0.05);
     }
 
     console.log('SØNA Touch 01 — All audio stopped successfully.');
@@ -955,8 +1078,6 @@ export class AudioEngine {
     if (tonalModeActive) {
       applyMapping('frequency', tonalValue);
 
-      const delayGain = voice.delayGain;
-
       if (voice.panner) {
         const panValue = this.expressionMode === 'pan'
           ? (expressionValue - 0.5) * 2
@@ -978,18 +1099,6 @@ export class AudioEngine {
       } else {
         voice.masterGain.gain.setTargetAtTime(
           voice.intensity * VOICE_PEAK_GAIN,
-          this.audioContext.currentTime,
-          RHYTHM.FAST
-        );
-      }
-
-      if (delayGain) {
-        const delayMix = this.expressionMode === 'delay'
-          ? expressionValue * 0.45
-          : 0;
-
-        delayGain.gain.setTargetAtTime(
-          delayMix,
           this.audioContext.currentTime,
           RHYTHM.FAST
         );
@@ -1152,7 +1261,7 @@ export class AudioEngine {
     this.masterVolume = Math.max(0, Math.min(1, volume));
     if (this.masterGain && this.audioContext) {
       this.masterGain.gain.setTargetAtTime(
-        this.masterVolume,
+        this.outputLevel(),
         this.audioContext.currentTime,
         0.05
       );
@@ -1256,6 +1365,8 @@ export class AudioEngine {
 
     this.audioContext = new AudioContextClass();
     this.lock = null;
+    this.reverb = null;
+    this.echoes.clear();
 
     try {
       const buffer = this.audioContext.createBuffer(1, 1, 22050);
@@ -1266,7 +1377,7 @@ export class AudioEngine {
     } catch (e) {}
 
     this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
+    this.masterGain.gain.setValueAtTime(this.outputLevel(), this.audioContext.currentTime);
 
     this.masterLimiter = this.audioContext.createDynamicsCompressor();
     this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
@@ -1276,6 +1387,7 @@ export class AudioEngine {
     this.masterLimiter.release.setValueAtTime(0.1, this.audioContext.currentTime);
 
     this.masterGain.connect(this.masterLimiter);
+    this.buildReverb();
     this.masterLimiter.connect(this.audioContext.destination);
 
     VoiceManager.setAudioContext(this.audioContext);
