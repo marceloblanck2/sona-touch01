@@ -40,13 +40,14 @@ export interface EchoPulse {
   length: number;
 }
 
-// Delayed copies of one voice, silent until the touch turns out to be a tap.
-interface EchoLine {
-  taps: { delay: DelayNode; gate: GainNode; seconds: number }[];
-  startedAt: number; // audio clock
-  cleanup?: ReturnType<typeof setTimeout>;
+// One scheduled repeat of a tapped note.
+interface Echo {
+  oscillators: OscillatorNode[];
+  output: GainNode;
 }
 
+
+// Formant frequencies for vowel sounds (Hz)
 export interface AudioMappings {
   x: 'none' | 'frequency' | 'filter' | 'harmonics' | 'amplitude' | 'pan';
   y: 'none' | 'frequency' | 'filter' | 'harmonics' | 'amplitude' | 'pan';
@@ -119,8 +120,7 @@ export class AudioEngine {
   private reverb: { convolver: ConvolverNode; wet: GainNode } | null = null;
   private tapStarts: Map<number, { x: number; y: number; time: number }> = new Map();
   private echoTime: number = ECHO.TIME_MIN;
-  private echoLines: Map<number, EchoLine> = new Map(); // touches still down
-  private ringing: Set<EchoLine> = new Set(); // taps still repeating
+  private ringing: Set<Echo> = new Set(); // repeats scheduled or sounding
   private timbre: Timbre = 'current';
 
   // Tonal field
@@ -270,58 +270,105 @@ export class AudioEngine {
     this.echoTime = seconds > 0 ? Math.max(ECHO.TIME_MIN, Math.min(ECHO.TIME_MAX, seconds)) : 0;
   }
 
-  // The echo repeats the voice itself, so it has whatever timbre the voice has.
-  private openEchoLine(touchId: number, source: AudioNode): void {
+  // Each repeat is the tapped voice played again, with its own waves, levels and
+  // filters, so it has whatever timbre the voice has. (Delay lines fed by the
+  // voice went silent on iPhone once the settings changed.)
+  private ringEcho(voice: Voice): EchoPulse[] | null {
+    if (!this.echoTime) return null;
     const context = this.audioContext!;
-    if (!this.echoTime) return;
 
-    const taps = ECHO.REPEATS.map((_, i) => {
-      const seconds = this.echoTime * (i + 1);
-      const delay = context.createDelay(ECHO.TIME_MAX * ECHO.REPEATS.length);
-      delay.delayTime.setValueAtTime(seconds, context.currentTime);
-      const gate = context.createGain();
-      gate.gain.value = 0;
-      source.connect(delay);
-      delay.connect(gate);
-      gate.connect(this.masterGain!);
-      return { delay, gate, seconds };
+    // as loud as the tap itself was
+    const loudness = voice.masterGain.gain.value;
+
+    return ECHO.REPEATS.map(({ level, length }, i) => {
+      const delay = this.echoTime * (i + 1);
+      const start = context.currentTime + delay;
+
+      const output = context.createGain();
+      output.gain.setValueAtTime(0, context.currentTime);
+      output.gain.setTargetAtTime(loudness * level, start, 0.012);
+      output.gain.setTargetAtTime(0, start + length, length / 4);
+
+      if (voice.panner) {
+        const panner = context.createStereoPanner();
+        panner.pan.setValueAtTime(voice.panner.pan.value, context.currentTime);
+        output.connect(panner);
+        panner.connect(this.masterGain!);
+      } else {
+        output.connect(this.masterGain!);
+      }
+
+      const input = this.copyTone(voice, output);
+      // the noise source, when a voice has one, is last and is left out
+      const waves = voice.oscillators.filter((osc) => !('buffer' in osc && osc.buffer));
+      const echo: Echo = { oscillators: [], output };
+      echo.oscillators = waves.map((wave, n) => {
+        const osc = context.createOscillator();
+        const mix = context.createGain();
+        osc.type = wave.type;
+        osc.frequency.setValueAtTime(wave.frequency.value, context.currentTime);
+        mix.gain.value = voice.gains[n].gain.value;
+        osc.connect(mix);
+        mix.connect(input);
+        osc.start(start);
+        osc.stop(start + length * 3);
+        return osc;
+      });
+      echo.oscillators[0].onended = () => {
+        output.disconnect();
+        this.ringing.delete(echo);
+      };
+      this.ringing.add(echo);
+
+      return { delay, level, length };
     });
-    this.echoLines.set(touchId, { taps, startedAt: context.currentTime });
   }
 
-  // Opens one gate per repeat. Returns their timing so the pad can draw them.
-  private ringEcho(line: EchoLine): EchoPulse[] {
-    const now = this.audioContext!.currentTime;
-    const pulses = line.taps.map(({ gate, seconds }, i) => {
-      const { level, length } = ECHO.REPEATS[i];
-      const start = Math.max(now, line.startedAt + seconds - 0.005);
-      gate.gain.setValueAtTime(level, start);
-      gate.gain.setTargetAtTime(0, start + length, length / 4);
-      return { delay: start - now, level, length };
+  // The voice's filtering (formants and lowpass) rebuilt in front of `output`.
+  private copyTone(voice: Voice, output: AudioNode): AudioNode {
+    if (!voice.formantFilters || !voice.formantGains) return output;
+    const context = this.audioContext!;
+    const copy = (source: BiquadFilterNode) => {
+      const filter = context.createBiquadFilter();
+      filter.type = source.type;
+      filter.frequency.value = source.frequency.value;
+      filter.Q.value = source.Q.value;
+      filter.gain.value = source.gain.value;
+      return filter;
+    };
+
+    const input = context.createGain();
+    const lowpass = copy(voice.filter);
+    lowpass.connect(output);
+
+    const dry = context.createGain();
+    dry.gain.value = 0.45;
+    input.connect(dry);
+    dry.connect(lowpass);
+
+    const formantMix = context.createGain();
+    formantMix.gain.value = 0.55;
+    formantMix.connect(lowpass);
+    voice.formantFilters.forEach((source, i) => {
+      const formant = copy(source);
+      const level = context.createGain();
+      level.gain.value = voice.formantGains![i].gain.value;
+      input.connect(formant);
+      formant.connect(level);
+      level.connect(formantMix);
     });
 
-    this.ringing.add(line);
-    const last = pulses[pulses.length - 1];
-    line.cleanup = setTimeout(
-      () => this.closeEchoLine(line),
-      (last.delay + last.length * 3) * 1000
-    );
-    return pulses;
-  }
-
-  private closeEchoLine(line: EchoLine): void {
-    clearTimeout(line.cleanup);
-    line.taps.forEach(({ delay, gate }) => {
-      delay.disconnect();
-      gate.disconnect();
-    });
-    this.ringing.delete(line);
+    return input;
   }
 
   private stopEchoes(): void {
-    this.echoLines.forEach((line) => this.closeEchoLine(line));
-    this.echoLines.clear();
-    this.ringing.forEach((line) => this.closeEchoLine(line));
+    this.ringing.forEach(({ oscillators, output }) => {
+      output.disconnect();
+      oscillators.forEach((osc) => {
+        try { osc.stop(); } catch (e) { /* already stopped */ }
+      });
+    });
+    this.ringing.clear();
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -754,8 +801,6 @@ export class AudioEngine {
       voiceGain.connect(this.masterGain);
     }
 
-    this.openEchoLine(touchId, panner ?? voiceGain);
-
     oscillators.forEach(osc => osc.start());
     noiseSource.start();
     vibratoLFO.start();
@@ -823,8 +868,6 @@ export class AudioEngine {
     const output = panner ?? this.masterGain!;
     voiceGain.connect(output);
     panner?.connect(this.masterGain!);
-    this.openEchoLine(touchId, panner ?? voiceGain);
-
     osc.start();
     voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
 
@@ -892,10 +935,9 @@ export class AudioEngine {
       !!voice && voice.isActive && !!start &&
       performance.now() - start.time <= ECHO.TAP_MS &&
       Math.hypot(voice.x - start.x, voice.y - start.y) <= ECHO.TAP_DISTANCE;
-    const line = this.echoLines.get(touchId);
-    this.echoLines.delete(touchId);
-    const echo = line && tapped ? this.ringEcho(line) : null;
-    if (line && !tapped) this.closeEchoLine(line);
+    const echo = tapped && this.audioContext && this.masterGain
+      ? this.ringEcho(voice!)
+      : null;
 
     this.activePointers.delete(touchId);
     LoopManager.clearLoop(touchId);

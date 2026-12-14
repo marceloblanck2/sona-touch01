@@ -236,9 +236,9 @@ describe('space around the sound', () => {
       await engine.createVoice(1, 0.5, 0.5);
       now += 100;
       expect(engine.releaseVoice(1)!.map((pulse) => pulse.delay)).toEqual(
-        [1, 2, 3].map((n) => expect.closeTo(n * ECHO.TIME_MIN - 0.005))
+        [1, 2, 3].map((n) => expect.closeTo(n * ECHO.TIME_MIN))
       );
-      expect(inside(engine).ringing.size).toBe(1);
+      expect(inside(engine).ringing.size).toBe(ECHO.REPEATS.length);
 
       await engine.createVoice(2, 0.5, 0.5);
       now += ECHO.TAP_MS + 50;
