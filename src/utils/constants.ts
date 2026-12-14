@@ -95,3 +95,11 @@ export const ECHO = {
     { level: 0.236, length: 0.05 },
   ],
 } as const;
+
+// The trail thins to END_SIZE; the faster the gesture, the sooner it gets there.
+export const COMET = {
+  END_SIZE: 0.3,
+  SLOW_MS: 2000,
+  FAST_MS: 300,
+  FAST_SPEED: 1.5, // pad widths per second
+} as const;

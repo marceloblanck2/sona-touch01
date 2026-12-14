@@ -66,6 +66,7 @@ interface TouchVisualState {
   bornAt: number;
   lastMoveAt: number;
   lastSpeed: number;
+  pace: number; // smoothed pad widths per second
   color: GestureColorState;
 }
 
@@ -88,7 +89,7 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 24;
+const MAX_TRAIL_STEPS_PER_FRAME = 48;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -352,7 +353,11 @@ export const XYPad: React.FC<XYPadProps> = ({
     updates.forEach(({ id, speed, color }) => {
       const visual = touchVisualsRef.current.get(id);
       if (visual) {
-        visual.lastMoveAt = performance.now();
+        // After a rest the elapsed time says nothing about the new movement: cap it.
+        const now = performance.now();
+        const seconds = clamp(now - visual.lastMoveAt, 8, 50) / 1000;
+        visual.pace = visual.pace * 0.6 + (speed / seconds) * 0.4;
+        visual.lastMoveAt = now;
         visual.lastSpeed = speed;
         visual.color = color;
       }
@@ -365,17 +370,18 @@ export const XYPad: React.FC<XYPadProps> = ({
     const trailAdd = (window as any).__sonaTrailAdd;
 
     updates.forEach(({ id, x, y, prevX, prevY, color }) => {
+      const pace = touchVisualsRef.current.get(id)?.pace ?? 0;
       if (trailAdd) {
         const dx = x - prevX;
         const dy = y - prevY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 90)));
+        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 160)));
 
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const ix = prevX + dx * t;
           const iy = prevY + dy * t;
-          trailAdd(ix, iy, color.hue, color.saturation, color.lightness);
+          trailAdd(ix, iy, color.hue, color.saturation, color.lightness, pace);
         }
       }
 
@@ -431,6 +437,7 @@ export const XYPad: React.FC<XYPadProps> = ({
       bornAt: now,
       lastMoveAt: now,
       lastSpeed: 0,
+      pace: 0,
       color: initialColor,
     });
 

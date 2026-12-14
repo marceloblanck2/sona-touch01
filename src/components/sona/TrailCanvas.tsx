@@ -5,6 +5,7 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { HSLColor } from '../../utils/colorUtils';
+import { COMET } from '../../utils/constants';
 
 interface TrailPoint {
   x: number;       // 0-1 normalized
@@ -14,6 +15,7 @@ interface TrailPoint {
   lightness: number;
   timestamp: number;
   size: number;     // base size of the glow
+  thinningMs: number; // shorter for faster gestures
 }
 
 interface TrailCanvasProps {
@@ -23,7 +25,6 @@ interface TrailCanvasProps {
 }
 
 // Circular buffer for trail points — avoids GC pressure
-const THINNING_MS = 2000; // time to reach half size, whatever the trail length
 const MAX_TRAIL_POINTS = 4000; // a fast 8 s gesture must not lose its tail early
 
 class TrailBuffer {
@@ -69,13 +70,16 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
   // Add a point to the trail (called from parent via ref)
   const addTrailPoint = useCallback((
     x: number, y: number,
-    hue: number, saturation: number, lightness: number
+    hue: number, saturation: number, lightness: number,
+    speed = 0
   ) => {
+    const pace = Math.min(speed / COMET.FAST_SPEED, 1);
     trailBuffer.push({
       x, y,
       hue, saturation, lightness,
       timestamp: performance.now(),
       size: 24 + Math.random() * 8, // 80% of original size
+      thinningMs: COMET.SLOW_MS - pace * (COMET.SLOW_MS - COMET.FAST_MS),
     });
   }, []);
 
@@ -133,9 +137,10 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
         // 1 at birth, 0 at the trail time: fading starts with the attack
         const life = 1 - age / durationMs;
 
-        // Thins to half as soon as it is left behind, then only fades.
-        // A trail shorter than THINNING_MS ends before getting there.
-        const size = point.size * glowSize * (1 - 0.5 * Math.min(age / THINNING_MS, 1));
+        // Thins as soon as it is left behind, then only fades. A trail shorter
+        // than the thinning time ends before getting all the way there.
+        const thinned = Math.min(age / point.thinningMs, 1);
+        const size = point.size * glowSize * (1 - (1 - COMET.END_SIZE) * thinned);
 
         const px = point.x * rect.width;
         const py = point.y * rect.height;
