@@ -77,7 +77,7 @@ export const SonaPad: React.FC = () => {
 
     setGlowSize(0.75);
     setTrailDuration(3);
-    updateVolume(glowToVolume(0.75));
+    updateVolume(0.5); // starts at half; the Size control drives the volume afterwards
   }, [applySettings, updateVolume]);
 
   useEffect(() => {

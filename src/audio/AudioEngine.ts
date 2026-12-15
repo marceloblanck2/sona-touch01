@@ -76,6 +76,7 @@ const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 interface ToneSpec {
   harmonics: number[]; // amplitude of harmonic 1, 2, 3... of the oscillator
   octave: number; // oscillator frequency = note x octave
+  pitch: number; // the pitch the ear follows, relative to the note (used by the note lock)
   level: number; // sits near the level of the other timbres
   // low-pass cutoff = note x ratio, from still (MIN) to fast (MAX); low Q = no resonant peak
   cutoff: { MIN_RATIO: number; MAX_RATIO: number; Q: number };
@@ -89,6 +90,7 @@ const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
   light: {
     harmonics: [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05],
     octave: 0.5,
+    pitch: 0.5,
     level: 1.2,
     cutoff: { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 },
     timing: { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 },
@@ -99,6 +101,7 @@ const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
   heavy: {
     harmonics: [0.6, 1, 0, 0.5, 0, 0.28, 0, 0.14],
     octave: 0.25,
+    pitch: 0.5,
     level: 1.0,
     cutoff: { MIN_RATIO: 1.5, MAX_RATIO: 3.0, Q: 0.7 },
     timing: { ATTACK: 0.006, ATTACK_WINDOW_MS: 80, RELEASE: 0.25 },
@@ -250,7 +253,8 @@ export class AudioEngine {
   private ringEcho(voice: Voice, touchedAt: number): EchoPulse[] | null {
     if (!this.echoTime) return null;
     const context = this.audioContext!;
-    if (this.timbre === 'perc') return this.ringPercEcho(voice, touchedAt);
+    // a hit is already a rhythm of its own: no echo for it, so taps stay clean
+    if (this.timbre === 'perc') return null;
 
     // as loud as the tap itself was
     const loudness = voice.masterGain.gain.value;
@@ -291,37 +295,6 @@ export class AudioEngine {
         osc.stop(start + length * 3);
         return osc;
       });
-      echo.oscillators[0].onended = () => {
-        output.disconnect();
-        this.ringing.delete(echo);
-      };
-      this.ringing.add(echo);
-
-      return { delay, level, length };
-    });
-  }
-
-  // Each repeat of a percussive tap is the hit struck again, tuned like the first one.
-  private ringPercEcho(voice: Voice, touchedAt: number): EchoPulse[] {
-    const context = this.audioContext!;
-    const loudness = voice.masterGain.gain.value;
-
-    return ECHO.REPEATS.map(({ level, length }, i) => {
-      const start = Math.max(context.currentTime, touchedAt + this.echoTime * (i + 1));
-      const delay = start - context.currentTime; // for the ring on screen
-
-      const output = context.createGain();
-      output.gain.value = loudness;
-      if (voice.panner) {
-        const panner = context.createStereoPanner();
-        panner.pan.setValueAtTime(voice.panner.pan.value, context.currentTime);
-        output.connect(panner);
-        panner.connect(this.masterGain!);
-      } else {
-        output.connect(this.masterGain!);
-      }
-
-      const echo: Echo = { oscillators: this.scheduleHit(start, level, voice.currentFrequency, output), output };
       echo.oscillators[0].onended = () => {
         output.disconnect();
         this.ringing.delete(echo);
@@ -1056,7 +1029,19 @@ export class AudioEngine {
     const time = context.currentTime;
 
     const voiceGain = context.createGain();
-    voiceGain.gain.setValueAtTime(VOICE_PEAK_GAIN, time);
+    // A hit cannot be shaped while it sounds, so position and mappings act at the touch:
+    // intensity (expression, or free amplitude mapping) sets how hard it is struck.
+    const tonalOn = this.scaleNotes.length > 0 && !!this.tonalField;
+    const axisValue = (axis: 'x' | 'y') => (axis === 'x' ? x : 1 - y);
+    let strength = 1;
+    if (tonalOn) {
+      if (this.expressionMode === 'intensity') {
+        strength = 0.2 + 0.8 * this.getTonalAndExpressionValues(x, y).expressionValue;
+      }
+    } else if (this.mappings.x === 'amplitude' || this.mappings.y === 'amplitude') {
+      strength = 0.2 + 0.8 * axisValue(this.mappings.x === 'amplitude' ? 'x' : 'y');
+    }
+    voiceGain.gain.setValueAtTime(VOICE_PEAK_GAIN * strength, time);
     const filter = context.createBiquadFilter(); // not connected (the Voice shape needs one)
     const panner =
       typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
@@ -1253,12 +1238,14 @@ export class AudioEngine {
     gain.gain.setTargetAtTime(LOCK.LEVEL, time, LOCK.ATTACK);
     gain.connect(this.masterGain);
 
+    // Leve and Pesado sound lower than the note they are tuned to: the lock follows what is heard
+    const lockPitch = this.tone()?.pitch ?? 1;
     const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
     const oscillators = waves.map((type, i) => {
       const osc = this.audioContext!.createOscillator();
       const level = this.audioContext!.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(frequency, time);
+      osc.frequency.setValueAtTime(frequency * lockPitch, time);
       level.gain.value = i === 0 ? 1 : 0.3;
       osc.connect(level);
       level.connect(gain);

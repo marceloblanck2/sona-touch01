@@ -42,6 +42,7 @@ interface InlineStepperProps {
   color: HSLColor;
   onMinus: () => void;
   onPlus: () => void;
+  disabled?: boolean;
 }
 
 const InlineStepper: React.FC<InlineStepperProps> = ({
@@ -50,9 +51,13 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
   color,
   onMinus,
   onPlus,
+  disabled = false,
 }) => {
   return (
-    <div className="grid grid-cols-[72px_32px_52px_32px] items-center gap-2 justify-start">
+    <div
+      className="grid grid-cols-[72px_32px_52px_32px] items-center gap-2 justify-start"
+      style={disabled ? { opacity: 0.35, pointerEvents: 'none' } : undefined}
+    >
       <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground text-left">
         {label}
       </div>
@@ -292,8 +297,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <InlineStepper
           label="Eco"
-          value={echoTime ? `${echoTime.toFixed(1)}s` : 'Off'}
+          value={echoTime && timbre !== 'perc' ? `${echoTime.toFixed(1)}s` : 'Off'}
           color={color}
+          disabled={timbre === 'perc'}
           onMinus={() => stepEcho(-1)}
           onPlus={() => stepEcho(1)}
         />

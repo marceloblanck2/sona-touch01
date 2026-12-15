@@ -154,7 +154,7 @@ describe('percussive timbre', () => {
 });
 
 describe('tap echo follows the timbre', () => {
-  it.each(['pure', 'light', 'heavy', 'perc'] as const)(
+  it.each(['pure', 'light', 'heavy'] as const)(
     '%s: a short, still tap repeats %s times',
     async (timbre) => {
       const engine = makeEngine(timbre);
@@ -164,12 +164,12 @@ describe('tap echo follows the timbre', () => {
     }
   );
 
-  it('perc: each repeat strikes the hit again', async () => {
+  it('perc: no echo, a hit is already a rhythm', async () => {
     const engine = makeEngine('perc');
     await engine.createVoice(1, 0.5, 0.5);
     const before = counts.bufferSource ?? 0;
-    engine.releaseVoice(1);
-    expect((counts.bufferSource ?? 0) - before).toBe(ECHO.REPEATS.length);
+    expect(engine.releaseVoice(1)).toBeNull();
+    expect(counts.bufferSource ?? 0).toBe(before);
   });
 
   it('a held touch leaves no echo, and the echo can be turned off', async () => {
@@ -184,5 +184,29 @@ describe('tap echo follows the timbre', () => {
     engine.setEchoTime(0);
     await engine.createVoice(2, 0.5, 0.5);
     expect(engine.releaseVoice(2)).toBeNull();
+  });
+});
+
+describe('note lock follows what is heard', () => {
+  const lockedFrequency = async (timbre: Timbre) => {
+    const engine = makeEngine(timbre);
+    const freqs: number[] = [];
+    const ctx = (engine as unknown as { audioContext: FakeAudioContext }).audioContext;
+    const make = ctx.createOscillator;
+    ctx.createOscillator = () => {
+      const node = make() as ReturnType<typeof make> & { frequency: { setValueAtTime: (v: number) => void } };
+      const set = node.frequency.setValueAtTime;
+      node.frequency.setValueAtTime = (v: number) => { freqs.push(v); set(v); };
+      return node;
+    };
+    const voice = await engine.createVoice(1, 0.5, 0.5);
+    freqs.length = 0;
+    engine.toggleNoteLock();
+    return { locked: freqs[0], note: voice!.currentFrequency };
+  };
+
+  it.each([['pure', 1], ['light', 0.5], ['heavy', 0.5]] as const)('%s locks at the note x %s', async (timbre, ratio) => {
+    const { locked, note } = await lockedFrequency(timbre);
+    expect(locked).toBeCloseTo(note * ratio);
   });
 });
