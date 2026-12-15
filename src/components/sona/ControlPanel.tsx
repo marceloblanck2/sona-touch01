@@ -30,6 +30,9 @@ interface ControlPanelProps {
   onEchoTimeChange: (seconds: number) => void;
 }
 
+// 'current' (Atual) is still in the engine but not offered for now
+const TIMBRE_LABELS = { pure: 'Puro', light: 'Leve', heavy: 'Pesado', perc: 'Percussivo' } as const;
+
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
@@ -160,14 +163,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           Timbre
         </label>
-        <div className="grid grid-cols-3 gap-2">
-          {(['pure', 'light', 'current'] as const).map((option) => (
+        <div className="grid grid-cols-4 gap-2">
+          {(['pure', 'light', 'heavy', 'perc'] as const).map((option) => (
             <button
               key={option}
               type="button"
               onClick={() => onTimbreChange(option)}
               aria-pressed={timbre === option}
-              className="h-9 rounded-lg text-sm font-medium transition-all"
+              className="h-9 rounded-lg text-xs font-medium transition-all"
               style={{
                 background:
                   timbre === option
@@ -179,7 +182,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     : '1px solid hsl(220 15% 18%)',
               }}
             >
-              {option === 'pure' ? 'Puro' : option === 'light' ? 'Leve' : 'Atual'}
+              {TIMBRE_LABELS[option]}
             </button>
           ))}
         </div>

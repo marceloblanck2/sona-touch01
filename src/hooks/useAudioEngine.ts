@@ -45,6 +45,9 @@ export function useAudioEngine() {
     (globalThis as any).audioEngine = audioEngine;
 
     console.log('[DEBUG] window.audioEngine:', (window as any).audioEngine);
+
+    // The app starts on 'Leve'; the engine keeps 'Atual' as its own default (hidden for now).
+    audioEngine.setTimbre('light');
   }, []);
 
   const unifiedRafRef = useRef<number | null>(null);
@@ -124,7 +127,7 @@ export function useAudioEngine() {
     setLockedNote(audioEngine.toggleNoteLock());
   }, []);
 
-  const [timbre, setTimbreState] = useState<Timbre>('current');
+  const [timbre, setTimbreState] = useState<Timbre>('light');
 
   const updateTimbre = useCallback((next: Timbre) => {
     activeTouches.current.clear();

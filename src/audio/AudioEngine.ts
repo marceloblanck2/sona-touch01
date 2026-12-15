@@ -38,10 +38,12 @@ export type TonalAxis = 'x' | 'y';
 export type ExpressionMode = 'pan' | 'intensity' | 'delay';
 // 'pure' is a single sine with nothing else in the path: a reference to tell
 // apart problems of the timbre from problems of the audio output.
-// 'light' is a low-cost timbre for weak devices: ONE oscillator with a harmonic recipe
-// (PeriodicWave) and ONE low-pass filter that opens with gesture speed. About 5 nodes per
-// voice, against about 30 of 'current'.
-export type Timbre = 'pure' | 'current' | 'light';
+// Low-cost timbres for weak devices, about 5 nodes per voice against about 30 of 'current':
+//  'light' and 'heavy': ONE oscillator with a harmonic recipe (PeriodicWave) and ONE low-pass
+//  filter that opens with gesture speed.
+//  'perc': a short struck sound (noise burst + a tuned body), one hit per touch.
+// 'current' stays in the engine but is not offered in the interface for now.
+export type Timbre = 'pure' | 'current' | 'light' | 'heavy' | 'perc';
 
 export interface EchoPulse {
   delay: number;
@@ -51,7 +53,7 @@ export interface EchoPulse {
 
 // One scheduled repeat of a tapped note.
 interface Echo {
-  oscillators: OscillatorNode[];
+  oscillators: AudioScheduledSourceNode[];
   output: GainNode;
 }
 
@@ -68,19 +70,58 @@ const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
-const LIGHT_LEVEL = 1.2; // sits near the level of the current timbre
-// 'light' timbre, wood family (clarinet-like): ODD harmonics of the note only.
-// The oscillator runs one octave BELOW the note (LIGHT_OCTAVE), so harmonic 2 of the wave is
-// the note itself. Recipe (harmonic of the wave -> what it is in the note):
-//   1 -> octave below, for body | 2 -> the note | 6 -> its 3rd (soft) | 10 -> its 5th (barely)
-// Even harmonics of the note stay out: that is what gives the hollow, woody colour.
-const LIGHT_OCTAVE = 0.5;
-const LIGHT_HARMONICS = [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05];
-// The low-pass is the "lights up with movement" range: still = nearly just the note and the body;
-// moving = the soft 3rd opens. Kept low and flat (low Q) so it never turns metallic.
-const LIGHT_CUTOFF = { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 } as const;
-// Precise attack (for rhythm) and a slower, softer release. Seconds.
-const LIGHT_TIMING = { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 } as const;
+// Tone timbres ('light', 'heavy'): one PeriodicWave oscillator + one low-pass.
+// The oscillator runs BELOW the note (octave), so the harmonics of the wave map to the note
+// like this ('light', octave 0.5): harmonic 2 of the wave is the note, 6 is its 3rd, 10 its 5th.
+interface ToneSpec {
+  harmonics: number[]; // amplitude of harmonic 1, 2, 3... of the oscillator
+  octave: number; // oscillator frequency = note x octave
+  level: number; // sits near the level of the other timbres
+  // low-pass cutoff = note x ratio, from still (MIN) to fast (MAX); low Q = no resonant peak
+  cutoff: { MIN_RATIO: number; MAX_RATIO: number; Q: number };
+  // precise attack (s), how long that attack rules the gain (ms), slower release (s)
+  timing: { ATTACK: number; ATTACK_WINDOW_MS: number; RELEASE: number };
+}
+
+const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
+  // Wood (clarinet-like): ODD harmonics of the note only, with a body one octave below.
+  // Kept low and flat so it never turns metallic.
+  light: {
+    harmonics: [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05],
+    octave: 0.5,
+    level: 1.2,
+    cutoff: { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 },
+    timing: { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 },
+  },
+  // Bass: the pitch is the note one octave DOWN and the body two octaves down. Real low
+  // energy for good speakers, plus strong harmonics 2 and 4 of the wave (the pitch and its
+  // octave) so small speakers, which cannot play below ~150 Hz, still suggest the bass.
+  heavy: {
+    harmonics: [0.6, 1, 0, 0.5, 0, 0.28, 0, 0.14],
+    octave: 0.25,
+    level: 1.0,
+    cutoff: { MIN_RATIO: 1.5, MAX_RATIO: 3.0, Q: 0.7 },
+    timing: { ATTACK: 0.006, ATTACK_WINDOW_MS: 80, RELEASE: 0.25 },
+  },
+};
+
+// 'perc': one hit per touch. Noise through a band-pass (a short train of bursts, like a
+// clap, then a tail) plus a tuned body with a quick pitch drop (like a snare).
+const PERC = {
+  BODY_MIN: 110,
+  BODY_MAX: 420,
+  NOISE_MIN: 1200,
+  NOISE_MAX: 4500,
+  NOISE_LEVEL: 0.9,
+  BODY_LEVEL: 0.7,
+  LENGTH: 0.45, // seconds before the sources are stopped
+  RELEASE: 0.6, // seconds the voice fades after lifting the finger (the hit rings out)
+  BURSTS: [
+    { at: 0, level: 1, tc: 0.003 },
+    { at: 0.009, level: 0.9, tc: 0.003 },
+    { at: 0.018, level: 0.8, tc: 0.045 },
+  ],
+} as const;
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -123,8 +164,8 @@ export class AudioEngine {
   private tapStarts: Map<number, { x: number; y: number; time: number; audioTime: number }> = new Map();
   private echoTime: number = ECHO.TIME_MIN;
   private ringing: Set<Echo> = new Set(); // repeats scheduled or sounding
-  private lightWave: PeriodicWave | null = null;
-  private lightWaveContext: AudioContext | null = null;
+  private toneWaves: Map<Timbre, PeriodicWave> = new Map();
+  private toneWaveContext: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferContext: AudioContext | null = null;
 
@@ -209,6 +250,7 @@ export class AudioEngine {
   private ringEcho(voice: Voice, touchedAt: number): EchoPulse[] | null {
     if (!this.echoTime) return null;
     const context = this.audioContext!;
+    if (this.timbre === 'perc') return this.ringPercEcho(voice, touchedAt);
 
     // as loud as the tap itself was
     const loudness = voice.masterGain.gain.value;
@@ -238,8 +280,8 @@ export class AudioEngine {
       echo.oscillators = waves.map((wave, n) => {
         const osc = context.createOscillator();
         const mix = context.createGain();
-        // the 'light' timbre uses a custom wave, which `type` cannot copy
-        if (wave.type === 'custom') osc.setPeriodicWave(this.getLightWave());
+        // the tone timbres use a custom wave, which `type` cannot copy
+        if (wave.type === 'custom') osc.setPeriodicWave(this.getToneWave(this.timbre));
         else osc.type = wave.type;
         osc.frequency.setValueAtTime(wave.frequency.value, context.currentTime);
         mix.gain.value = voice.gains[n].gain.value;
@@ -249,6 +291,37 @@ export class AudioEngine {
         osc.stop(start + length * 3);
         return osc;
       });
+      echo.oscillators[0].onended = () => {
+        output.disconnect();
+        this.ringing.delete(echo);
+      };
+      this.ringing.add(echo);
+
+      return { delay, level, length };
+    });
+  }
+
+  // Each repeat of a percussive tap is the hit struck again, tuned like the first one.
+  private ringPercEcho(voice: Voice, touchedAt: number): EchoPulse[] {
+    const context = this.audioContext!;
+    const loudness = voice.masterGain.gain.value;
+
+    return ECHO.REPEATS.map(({ level, length }, i) => {
+      const start = Math.max(context.currentTime, touchedAt + this.echoTime * (i + 1));
+      const delay = start - context.currentTime; // for the ring on screen
+
+      const output = context.createGain();
+      output.gain.value = loudness;
+      if (voice.panner) {
+        const panner = context.createStereoPanner();
+        panner.pan.setValueAtTime(voice.panner.pan.value, context.currentTime);
+        output.connect(panner);
+        panner.connect(this.masterGain!);
+      } else {
+        output.connect(this.masterGain!);
+      }
+
+      const echo: Echo = { oscillators: this.scheduleHit(start, level, voice.currentFrequency, output), output };
       echo.oscillators[0].onended = () => {
         output.disconnect();
         this.ringing.delete(echo);
@@ -271,9 +344,9 @@ export class AudioEngine {
       return filter;
     };
 
-    // 'light' has no formants, only its low-pass: keep it so the repeat is not brighter
+    // the tone timbres have no formants, only their low-pass: keep it so the repeat is not brighter
     if (!voice.formantFilters || !voice.formantGains) {
-      if (this.timbre !== 'light') return output;
+      if (!this.tone()) return output;
       const lowpass = copy(voice.filter);
       lowpass.connect(output);
       return lowpass;
@@ -589,7 +662,8 @@ export class AudioEngine {
     });
 
     if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
-    if (this.timbre === 'light') return this.startLightVoice(touchId, x, y);
+    if (this.timbre === 'perc') return this.startPercVoice(touchId, x, y);
+    if (this.tone()) return this.startToneVoice(touchId, x, y, this.tone()!);
 
     const oscillators: OscillatorNode[] = [];
     const gains: GainNode[] = [];
@@ -809,36 +883,52 @@ export class AudioEngine {
     return voice;
   }
 
-  private getLightWave(): PeriodicWave {
+  /** The recipe of the current tone timbre, or null for the other timbres. */
+  private tone(): ToneSpec | null {
+    return TONE_SPECS[this.timbre] ?? null;
+  }
+
+  /** How far below the note the oscillator of the current timbre runs. */
+  private oscOctave(): number {
+    return this.tone()?.octave ?? 1;
+  }
+
+  private getToneWave(timbre: Timbre): PeriodicWave {
     const ctx = this.audioContext!;
-    if (this.lightWave && this.lightWaveContext === ctx) return this.lightWave;
-    const real = new Float32Array(LIGHT_HARMONICS.length + 1);
-    const imag = new Float32Array(LIGHT_HARMONICS.length + 1);
-    LIGHT_HARMONICS.forEach((amp, i) => {
+    if (this.toneWaveContext !== ctx) {
+      this.toneWaves.clear();
+      this.toneWaveContext = ctx;
+    }
+    let wave = this.toneWaves.get(timbre);
+    if (wave) return wave;
+    const harmonics = TONE_SPECS[timbre]!.harmonics;
+    const real = new Float32Array(harmonics.length + 1);
+    const imag = new Float32Array(harmonics.length + 1);
+    harmonics.forEach((amp, i) => {
       imag[i + 1] = amp;
     });
-    this.lightWave = ctx.createPeriodicWave(real, imag);
-    this.lightWaveContext = ctx;
-    return this.lightWave;
+    wave = ctx.createPeriodicWave(real, imag);
+    this.toneWaves.set(timbre, wave);
+    return wave;
   }
 
   // One PeriodicWave oscillator -> level -> low-pass -> voice gain -> (pan / delay) -> master.
   // The low-pass opens with gesture speed (applyFlowBehaviors), which gives the
   // "still = round, fast = bright" behaviour with a single filter.
-  private startLightVoice(touchId: number, x: number, y: number): Voice {
+  private startToneVoice(touchId: number, x: number, y: number, spec: ToneSpec): Voice {
     const context = this.audioContext!;
     const time = context.currentTime;
 
     const osc = context.createOscillator();
-    osc.setPeriodicWave(this.getLightWave());
-    osc.frequency.value = this.synestheticParams.frequency * LIGHT_OCTAVE;
+    osc.setPeriodicWave(this.getToneWave(this.timbre));
+    osc.frequency.value = this.synestheticParams.frequency * spec.octave;
     const level = context.createGain();
-    level.gain.value = LIGHT_LEVEL;
+    level.gain.value = spec.level;
 
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = this.synestheticParams.frequency * LIGHT_CUTOFF.MIN_RATIO;
-    filter.Q.value = LIGHT_CUTOFF.Q;
+    filter.frequency.value = this.synestheticParams.frequency * spec.cutoff.MIN_RATIO;
+    filter.Q.value = spec.cutoff.Q;
 
     const voiceGain = context.createGain();
     voiceGain.gain.setValueAtTime(0, time);
@@ -867,7 +957,7 @@ export class AudioEngine {
     }
 
     osc.start();
-    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, LIGHT_TIMING.ATTACK);
+    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, spec.timing.ATTACK);
 
     const voice: Voice = {
       id: touchId,
@@ -885,8 +975,8 @@ export class AudioEngine {
       releaseTimers: [],
       delayNode,
       delayGain,
-      releaseTime: LIGHT_TIMING.RELEASE,
-      attackUntil: performance.now() + LIGHT_TIMING.ATTACK_WINDOW_MS,
+      releaseTime: spec.timing.RELEASE,
+      attackUntil: performance.now() + spec.timing.ATTACK_WINDOW_MS,
       intensity: 0.25,
       currentFrequency: this.synestheticParams.frequency,
       currentAmplitude: 0.25,
@@ -897,6 +987,121 @@ export class AudioEngine {
     this.updateResolvedState(touchId, x, y, 0);
     this.applyFlowBehaviors(voice);
     this.updateVoiceFromXY(voice, x, y);
+
+    return voice;
+  }
+
+  // The note frequency for a position, as the other timbres resolve it.
+  private noteFrequencyAt(touchId: number, x: number, y: number): number {
+    const { tonalValue } = this.getTonalAndExpressionValues(x, y);
+    if (this.scaleNotes.length > 0 && this.tonalField) {
+      const resolved = this.resolvedStates.get(touchId);
+      return resolved ? resolved.frequency : resolveStep(tonalValue, this.scaleNotes, 0.5)!.freq;
+    }
+    const value = this.mappings.x === 'frequency' ? x : this.mappings.y === 'frequency' ? 1 - y : 0.5;
+    return this.synestheticParams.frequency * (0.5 + value * 1.5);
+  }
+
+  // One hit, from `start`: a band-passed noise burst train and a tuned body that drops in
+  // pitch. The tuning follows the note. Returns the sources so they can be stopped.
+  private scheduleHit(
+    start: number,
+    level: number,
+    freq: number,
+    dest: AudioNode
+  ): AudioScheduledSourceNode[] {
+    const context = this.audioContext!;
+    const bodyFreq = Math.max(PERC.BODY_MIN, Math.min(PERC.BODY_MAX, freq * 0.5));
+    const noiseFreq = Math.max(PERC.NOISE_MIN, Math.min(PERC.NOISE_MAX, freq * 4));
+
+    const noiseBuffer = this.getSharedNoiseBuffer();
+    const noise = context.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = noiseFreq;
+    band.Q.value = 0.9;
+    const noiseGain = context.createGain();
+    noiseGain.gain.setValueAtTime(0, start);
+    PERC.BURSTS.forEach(({ at, level: burst, tc }) => {
+      noiseGain.gain.setValueAtTime(level * PERC.NOISE_LEVEL * burst, start + at);
+      noiseGain.gain.setTargetAtTime(0, start + at + 0.0005, tc);
+    });
+    noise.connect(band);
+    band.connect(noiseGain);
+    noiseGain.connect(dest);
+
+    const body = context.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(bodyFreq * 1.6, start);
+    body.frequency.exponentialRampToValueAtTime(bodyFreq, start + 0.035);
+    const bodyGain = context.createGain();
+    bodyGain.gain.setValueAtTime(level * PERC.BODY_LEVEL, start);
+    bodyGain.gain.setTargetAtTime(0, start + 0.002, 0.05);
+    body.connect(bodyGain);
+    bodyGain.connect(dest);
+
+    const room = Math.max(0, (noiseBuffer.duration || 2) - PERC.LENGTH - 0.1);
+    noise.start(start, Math.random() * room);
+    body.start(start);
+    noise.stop(start + PERC.LENGTH);
+    body.stop(start + PERC.LENGTH);
+
+    return [body, noise];
+  }
+
+  // One hit per touch. Moving the finger does not strike again; lifting it lets the hit ring out.
+  private startPercVoice(touchId: number, x: number, y: number): Voice {
+    const context = this.audioContext!;
+    const time = context.currentTime;
+
+    const voiceGain = context.createGain();
+    voiceGain.gain.setValueAtTime(VOICE_PEAK_GAIN, time);
+    const filter = context.createBiquadFilter(); // not connected (the Voice shape needs one)
+    const panner =
+      typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+    if (panner) {
+      const tonalActive = this.scaleNotes.length > 0 && !!this.tonalField;
+      const { expressionValue } = this.getTonalAndExpressionValues(x, y);
+      const pan = tonalActive
+        ? (this.expressionMode === 'pan' ? (expressionValue - 0.5) * 2 : 0)
+        : (x - 0.5) * 2;
+      panner.pan.setValueAtTime(pan, time);
+      voiceGain.connect(panner);
+      panner.connect(this.masterGain!);
+    } else {
+      voiceGain.connect(this.masterGain!);
+    }
+
+    const voice: Voice = {
+      id: touchId,
+      oscillators: [],
+      gains: [],
+      masterGain: voiceGain,
+      filter,
+      panner,
+      isActive: true,
+      x,
+      y,
+      velocity: 0,
+      lastUpdate: performance.now(),
+      createdAt: performance.now(),
+      releaseTimers: [],
+      releaseTime: PERC.RELEASE,
+      intensity: 1,
+      currentFrequency: this.synestheticParams.frequency,
+      currentAmplitude: 1,
+    };
+
+    VoiceManager.addVoice(touchId, voice);
+    this.lastMoveTimestamps.set(touchId, performance.now());
+    this.updateResolvedState(touchId, x, y, 0);
+
+    const freq = this.noteFrequencyAt(touchId, x, y);
+    voice.currentFrequency = freq;
+    this.lastPlayedFrequency = freq;
+    // like the 'current' voice, the noise source rides in the same list so a release stops it
+    voice.oscillators = this.scheduleHit(time, 1, freq, voiceGain) as unknown as OscillatorNode[];
 
     return voice;
   }
@@ -978,6 +1183,13 @@ export class AudioEngine {
     const dy = y - voice.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
     voice.velocity = dt > 0 ? distance / dt : 0;
+
+    if (this.timbre === 'perc') {
+      // one hit per touch: moving only keeps the position (and the visuals) up to date
+      VoiceManager.updateVoice(touchId, { x, y, velocity: voice.velocity, lastUpdate: now });
+      this.updateResolvedState(touchId, x, y, voice.velocity);
+      return;
+    }
 
     this.applyFlowBehaviors(voice);
 
@@ -1162,7 +1374,7 @@ export class AudioEngine {
           this.lastPlayedFrequency = freq;
 
           if (voice.oscillators[0]) {
-            const oscFreq = this.timbre === 'light' ? freq * LIGHT_OCTAVE : freq;
+            const oscFreq = freq * this.oscOctave();
             voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext!.currentTime, glideTime);
           }
           if (voice.oscillators[1]) {
@@ -1248,7 +1460,7 @@ export class AudioEngine {
       // right after the touch a voice with a precise attack follows it; then the usual smoothing
       const gainTc =
         voice.attackUntil && performance.now() < voice.attackUntil
-          ? LIGHT_TIMING.ATTACK
+          ? (this.tone()?.timing.ATTACK ?? RHYTHM.FAST)
           : RHYTHM.FAST;
 
       if (this.expressionMode === 'intensity') {
@@ -1332,7 +1544,7 @@ export class AudioEngine {
 
   private updateBreath(voice: Voice): void {
     // The last gain is the breath noise; the pure voice has none.
-    if (!this.audioContext || !voice.gains || this.timbre === 'pure' || this.timbre === 'light') return;
+    if (!this.audioContext || !voice.gains || this.timbre === 'pure' || this.timbre === 'perc' || this.tone()) return;
 
     const time = this.audioContext.currentTime;
 
@@ -1351,7 +1563,7 @@ export class AudioEngine {
     const baseFreq = this.synestheticParams.frequency;
 
     if (voice.oscillators[0]) {
-      const oscFreq = this.timbre === 'light' ? baseFreq * LIGHT_OCTAVE : baseFreq;
+      const oscFreq = baseFreq * this.oscOctave();
       voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
     if (voice.oscillators[1]) {
@@ -1367,8 +1579,8 @@ export class AudioEngine {
       voice.oscillators[4].frequency.setTargetAtTime(baseFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
 
-    // 'light' keeps its own low, flat filter (see LIGHT_CUTOFF)
-    if (this.timbre !== 'light') {
+    // the tone timbres keep their own low, flat filter (see TONE_SPECS)
+    if (!this.tone() && this.timbre !== 'perc') {
       const brightness = this.synestheticParams.filterBrightness;
       const warmth = this.synestheticParams.warmth;
       voice.filter.frequency.setTargetAtTime(
@@ -1389,7 +1601,7 @@ export class AudioEngine {
 
   // Gesture speed shapes the timbre: still = round and soft, fast = bright and rich.
   private applyFlowBehaviors(voice: Voice): void {
-    if (!this.audioContext || !voice.isActive || this.timbre === 'pure') return;
+    if (!this.audioContext || !voice.isActive || this.timbre === 'pure' || this.timbre === 'perc') return;
 
     const speed = Math.min(voice.velocity / FLOW.SPEED_FULL, 1);
     const time = this.audioContext.currentTime;
@@ -1407,16 +1619,16 @@ export class AudioEngine {
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
     const filterIsMapped = this.mappings.x === 'filter' || this.mappings.y === 'filter';
     if (tonalModeActive || !filterIsMapped) {
-      const light = this.timbre === 'light';
-      const minRatio = light ? LIGHT_CUTOFF.MIN_RATIO : FLOW.CUTOFF_MIN_RATIO;
-      const maxRatio = light ? LIGHT_CUTOFF.MAX_RATIO : FLOW.CUTOFF_MAX_RATIO;
+      const spec = this.tone();
+      const minRatio = spec ? spec.cutoff.MIN_RATIO : FLOW.CUTOFF_MIN_RATIO;
+      const maxRatio = spec ? spec.cutoff.MAX_RATIO : FLOW.CUTOFF_MAX_RATIO;
       const ratio = minRatio + speed * (maxRatio - minRatio);
       voice.filter.frequency.setTargetAtTime(
         Math.min(voice.currentFrequency * ratio, 8000),
         time,
         smoothing
       );
-      voice.filter.Q.setTargetAtTime(light ? LIGHT_CUTOFF.Q : 0.8 + speed * 1.2, time, smoothing);
+      voice.filter.Q.setTargetAtTime(spec ? spec.cutoff.Q : 0.8 + speed * 1.2, time, smoothing);
     }
 
     this.updateFormants(voice);
