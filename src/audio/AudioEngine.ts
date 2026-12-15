@@ -1326,7 +1326,9 @@ export class AudioEngine {
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
 
-    if (voice.panner && !tonalModeActive) {
+    // In Livre the pan follows X, unless an axis is mapped to pan (that mapping owns it then)
+    const panIsMapped = this.mappings.x === 'pan' || this.mappings.y === 'pan';
+    if (voice.panner && !tonalModeActive && !panIsMapped) {
       voice.panner.pan.setTargetAtTime(
         (x - 0.5) * 2,
         this.audioContext.currentTime,

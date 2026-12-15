@@ -211,3 +211,26 @@ describe('note lock keeps the timbre', () => {
     expect(counts.setPeriodicWave ?? 0).toBe(timbre === 'pure' ? 0 : 2); // voice + lock use the wave
   });
 });
+
+describe('Livre: the pan mapping owns the pan', () => {
+  const panAfterMove = async (mappings: { x: string; y: string }) => {
+    const engine = makeEngine('light');
+    engine.setMappings(mappings as never);
+    const voice = await engine.createVoice(1, 0.5, 0.5);
+    const calls: number[] = [];
+    const pan = voice!.panner!.pan as unknown as { setTargetAtTime: (v: number) => void };
+    pan.setTargetAtTime = (v: number) => { calls.push(v); };
+    engine.updateVoice(1, 0.9, 0.2);
+    return calls;
+  };
+
+  it('with no pan mapping the pan follows X', async () => {
+    const calls = await panAfterMove({ x: 'frequency', y: 'filter' });
+    expect(calls.at(-1)).toBeCloseTo(0.8);
+  });
+
+  it('with pan mapped on Y it follows Y, not X', async () => {
+    const calls = await panAfterMove({ x: 'frequency', y: 'pan' });
+    expect(calls.at(-1)).toBeCloseTo((1 - 0.2 - 0.5) * 2);
+  });
+});

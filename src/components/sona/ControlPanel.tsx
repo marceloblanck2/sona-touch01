@@ -28,6 +28,9 @@ interface ControlPanelProps {
   onGlowSizeChange: (size: number) => void;
   echoTime: number;
   onEchoTimeChange: (seconds: number) => void;
+  isTonal: boolean;
+  onModeChange: (mode: 'tonal' | 'free') => void;
+  fieldSelector?: React.ReactNode;
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -153,6 +156,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onGlowSizeChange,
   echoTime,
   onEchoTimeChange,
+  isTonal,
+  onModeChange,
+  fieldSelector,
 }) => {
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
@@ -195,7 +201,86 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Tonal Control
+          Modo
+        </label>
+        <div className="flex gap-2">
+          <PillButton
+            active={isTonal}
+            label="Tonal"
+            color={color}
+            onClick={() => onModeChange('tonal')}
+          />
+          <PillButton
+            active={!isTonal}
+            label="Livre"
+            color={color}
+            onClick={() => onModeChange('free')}
+          />
+        </div>
+        <p className="text-[10px] text-muted-foreground/70">
+          {isTonal
+            ? 'A nota é forçada para a escala. Dá para tocar melodias.'
+            : 'Glissando livre, sem escala.'}
+        </p>
+        {isTonal && fieldSelector}
+      </div>
+
+      <div className="space-y-2 pt-1">
+        <InlineStepper
+          label="Volume"
+          value={`${Math.round(volume * 100)}%`}
+          color={color}
+          onMinus={() => onVolumeChange(clamp(volume - 0.08, 0, 1))}
+          onPlus={() => onVolumeChange(clamp(volume + 0.08, 0, 1))}
+        />
+
+        <InlineStepper
+          label="Trail"
+          value={`${trailDuration.toFixed(1)}s`}
+          color={color}
+          onMinus={() => onTrailDurationChange(clamp(trailDuration - 0.35, 0.5, 8))}
+          onPlus={() => onTrailDurationChange(clamp(trailDuration + 0.35, 0.5, 8))}
+        />
+
+        <InlineStepper
+          label="Size"
+          value={`${Math.round(glowSize * 100)}%`}
+          color={color}
+          onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
+          onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
+        />
+
+        <InlineStepper
+          label="Eco"
+          value={echoTime && timbre !== 'perc' ? `${echoTime.toFixed(1)}s` : 'Off'}
+          color={color}
+          disabled={timbre === 'perc'}
+          onMinus={() => stepEcho(-1)}
+          onPlus={() => stepEcho(1)}
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          Color
+        </label>
+        <ColorPicker color={color} onChange={onColorChange} />
+      </div>
+      <details className="pt-2 border-t border-border/30">
+        <summary className="cursor-pointer text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          Desenvolvedor
+        </summary>
+        <div className="space-y-4 pt-3">
+          <p className="text-[10px] text-muted-foreground/70">
+            {isTonal
+              ? 'Só vale no modo Tonal. O mapeamento livre fica oculto.'
+              : 'Só vale no modo Livre. Eixo e expressão ficam ocultos.'}
+          </p>
+{isTonal ? (
+<>
+      <div className="space-y-2 pt-1">
+        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          Eixo tonal e expressão
         </label>
 
         <div className="space-y-1">
@@ -250,9 +335,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </div>
       </div>
 
-      <div className="space-y-2 pt-2 border-t border-border/30">
+</>
+) : (
+<>
+      <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Free Mapping
+          Mapeamento livre
         </label>
 
         <MappingSelector
@@ -270,47 +358,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
       </div>
 
-      <div className="space-y-2 pt-1">
-        <InlineStepper
-          label="Volume"
-          value={`${Math.round(volume * 100)}%`}
-          color={color}
-          onMinus={() => onVolumeChange(clamp(volume - 0.08, 0, 1))}
-          onPlus={() => onVolumeChange(clamp(volume + 0.08, 0, 1))}
-        />
-
-        <InlineStepper
-          label="Trail"
-          value={`${trailDuration.toFixed(1)}s`}
-          color={color}
-          onMinus={() => onTrailDurationChange(clamp(trailDuration - 0.35, 0.5, 8))}
-          onPlus={() => onTrailDurationChange(clamp(trailDuration + 0.35, 0.5, 8))}
-        />
-
-        <InlineStepper
-          label="Size"
-          value={`${Math.round(glowSize * 100)}%`}
-          color={color}
-          onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
-          onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
-        />
-
-        <InlineStepper
-          label="Eco"
-          value={echoTime && timbre !== 'perc' ? `${echoTime.toFixed(1)}s` : 'Off'}
-          color={color}
-          disabled={timbre === 'perc'}
-          onMinus={() => stepEcho(-1)}
-          onPlus={() => stepEcho(1)}
-        />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Color
-        </label>
-        <ColorPicker color={color} onChange={onColorChange} />
-      </div>
+</>
+)}
+        </div>
+      </details>
     </div>
   );
 };

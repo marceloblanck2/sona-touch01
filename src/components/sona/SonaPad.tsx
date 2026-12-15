@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
 import { XYPad } from './XYPad';
@@ -9,6 +9,7 @@ import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
+import { TonalField, MUSICAL_PRESETS } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine } from '../../audio/AudioEngine';
@@ -108,9 +109,11 @@ export const SonaPad: React.FC = () => {
   }, [toggleNoteLock]);
 
   const handleLoadPreset = useCallback((preset: Preset) => {
+    // Presets are looks (color, size, trail). They no longer touch the mapping,
+    // which belongs to the mode.
     applySettings({
-      mappingX: preset.mappingX,
-      mappingY: preset.mappingY,
+      mappingX: mappings.x,
+      mappingY: mappings.y,
       color: preset.color,
     });
 
@@ -119,7 +122,20 @@ export const SonaPad: React.FC = () => {
       setTrailDuration(preset.behavior.trailDuration);
       updateVolume(glowToVolume(preset.behavior.glowSize));
     }
-  }, [applySettings, updateVolume]);
+  }, [applySettings, updateVolume, mappings.x, mappings.y]);
+
+  // Tonal = a scale field is active; Livre = no field (free glissando, free mapping).
+  const isTonal = !!tonalField && tonalField.id !== 'tonal-free';
+  const lastTonalField = useRef<TonalField>(
+    MUSICAL_PRESETS.find((f) => f.id === 'tonal-d-harmonic') ?? MUSICAL_PRESETS[1]
+  );
+  useEffect(() => {
+    if (tonalField && tonalField.id !== 'tonal-free') lastTonalField.current = tonalField;
+  }, [tonalField]);
+  const handleModeChange = useCallback(
+    (mode: 'tonal' | 'free') => updateTonalField(mode === 'tonal' ? lastTonalField.current : null),
+    [updateTonalField]
+  );
 
   const handleAdjustGlow = useCallback((delta: number) => {
     setGlowSize((prev) => {
@@ -330,6 +346,15 @@ export const SonaPad: React.FC = () => {
                 onGlowSizeChange={setGlowSize}
                 echoTime={echoTime}
                 onEchoTimeChange={setEchoTime}
+                isTonal={isTonal}
+                onModeChange={handleModeChange}
+                fieldSelector={
+                  <TonalFieldSelector
+                    currentField={tonalField}
+                    onSelect={updateTonalField}
+                    accentColor={color}
+                  />
+                }
               />
             </div>
 
@@ -346,19 +371,6 @@ export const SonaPad: React.FC = () => {
                   color,
                 }}
                 onLoadPreset={handleLoadPreset}
-                accentColor={color}
-              />
-            </div>
-
-            <div
-              className="sona-panel p-5"
-              style={{
-                borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
-              }}
-            >
-              <TonalFieldSelector
-                currentField={tonalField}
-                onSelect={updateTonalField}
                 accentColor={color}
               />
             </div>

@@ -76,7 +76,7 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium text-foreground">Presets</h3>
+        <h3 className="text-sm font-medium text-foreground">Visual</h3>
 
         <Button
           size="sm"
@@ -127,10 +127,6 @@ export const PresetPanel: React.FC<PresetPanelProps> = ({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">
                     {preset.name}
-                  </p>
-
-                  <p className="text-xs text-muted-foreground truncate">
-                    {preset.description}
                   </p>
 
                   {behaviorText && (
