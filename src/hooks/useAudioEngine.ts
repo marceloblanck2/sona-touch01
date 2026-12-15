@@ -29,7 +29,7 @@ export function useAudioEngine() {
   const [tonalAxis, setTonalAxisState] = useState<TonalAxis>('y');
   const [expressionMode, setExpressionModeState] = useState<ExpressionMode>('pan');
   const [color, setColor] = useState<HSLColor>({ h: 38, s: 75, l: 55 });
-  const [masterVolume, setMasterVolume] = useState(0.5);
+  const [masterVolume, setMasterVolume] = useState(0.55);
   const [waveformData, setWaveformData] = useState<Float32Array>(new Float32Array(0));
   const [tonalField, setTonalFieldState] = useState<TonalField | null>(null);
   const [hueRange, setHueRange] = useState<[number, number]>([0, 270]);
@@ -215,19 +215,20 @@ export function useAudioEngine() {
   }, [isInitialized]);
 
   const handleTouchEnd = useCallback((touchId: number) => {
-    if (!isInitialized) return;
+    if (!isInitialized) return null;
 
     if (pendingTouch.current?.id === touchId) {
       pendingTouch.current = null;
     }
 
-    if (!activeTouches.current.has(touchId)) return;
+    if (!activeTouches.current.has(touchId)) return null;
 
     activeTouches.current.delete(touchId);
     pendingVoiceCreations.current.delete(touchId);
 
-    audioEngine.releaseVoice(touchId);
+    const echo = audioEngine.releaseVoice(touchId);
     setActiveVoices(audioEngine.getActiveVoiceCount());
+    return echo;
   }, [isInitialized]);
 
   // Unified RAF — voice count + waveform + resolvedStates polled here

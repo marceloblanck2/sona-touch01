@@ -26,7 +26,8 @@ interface XYPadProps {
   getResolvedState?: (touchId: number) => ResolvedVisualState | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
-  onTouchEnd: (id: number) => void;
+  /** Returns the echo pulses when the touch was a tap. */
+  onTouchEnd: (id: number) => ReadonlyArray<{ delay: number; level: number; length: number }> | null;
   onInteractionStart: () => void;
   isFullscreen?: boolean;
   noteMarkers?: Array<{ position: number; role: string; weight: number }>;
@@ -42,6 +43,17 @@ interface GestureColorState {
   lightness: number;
 }
 
+// One ring per echo repeat, timed with the sound.
+interface Ripple {
+  key: string;
+  x: number;
+  y: number;
+  delay: number;
+  level: number;
+  length: number;
+  color: GestureColorState;
+}
+
 interface PendingMove {
   x: number;
   y: number;
@@ -54,6 +66,9 @@ interface TouchVisualState {
   bornAt: number;
   lastMoveAt: number;
   lastSpeed: number;
+  pace: number; // smoothed pad widths per second
+  previousPace: number;
+  frameMs: number; // time covered by the latest movement
   color: GestureColorState;
 }
 
@@ -76,7 +91,7 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 9;
+const MAX_TRAIL_STEPS_PER_FRAME = 24;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -103,6 +118,8 @@ export const XYPad: React.FC<XYPadProps> = ({
 
   const [touchPoints, setTouchPoints] = useState<Map<number, TouchPoint>>(new Map());
   const [isActive, setIsActive] = useState(false);
+  const [ripples, setRipples] = useState<Ripple[]>([]);
+  const rippleCount = useRef(0);
   const [, setAnimationTick] = useState(0);
   const hasInteracted = useRef(false);
   const activePointers = useRef<Set<number>>(new Set());
@@ -338,7 +355,13 @@ export const XYPad: React.FC<XYPadProps> = ({
     updates.forEach(({ id, speed, color }) => {
       const visual = touchVisualsRef.current.get(id);
       if (visual) {
-        visual.lastMoveAt = performance.now();
+        // After a rest the elapsed time says nothing about the new movement: cap it.
+        const now = performance.now();
+        const seconds = clamp(now - visual.lastMoveAt, 8, 50) / 1000;
+        visual.frameMs = seconds * 1000;
+        visual.previousPace = visual.pace;
+        visual.pace = visual.pace * 0.6 + (speed / seconds) * 0.4;
+        visual.lastMoveAt = now;
         visual.lastSpeed = speed;
         visual.color = color;
       }
@@ -351,17 +374,25 @@ export const XYPad: React.FC<XYPadProps> = ({
     const trailAdd = (window as any).__sonaTrailAdd;
 
     updates.forEach(({ id, x, y, prevX, prevY, color }) => {
+      const visual = touchVisualsRef.current.get(id);
+      const pace = visual?.pace ?? 0;
+      const previousPace = visual?.previousPace ?? pace;
+      const frameMs = visual?.frameMs ?? 0;
       if (trailAdd) {
         const dx = x - prevX;
         const dy = y - prevY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 30)));
+        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 90)));
 
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const ix = prevX + dx * t;
           const iy = prevY + dy * t;
-          trailAdd(ix, iy, color.hue, color.saturation, color.lightness);
+          // age and speed change gradually along the stretch, so the width does too
+          trailAdd(
+            ix, iy, color.hue, color.saturation, color.lightness,
+            previousPace + (pace - previousPace) * t, id, false, (1 - t) * frameMs
+          );
         }
       }
 
@@ -417,6 +448,9 @@ export const XYPad: React.FC<XYPadProps> = ({
       bornAt: now,
       lastMoveAt: now,
       lastSpeed: 0,
+      pace: 0,
+      previousPace: 0,
+      frameMs: 0,
       color: initialColor,
     });
 
@@ -434,7 +468,10 @@ export const XYPad: React.FC<XYPadProps> = ({
         y,
         initialColor.hue,
         initialColor.saturation,
-        initialColor.lightness
+        initialColor.lightness,
+        0,
+        id,
+        true // a new line starts here
       );
     }
 
@@ -480,6 +517,9 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     e.preventDefault();
 
+    const last = getNormalizedCoords(e.clientX, e.clientY);
+    const rippleColor = touchVisualsRef.current.get(id)?.color ?? gestureColorRef.current;
+
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
     touchVisualsRef.current.delete(id);
@@ -494,12 +534,24 @@ export const XYPad: React.FC<XYPadProps> = ({
       return next;
     });
 
-    onTouchEnd(id);
+    const echo = onTouchEnd(id);
+    if (echo) {
+      const batch = ++rippleCount.current;
+      setRipples((prev) => [
+        ...prev,
+        ...echo.map((pulse, i) => ({
+          key: `${batch}-${i}`,
+          ...last,
+          ...pulse,
+          color: rippleColor,
+        })),
+      ]);
+    }
 
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
-  }, [onTouchEnd]);
+  }, [onTouchEnd, getNormalizedCoords]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -693,6 +745,23 @@ export const XYPad: React.FC<XYPadProps> = ({
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}
+      {ripples.map((ripple) => (
+        <div
+          key={ripple.key}
+          className="sona-ripple absolute rounded-full pointer-events-none"
+          style={{
+            left: `${ripple.x * 100}%`,
+            top: `${ripple.y * 100}%`,
+            width: glowSize * 130,
+            height: glowSize * 130,
+            border: `2px solid hsl(${ripple.color.hue} ${ripple.color.saturation}% ${clamp(ripple.color.lightness + 15, 45, 85)}%)`,
+            ['--ripple-opacity' as string]: 0.25 + ripple.level * 1.8,
+            animationDelay: `${ripple.delay}s`,
+            animationDuration: `${ripple.length * 4}s`,
+          }}
+          onAnimationEnd={() => setRipples((prev) => prev.filter((r) => r.key !== ripple.key))}
+        />
+      ))}
 
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div

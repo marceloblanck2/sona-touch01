@@ -72,3 +72,45 @@ export const GESTURE = {
 } as const;
 
 export type MappingOption = typeof MAPPING_OPTIONS[number]['value'];
+
+// Space around the sound: trail length drives reverb, size drives intensity,
+// a short tap leaves an echo.
+export const TRAIL = { MIN: 0.5, MAX: 8 } as const;
+export const SIZE = { MIN: 0.3, MAX: 3, DEFAULT: 0.75, FLOOR: 0.35 } as const;
+export const REVERB = {
+  WET_MIN: 0.03,
+  WET_MAX: 0.6, // the wet signal stays below the dry one
+} as const; // the tail lasts as long as the visual trail
+export const ECHO = {
+  TAP_MS: 300,
+  TAP_DISTANCE: 0.04, // pad widths
+  // seconds between repeats; 0 turns the echo off. MIN is not below TAP_MS.
+  TIME_MIN: 0.3,
+  TIME_MAX: 0.9,
+  TIME_STEP: 0.1,
+  // level steps follow 1/phi, 1/phi^2, 1/phi^3; the last repeat is very short
+  REPEATS: [
+    { level: 0.618, length: 0.2 },
+    { level: 0.382, length: 0.12 },
+    { level: 0.236, length: 0.05 },
+  ],
+} as const;
+
+// The trail thins to END_SIZE; the faster the gesture, the sooner it gets there.
+export const COMET = {
+  END_SIZE: 0.3,
+  SLOW_MS: 2000,
+  FAST_MS: 300,
+  FAST_SPEED: 1.5, // pad widths per second
+} as const;
+
+// Halo around the trail: a small blurred copy of it, drawn underneath.
+export const GLOW = { SCALE: 0.25, BLUR_PX: 14, PASSES: 2 } as const;
+
+// Output gain before the limiter. Without it the app plays far below other apps.
+export const OUTPUT_DRIVE = 5;
+
+// Each extra finger lowers the output, so the sum does not pile up into the
+// limiter. Index = number of fingers - 1, in dB; tuned by ear.
+export const FINGER_DUCK_DB = [0, 1.8, 2.7, 3.3, 4.2] as const;
+export const FINGER_DUCK_STEP_DB = 0.6; // for each finger beyond the table

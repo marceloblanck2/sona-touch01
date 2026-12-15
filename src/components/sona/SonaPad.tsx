@@ -11,20 +11,18 @@ import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
+import { audioEngine } from '../../audio/AudioEngine';
+import { ECHO, SIZE, TRAIL } from '../../utils/constants';
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
-const glowToVolume = (size: number) => {
-  const normalized = (size - 0.3) / (3 - 0.3);
-  return Math.max(0.15, Math.min(1, 0.2 + normalized * 0.8));
-};
-
 export const SonaPad: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [trailDuration, setTrailDuration] = useState(3);
-  const [glowSize, setGlowSize] = useState(0.75);
+  const [glowSize, setGlowSize] = useState<number>(SIZE.DEFAULT);
   const [isLandscape, setIsLandscape] = useState(false);
+  const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_MIN);
 
   useEffect(() => {
     const check = () => setIsLandscape(window.innerWidth > window.innerHeight);
@@ -46,7 +44,6 @@ export const SonaPad: React.FC = () => {
     updateMapping,
     updateTonalAxis,
     updateExpressionMode,
-    updateColor,
     updateVolume,
     handleTouchStart,
     handleTouchMove,
@@ -72,10 +69,22 @@ export const SonaPad: React.FC = () => {
       color: { h: 210, s: 60, l: 55 },
     });
 
-    setGlowSize(0.75);
+    setGlowSize(SIZE.DEFAULT);
     setTrailDuration(3);
-    updateVolume(glowToVolume(0.75));
-  }, [applySettings, updateVolume]);
+  }, [applySettings]);
+
+  // Size sets intensity (below the Volume ceiling); trail sets the reverb.
+  useEffect(() => {
+    audioEngine.setSize(glowSize);
+  }, [glowSize]);
+
+  useEffect(() => {
+    audioEngine.setEchoTime(echoTime);
+  }, [echoTime]);
+
+  useEffect(() => {
+    audioEngine.setTrail(trailDuration);
+  }, [trailDuration]);
 
   // Space bar locks and releases the note
   useEffect(() => {
@@ -110,20 +119,15 @@ export const SonaPad: React.FC = () => {
     if (preset.behavior) {
       setGlowSize(preset.behavior.glowSize);
       setTrailDuration(preset.behavior.trailDuration);
-      updateVolume(glowToVolume(preset.behavior.glowSize));
     }
-  }, [applySettings, updateVolume]);
+  }, [applySettings]);
 
   const handleAdjustGlow = useCallback((delta: number) => {
-    setGlowSize((prev) => {
-      const next = clamp(prev + delta * 0.15, 0.3, 3);
-      updateVolume(glowToVolume(next));
-      return next;
-    });
-  }, [updateVolume]);
+    setGlowSize((prev) => clamp(prev + delta * 0.15, SIZE.MIN, SIZE.MAX));
+  }, []);
 
   const handleAdjustTrail = useCallback((delta: number) => {
-    setTrailDuration((prev) => clamp(prev + delta * 0.35, 0.5, 8));
+    setTrailDuration((prev) => clamp(prev + delta * 0.35, TRAIL.MIN, TRAIL.MAX));
   }, []);
 
   const handleAdjustVolume = useCallback((delta: number) => {
@@ -317,10 +321,11 @@ export const SonaPad: React.FC = () => {
                 onMappingYChange={(v) => updateMapping('y', v)}
                 onTonalAxisChange={updateTonalAxis}
                 onExpressionModeChange={updateExpressionMode}
-                onColorChange={updateColor}
                 onVolumeChange={updateVolume}
                 onTrailDurationChange={setTrailDuration}
                 onGlowSizeChange={setGlowSize}
+                echoTime={echoTime}
+                onEchoTimeChange={setEchoTime}
               />
             </div>
 

@@ -2,8 +2,7 @@
 
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
-import { ColorPicker } from './ColorPicker';
-import { MappingOption } from '../../utils/constants';
+import { ECHO, MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { TonalAxis, ExpressionMode, Timbre } from '../../audio/AudioEngine';
 
@@ -22,10 +21,11 @@ interface ControlPanelProps {
   onExpressionModeChange: (mode: ExpressionMode) => void;
   timbre: Timbre;
   onTimbreChange: (timbre: Timbre) => void;
-  onColorChange: (color: HSLColor) => void;
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
   onGlowSizeChange: (size: number) => void;
+  echoTime: number;
+  onEchoTimeChange: (seconds: number) => void;
 }
 
 const clamp = (value: number, min: number, max: number) =>
@@ -137,11 +137,20 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onExpressionModeChange,
   timbre,
   onTimbreChange,
-  onColorChange,
   onVolumeChange,
   onTrailDurationChange,
   onGlowSizeChange,
+  echoTime,
+  onEchoTimeChange,
 }) => {
+  // Below the shortest repeat time the stepper turns the echo off.
+  const stepEcho = (direction: 1 | -1) => {
+    const next = echoTime === 0
+      ? (direction > 0 ? ECHO.TIME_MIN : 0)
+      : Math.round((echoTime + direction * ECHO.TIME_STEP) * 10) / 10;
+    onEchoTimeChange(next < ECHO.TIME_MIN ? 0 : Math.min(next, ECHO.TIME_MAX));
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -220,12 +229,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               onClick={() => onExpressionModeChange('intensity')}
             />
 
-            <PillButton
-              active={expressionMode === 'delay'}
-              label="Delay"
-              color={color}
-              onClick={() => onExpressionModeChange('delay')}
-            />
           </div>
         </div>
       </div>
@@ -274,13 +277,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
           onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
         />
-      </div>
 
-      <div className="space-y-1">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Color
-        </label>
-        <ColorPicker color={color} onChange={onColorChange} />
+        <InlineStepper
+          label="Eco"
+          value={echoTime ? `${echoTime.toFixed(1)}s` : 'Off'}
+          color={color}
+          onMinus={() => stepEcho(-1)}
+          onPlus={() => stepEcho(1)}
+        />
       </div>
     </div>
   );
