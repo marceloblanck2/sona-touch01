@@ -72,13 +72,13 @@ const LIGHT_LEVEL = 1.2; // sits near the level of the current timbre
 // 'light' timbre, wood family (clarinet-like): ODD harmonics of the note only.
 // The oscillator runs one octave BELOW the note (LIGHT_OCTAVE), so harmonic 2 of the wave is
 // the note itself. Recipe (harmonic of the wave -> what it is in the note):
-//   1 -> octave below, quiet, for body | 2 -> the note | 6 -> its 3rd | 10 -> 5th | 14 -> 7th
+//   1 -> octave below, for body | 2 -> the note | 6 -> its 3rd (soft) | 10 -> its 5th (barely)
 // Even harmonics of the note stay out: that is what gives the hollow, woody colour.
 const LIGHT_OCTAVE = 0.5;
-const LIGHT_HARMONICS = [0.3, 1, 0, 0, 0, 0.45, 0, 0, 0, 0.22, 0, 0, 0, 0.1];
-// The low-pass is the "lights up with movement" range: still = the 3rd is soft and the
-// higher odd partials are shut; moving = they open. Flat (low Q), so it never turns strident.
-const LIGHT_CUTOFF = { MIN_RATIO: 1.8, MAX_RATIO: 5.5, Q: 0.5 } as const;
+const LIGHT_HARMONICS = [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05];
+// The low-pass is the "lights up with movement" range: still = nearly just the note and the body;
+// moving = the soft 3rd opens. Kept low and flat (low Q) so it never turns metallic.
+const LIGHT_CUTOFF = { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 } as const;
 // Precise attack (for rhythm) and a slower, softer release. Seconds.
 const LIGHT_TIMING = { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 } as const;
 
