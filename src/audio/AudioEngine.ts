@@ -9,7 +9,8 @@ import {
   RHYTHM,
   PHI_HARMONICS,
   FLOW,
-  LOCK
+  LOCK,
+  ECHO
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -42,6 +43,18 @@ export type ExpressionMode = 'pan' | 'intensity' | 'delay';
 // voice, against about 30 of 'current'.
 export type Timbre = 'pure' | 'current' | 'light';
 
+export interface EchoPulse {
+  delay: number;
+  level: number;
+  length: number;
+}
+
+// One scheduled repeat of a tapped note.
+interface Echo {
+  oscillators: OscillatorNode[];
+  output: GainNode;
+}
+
 // Formant frequencies for vowel sounds (Hz)
 const VOWEL_FORMANTS = {
   O: { f: [380, 750, 2400], q: [6, 5, 4], gain: [1, 0.35, 0.15] },
@@ -55,10 +68,16 @@ const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
-const LIGHT_LEVEL = 1.3; // raised to sit near the level of the current timbre
+const LIGHT_LEVEL = 1.2; // sits near the level of the current timbre
 // Harmonic recipe of the 'light' timbre: amplitude of harmonics 1..6 (sine series).
-// Soft and round: strong fundamental, gentle 2nd/3rd, almost nothing above.
-const LIGHT_HARMONICS = [1, 0.34, 0.17, 0.08, 0.04, 0.02];
+// The 'light' oscillator runs one octave BELOW the note (LIGHT_OCTAVE), so harmonic 2 of the
+// wave is the note itself. Recipe (harmonic of the wave -> what it is in the note):
+//   1 -> octave below (body), 2 -> the note, 4 -> its 2nd harmonic, 6 -> its 3rd harmonic.
+// Odd harmonics above 1 stay out (they would be off-pitch partials like the 5th).
+const LIGHT_OCTAVE = 0.5;
+const LIGHT_HARMONICS = [0.45, 1, 0, 0.3, 0, 0.1];
+// Its low-pass stays low and flat (no resonant peak), so it never turns strident.
+const LIGHT_CUTOFF = { MIN_RATIO: 1.2, MAX_RATIO: 4.5, Q: 0.5 } as const;
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -98,6 +117,9 @@ export class AudioEngine {
   // Noise bed shared by every voice of the same AudioContext.
   // Filling 2 s of samples on every touch blocked the main thread on weak devices.
   private delayFed = new WeakSet<AudioNode>();
+  private tapStarts: Map<number, { x: number; y: number; time: number; audioTime: number }> = new Map();
+  private echoTime: number = ECHO.TIME_MIN;
+  private ringing: Set<Echo> = new Set(); // repeats scheduled or sounding
   private lightWave: PeriodicWave | null = null;
   private lightWaveContext: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -170,6 +192,122 @@ export class AudioEngine {
     }
 
     this.isInitialized = true;
+  }
+
+  /** Seconds between echo repeats; 0 turns the echo off. */
+  setEchoTime(seconds: number): void {
+    this.echoTime = seconds > 0 ? Math.max(ECHO.TIME_MIN, Math.min(ECHO.TIME_MAX, seconds)) : 0;
+  }
+
+  // Each repeat is the tapped voice played again, with its own waves, levels and
+  // filters, so it has whatever timbre the voice has.
+  // Repeats are counted from the start of the tap, so the gap before the first
+  // one is the same as between the others.
+  private ringEcho(voice: Voice, touchedAt: number): EchoPulse[] | null {
+    if (!this.echoTime) return null;
+    const context = this.audioContext!;
+
+    // as loud as the tap itself was
+    const loudness = voice.masterGain.gain.value;
+
+    return ECHO.REPEATS.map(({ level, length }, i) => {
+      const start = Math.max(context.currentTime, touchedAt + this.echoTime * (i + 1));
+      const delay = start - context.currentTime; // for the ring on screen
+
+      const output = context.createGain();
+      output.gain.setValueAtTime(0, context.currentTime);
+      output.gain.setTargetAtTime(loudness * level, start, 0.012);
+      output.gain.setTargetAtTime(0, start + length, length / 4);
+
+      if (voice.panner) {
+        const panner = context.createStereoPanner();
+        panner.pan.setValueAtTime(voice.panner.pan.value, context.currentTime);
+        output.connect(panner);
+        panner.connect(this.masterGain!);
+      } else {
+        output.connect(this.masterGain!);
+      }
+
+      const input = this.copyTone(voice, output);
+      // the noise source, when a voice has one, is last and is left out
+      const waves = voice.oscillators.filter((osc) => !('buffer' in osc && osc.buffer));
+      const echo: Echo = { oscillators: [], output };
+      echo.oscillators = waves.map((wave, n) => {
+        const osc = context.createOscillator();
+        const mix = context.createGain();
+        // the 'light' timbre uses a custom wave, which `type` cannot copy
+        if (wave.type === 'custom') osc.setPeriodicWave(this.getLightWave());
+        else osc.type = wave.type;
+        osc.frequency.setValueAtTime(wave.frequency.value, context.currentTime);
+        mix.gain.value = voice.gains[n].gain.value;
+        osc.connect(mix);
+        mix.connect(input);
+        osc.start(start);
+        osc.stop(start + length * 3);
+        return osc;
+      });
+      echo.oscillators[0].onended = () => {
+        output.disconnect();
+        this.ringing.delete(echo);
+      };
+      this.ringing.add(echo);
+
+      return { delay, level, length };
+    });
+  }
+
+  // The voice's filtering rebuilt in front of `output`.
+  private copyTone(voice: Voice, output: AudioNode): AudioNode {
+    const context = this.audioContext!;
+    const copy = (source: BiquadFilterNode) => {
+      const filter = context.createBiquadFilter();
+      filter.type = source.type;
+      filter.frequency.value = source.frequency.value;
+      filter.Q.value = source.Q.value;
+      filter.gain.value = source.gain.value;
+      return filter;
+    };
+
+    // 'light' has no formants, only its low-pass: keep it so the repeat is not brighter
+    if (!voice.formantFilters || !voice.formantGains) {
+      if (this.timbre !== 'light') return output;
+      const lowpass = copy(voice.filter);
+      lowpass.connect(output);
+      return lowpass;
+    }
+
+    const input = context.createGain();
+    const lowpass = copy(voice.filter);
+    lowpass.connect(output);
+
+    const dry = context.createGain();
+    dry.gain.value = 0.45;
+    input.connect(dry);
+    dry.connect(lowpass);
+
+    const formantMix = context.createGain();
+    formantMix.gain.value = 0.55;
+    formantMix.connect(lowpass);
+    voice.formantFilters.forEach((source, i) => {
+      const formant = copy(source);
+      const level = context.createGain();
+      level.gain.value = voice.formantGains![i].gain.value;
+      input.connect(formant);
+      formant.connect(level);
+      level.connect(formantMix);
+    });
+
+    return input;
+  }
+
+  private stopEchoes(): void {
+    this.ringing.forEach(({ oscillators, output }) => {
+      output.disconnect();
+      oscillators.forEach((osc) => {
+        try { osc.stop(); } catch (e) { /* already stopped */ }
+      });
+    });
+    this.ringing.clear();
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -436,10 +574,16 @@ export class AudioEngine {
     }
 
     if (this.activePointers.has(touchId)) {
+      this.tapStarts.delete(touchId); // a replaced voice is not a tap
       this.releaseVoice(touchId);
     }
 
     this.activePointers.add(touchId);
+    this.tapStarts.set(touchId, {
+      x, y,
+      time: performance.now(),
+      audioTime: this.audioContext.currentTime,
+    });
 
     if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
     if (this.timbre === 'light') return this.startLightVoice(touchId, x, y);
@@ -684,14 +828,14 @@ export class AudioEngine {
 
     const osc = context.createOscillator();
     osc.setPeriodicWave(this.getLightWave());
-    osc.frequency.value = this.synestheticParams.frequency;
+    osc.frequency.value = this.synestheticParams.frequency * LIGHT_OCTAVE;
     const level = context.createGain();
     level.gain.value = LIGHT_LEVEL;
 
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 1800 * this.synestheticParams.filterBrightness;
-    filter.Q.value = 0.8;
+    filter.frequency.value = this.synestheticParams.frequency * LIGHT_CUTOFF.MIN_RATIO;
+    filter.Q.value = LIGHT_CUTOFF.Q;
 
     const voiceGain = context.createGain();
     voiceGain.gain.setValueAtTime(0, time);
@@ -845,12 +989,25 @@ export class AudioEngine {
     this.updateVoiceFromXY(voice, x, y);
   }
 
-  releaseVoice(touchId: number): void {
+  /** Ends a touch. A short, still tap leaves an echo; its pulses are returned. */
+  releaseVoice(touchId: number): EchoPulse[] | null {
+    const voice = VoiceManager.getVoice(touchId);
+    const start = this.tapStarts.get(touchId);
+    this.tapStarts.delete(touchId);
+    const tapped =
+      !!voice && voice.isActive && !!start &&
+      performance.now() - start.time <= ECHO.TAP_MS &&
+      Math.hypot(voice.x - start.x, voice.y - start.y) <= ECHO.TAP_DISTANCE;
+    const echo = tapped && this.audioContext && this.masterGain
+      ? this.ringEcho(voice!, start!.audioTime)
+      : null;
+
     this.activePointers.delete(touchId);
     LoopManager.clearLoop(touchId);
     VoiceManager.removeVoice(touchId);
     this.resolvedStates.delete(touchId);
     this.lastMoveTimestamps.delete(touchId);
+    return echo;
   }
 
   /**
@@ -907,6 +1064,8 @@ export class AudioEngine {
 
   stopAllSound(): void {
     this.releaseNoteLock();
+    this.stopEchoes();
+    this.tapStarts.clear();
     this.lastPlayedFrequency = null;
     this.activePointers.clear();
     this.resolvedStates.clear();
@@ -998,7 +1157,8 @@ export class AudioEngine {
           this.lastPlayedFrequency = freq;
 
           if (voice.oscillators[0]) {
-            voice.oscillators[0].frequency.setTargetAtTime(freq, this.audioContext!.currentTime, glideTime);
+            const oscFreq = this.timbre === 'light' ? freq * LIGHT_OCTAVE : freq;
+            voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext!.currentTime, glideTime);
           }
           if (voice.oscillators[1]) {
             voice.oscillators[1].frequency.setTargetAtTime(freq * 1.002, this.audioContext!.currentTime, glideTime);
@@ -1180,7 +1340,8 @@ export class AudioEngine {
     const baseFreq = this.synestheticParams.frequency;
 
     if (voice.oscillators[0]) {
-      voice.oscillators[0].frequency.setTargetAtTime(baseFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
+      const oscFreq = this.timbre === 'light' ? baseFreq * LIGHT_OCTAVE : baseFreq;
+      voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
     if (voice.oscillators[1]) {
       voice.oscillators[1].frequency.setTargetAtTime(baseFreq * 1.002, this.audioContext.currentTime, RHYTHM.MEDIUM);
@@ -1195,18 +1356,21 @@ export class AudioEngine {
       voice.oscillators[4].frequency.setTargetAtTime(baseFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
 
-    const brightness = this.synestheticParams.filterBrightness;
-    const warmth = this.synestheticParams.warmth;
-    voice.filter.frequency.setTargetAtTime(
-      600 + brightness * 5000,
-      this.audioContext.currentTime,
-      RHYTHM.MEDIUM
-    );
-    voice.filter.Q.setTargetAtTime(
-      0.5 + warmth * 3,
-      this.audioContext.currentTime,
-      RHYTHM.MEDIUM
-    );
+    // 'light' keeps its own low, flat filter (see LIGHT_CUTOFF)
+    if (this.timbre !== 'light') {
+      const brightness = this.synestheticParams.filterBrightness;
+      const warmth = this.synestheticParams.warmth;
+      voice.filter.frequency.setTargetAtTime(
+        600 + brightness * 5000,
+        this.audioContext.currentTime,
+        RHYTHM.MEDIUM
+      );
+      voice.filter.Q.setTargetAtTime(
+        0.5 + warmth * 3,
+        this.audioContext.currentTime,
+        RHYTHM.MEDIUM
+      );
+    }
 
     this.updateFormants(voice);
     this.updateVibrato(voice);
@@ -1232,14 +1396,16 @@ export class AudioEngine {
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
     const filterIsMapped = this.mappings.x === 'filter' || this.mappings.y === 'filter';
     if (tonalModeActive || !filterIsMapped) {
-      const ratio =
-        FLOW.CUTOFF_MIN_RATIO + speed * (FLOW.CUTOFF_MAX_RATIO - FLOW.CUTOFF_MIN_RATIO);
+      const light = this.timbre === 'light';
+      const minRatio = light ? LIGHT_CUTOFF.MIN_RATIO : FLOW.CUTOFF_MIN_RATIO;
+      const maxRatio = light ? LIGHT_CUTOFF.MAX_RATIO : FLOW.CUTOFF_MAX_RATIO;
+      const ratio = minRatio + speed * (maxRatio - minRatio);
       voice.filter.frequency.setTargetAtTime(
         Math.min(voice.currentFrequency * ratio, 8000),
         time,
         smoothing
       );
-      voice.filter.Q.setTargetAtTime(0.8 + speed * 1.2, time, smoothing);
+      voice.filter.Q.setTargetAtTime(light ? LIGHT_CUTOFF.Q : 0.8 + speed * 1.2, time, smoothing);
     }
 
     this.updateFormants(voice);

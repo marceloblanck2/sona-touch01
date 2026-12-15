@@ -214,19 +214,20 @@ export function useAudioEngine() {
   }, [isInitialized]);
 
   const handleTouchEnd = useCallback((touchId: number) => {
-    if (!isInitialized) return;
+    if (!isInitialized) return null;
 
     if (pendingTouch.current?.id === touchId) {
       pendingTouch.current = null;
     }
 
-    if (!activeTouches.current.has(touchId)) return;
+    if (!activeTouches.current.has(touchId)) return null;
 
     activeTouches.current.delete(touchId);
     pendingVoiceCreations.current.delete(touchId);
 
-    audioEngine.releaseVoice(touchId);
+    const echo = audioEngine.releaseVoice(touchId);
     setActiveVoices(audioEngine.getActiveVoiceCount());
+    return echo;
   }, [isInitialized]);
 
   // Unified RAF — voice count + waveform + resolvedStates polled here

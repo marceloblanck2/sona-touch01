@@ -219,3 +219,15 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground));
 }
+
+/* Echo of a tap: a ring that opens and fades, one per repeat */
+.sona-ripple {
+  opacity: 0;
+  animation-name: sona-ripple;
+  animation-timing-function: ease-out;
+}
+
+@keyframes sona-ripple {
+  from { opacity: var(--ripple-opacity); transform: translate(-50%, -50%) scale(0.35); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+}
