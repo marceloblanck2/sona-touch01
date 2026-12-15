@@ -69,15 +69,18 @@ const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 const LIGHT_LEVEL = 1.2; // sits near the level of the current timbre
-// Harmonic recipe of the 'light' timbre: amplitude of harmonics 1..6 (sine series).
-// The 'light' oscillator runs one octave BELOW the note (LIGHT_OCTAVE), so harmonic 2 of the
-// wave is the note itself. Recipe (harmonic of the wave -> what it is in the note):
-//   1 -> octave below (body), 2 -> the note, 4 -> its 2nd harmonic, 6 -> its 3rd harmonic.
-// Odd harmonics above 1 stay out (they would be off-pitch partials like the 5th).
+// 'light' timbre, wood family (clarinet-like): ODD harmonics of the note only.
+// The oscillator runs one octave BELOW the note (LIGHT_OCTAVE), so harmonic 2 of the wave is
+// the note itself. Recipe (harmonic of the wave -> what it is in the note):
+//   1 -> octave below, quiet, for body | 2 -> the note | 6 -> its 3rd | 10 -> 5th | 14 -> 7th
+// Even harmonics of the note stay out: that is what gives the hollow, woody colour.
 const LIGHT_OCTAVE = 0.5;
-const LIGHT_HARMONICS = [0.45, 1, 0, 0.3, 0, 0.1];
-// Its low-pass stays low and flat (no resonant peak), so it never turns strident.
-const LIGHT_CUTOFF = { MIN_RATIO: 1.2, MAX_RATIO: 4.5, Q: 0.5 } as const;
+const LIGHT_HARMONICS = [0.3, 1, 0, 0, 0, 0.45, 0, 0, 0, 0.22, 0, 0, 0, 0.1];
+// The low-pass is the "lights up with movement" range: still = the 3rd is soft and the
+// higher odd partials are shut; moving = they open. Flat (low Q), so it never turns strident.
+const LIGHT_CUTOFF = { MIN_RATIO: 1.8, MAX_RATIO: 5.5, Q: 0.5 } as const;
+// Precise attack (for rhythm) and a slower, softer release. Seconds.
+const LIGHT_TIMING = { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 } as const;
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -864,7 +867,7 @@ export class AudioEngine {
     }
 
     osc.start();
-    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
+    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, LIGHT_TIMING.ATTACK);
 
     const voice: Voice = {
       id: touchId,
@@ -882,6 +885,8 @@ export class AudioEngine {
       releaseTimers: [],
       delayNode,
       delayGain,
+      releaseTime: LIGHT_TIMING.RELEASE,
+      attackUntil: performance.now() + LIGHT_TIMING.ATTACK_WINDOW_MS,
       intensity: 0.25,
       currentFrequency: this.synestheticParams.frequency,
       currentAmplitude: 0.25,
@@ -1240,17 +1245,23 @@ export class AudioEngine {
         );
       }
 
+      // right after the touch a voice with a precise attack follows it; then the usual smoothing
+      const gainTc =
+        voice.attackUntil && performance.now() < voice.attackUntil
+          ? LIGHT_TIMING.ATTACK
+          : RHYTHM.FAST;
+
       if (this.expressionMode === 'intensity') {
         voice.masterGain.gain.setTargetAtTime(
           expressionValue * VOICE_PEAK_GAIN * 1.6,
           this.audioContext.currentTime,
-          RHYTHM.FAST
+          gainTc
         );
       } else {
         voice.masterGain.gain.setTargetAtTime(
           voice.intensity * VOICE_PEAK_GAIN,
           this.audioContext.currentTime,
-          RHYTHM.FAST
+          gainTc
         );
       }
 
