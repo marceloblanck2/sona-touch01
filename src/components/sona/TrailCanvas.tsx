@@ -32,7 +32,8 @@ const TRAIL_MAX_DPR = 1;
 // Colour softening (kept gentle so the trail does not look solid)
 const TRAIL_SATURATION_SCALE = 0.8;
 const TRAIL_PEAK_ALPHA = 0.3;
-const TRAIL_END_SIZE = 0.3; // fraction of the full size left at the very end of the tail
+const TRAIL_END_SIZE = 0.12; // fraction of the full size left at the very end of the tail (comet)
+const TRAIL_FADE_POWER = 1.25; // lower = the tail stays visible longer while it thins
 
 // Pre-rendered glow sprites, cached by quantized colour.
 // One drawImage per dot instead of a new radial gradient per dot.
@@ -186,7 +187,7 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
 
         // Opacity: 1 at birth → 0 at death, with easing
         const life = 1 - age / durationMs;
-        const easedLife = life * life; // quadratic ease-out for natural fade
+        const easedLife = Math.pow(life, TRAIL_FADE_POWER); // fade, kept gentle so the thinning is seen
 
         // Thins as it ages, down to TRAIL_END_SIZE: the tail ends fine and the head stays full
         const size = point.size * glowSize * (TRAIL_END_SIZE + (1 - TRAIL_END_SIZE) * life);
