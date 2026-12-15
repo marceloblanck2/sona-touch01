@@ -72,3 +72,19 @@ export const GESTURE = {
 } as const;
 
 export type MappingOption = typeof MAPPING_OPTIONS[number]['value'];
+
+// Echo of a tap (from the space-echo work): a short, still touch plays the note again.
+export const ECHO = {
+  TAP_MS: 300,
+  TAP_DISTANCE: 0.04, // pad widths
+  // seconds between repeats; 0 turns the echo off. MIN is not below TAP_MS.
+  TIME_MIN: 0.3,
+  TIME_MAX: 0.9,
+  TIME_STEP: 0.1,
+  // level steps follow 1/phi, 1/phi^2, 1/phi^3; the last repeat is very short
+  REPEATS: [
+    { level: 0.618, length: 0.2 },
+    { level: 0.382, length: 0.12 },
+    { level: 0.236, length: 0.05 },
+  ],
+} as const;

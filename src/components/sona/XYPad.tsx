@@ -26,7 +26,8 @@ interface XYPadProps {
   getResolvedState?: (touchId: number) => ResolvedVisualState | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
-  onTouchEnd: (id: number) => void;
+  /** Returns the echo pulses when the touch was a tap. */
+  onTouchEnd: (id: number) => ReadonlyArray<{ delay: number; level: number; length: number }> | null;
   onInteractionStart: () => void;
   isFullscreen?: boolean;
   noteMarkers?: Array<{ position: number; role: string; weight: number }>;
@@ -42,12 +43,25 @@ interface GestureColorState {
   lightness: number;
 }
 
+// One ring per echo repeat, timed with the sound.
+interface Ripple {
+  key: string;
+  x: number;
+  y: number;
+  delay: number;
+  level: number;
+  length: number;
+  color: GestureColorState;
+}
+
 interface PendingMove {
   x: number;
   y: number;
   prevX: number;
   prevY: number;
   hasMoved: boolean;
+  // every finger sample since the last frame (coalesced events), oldest first
+  path: Array<{ x: number; y: number }>;
 }
 
 interface TouchVisualState {
@@ -76,7 +90,12 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 9;
+const AUDIO_MIN_INTERVAL_MS = 8;
+const MAX_PATH_SAMPLES = 64;
+
+// Distance between trail dots, as a fraction of the pad (about 2%): close enough to blend into a soft ribbon
+const TRAIL_DOT_SPACING = 0.018;
+const TRAIL_CURVE_SUBSTEPS = 4;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -103,11 +122,17 @@ export const XYPad: React.FC<XYPadProps> = ({
 
   const [touchPoints, setTouchPoints] = useState<Map<number, TouchPoint>>(new Map());
   const [isActive, setIsActive] = useState(false);
+  const [ripples, setRipples] = useState<Ripple[]>([]);
+  const rippleCount = useRef(0);
   const [, setAnimationTick] = useState(0);
   const hasInteracted = useRef(false);
   const activePointers = useRef<Set<number>>(new Set());
 
   const pendingMoves = useRef<Map<number, PendingMove>>(new Map());
+  // Per finger: last raw sample, last midpoint (curve start) and distance left until the next dot
+  const trailState = useRef<Map<number, { px: number; py: number; mx: number; my: number; carry: number }>>(new Map());
+  // Last time audio was updated directly per finger, and whether a newer position is waiting
+  const audioClock = useRef<Map<number, { at: number; stale: boolean }>>(new Map());
   const rafId = useRef<number | null>(null);
   const animationRafId = useRef<number | null>(null);
   const touchVisualsRef = useRef<Map<number, TouchVisualState>>(new Map());
@@ -294,6 +319,7 @@ export const XYPad: React.FC<XYPadProps> = ({
       prevY: number;
       speed: number;
       color: GestureColorState;
+      path: Array<{ x: number; y: number }>;
     }> = [];
     let latestColorPointer: number | null = null;
     let latestX = 0;
@@ -314,7 +340,9 @@ export const XYPad: React.FC<XYPadProps> = ({
           prevY: move.prevY,
           speed,
           color: colorForPoint,
+          path: move.path,
         });
+        move.path = [];
 
         latestColorPointer = id;
         latestX = move.x;
@@ -350,24 +378,54 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     const trailAdd = (window as any).__sonaTrailAdd;
 
-    updates.forEach(({ id, x, y, prevX, prevY, color }) => {
-      if (trailAdd) {
-        const dx = x - prevX;
-        const dy = y - prevY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 30)));
+    updates.forEach(({ id, x, y, prevX, prevY, color, path }) => {
+      const clock = audioClock.current.get(id);
+      if (clock && clock.stale) {
+        clock.stale = false;
+        clock.at = performance.now();
+        onTouchMove(id, x, y);
+      }
+      if (!trailAdd) return;
 
-        for (let i = 1; i <= steps; i++) {
-          const t = i / steps;
-          const ix = prevX + dx * t;
-          const iy = prevY + dy * t;
-          trailAdd(ix, iy, color.hue, color.saturation, color.lightness);
-        }
+      const samples = path.length > 0 ? path : [{ x, y }];
+      let st = trailState.current.get(id);
+      if (!st) {
+        st = { px: prevX, py: prevY, mx: prevX, my: prevY, carry: TRAIL_DOT_SPACING };
+        trailState.current.set(id, st);
       }
 
-      onTouchMove(id, x, y);
+      // Smooth the finger path: quadratic curves between midpoints of consecutive samples,
+      // then drop a dot every TRAIL_DOT_SPACING along the curve (even spacing, any frame rate).
+      for (const p of samples) {
+        const nmx = (st.px + p.x) / 2;
+        const nmy = (st.py + p.y) / 2;
+        let ax = st.mx;
+        let ay = st.my;
+        for (let k = 1; k <= TRAIL_CURVE_SUBSTEPS; k++) {
+          const t = k / TRAIL_CURVE_SUBSTEPS;
+          const u = 1 - t;
+          const bx = u * u * st.mx + 2 * u * t * st.px + t * t * nmx;
+          const by = u * u * st.my + 2 * u * t * st.py + t * t * nmy;
+          const dx = bx - ax;
+          const dy = by - ay;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          let travelled = st.carry;
+          while (travelled <= dist) {
+            const f = travelled / dist;
+            trailAdd(ax + dx * f, ay + dy * f, color.hue, color.saturation, color.lightness);
+            travelled += TRAIL_DOT_SPACING;
+          }
+          st.carry = travelled - dist;
+          ax = bx;
+          ay = by;
+        }
+        st.mx = nmx;
+        st.my = nmy;
+        st.px = p.x;
+        st.py = p.y;
+      }
     });
-  }, [getVisualColorForPointer, onTouchMove, updateGestureColor]);
+  }, [getVisualColorForPointer, updateGestureColor, onTouchMove]);
 
   const scheduleFlush = useCallback(() => {
     if (rafId.current === null) {
@@ -412,7 +470,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     const initialColor = getVisualColorForPointer(id, x, y, 0);
 
     activePointers.current.add(id);
-    pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: false });
+    pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: false, path: [] });
     touchVisualsRef.current.set(id, {
       bornAt: now,
       lastMoveAt: now,
@@ -467,12 +525,38 @@ export const XYPad: React.FC<XYPadProps> = ({
       existing.x = x;
       existing.y = y;
       existing.hasMoved = true;
+      // Keep every intermediate finger sample, not only the last one per frame.
+      // On a slow tablet this is what turns a polygon into a curve.
+      const native = e.nativeEvent as PointerEvent;
+      const samples = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : [];
+      if (samples.length > 1) {
+        for (const ev of samples) {
+          existing.path.push(getNormalizedCoords(ev.clientX, ev.clientY));
+        }
+      } else {
+        existing.path.push({ x, y });
+      }
+      if (existing.path.length > MAX_PATH_SAMPLES) {
+        existing.path.splice(0, existing.path.length - MAX_PATH_SAMPLES);
+      }
     } else {
-      pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: true });
+      pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: true, path: [{ x, y }] });
+    }
+
+    // Audio follows the finger right away (no wait for the next frame);
+    // only the visuals are batched per frame.
+    // Events closer than AUDIO_MIN_INTERVAL_MS wait for the frame flush (keeps velocity stable).
+    const nowMs = performance.now();
+    const clock = audioClock.current.get(id);
+    if (!clock || nowMs - clock.at >= AUDIO_MIN_INTERVAL_MS) {
+      audioClock.current.set(id, { at: nowMs, stale: false });
+      onTouchMove(id, x, y);
+    } else {
+      clock.stale = true;
     }
 
     scheduleFlush();
-  }, [getNormalizedCoords, scheduleFlush]);
+  }, [getNormalizedCoords, scheduleFlush, onTouchMove]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const id = e.pointerId;
@@ -480,8 +564,13 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     e.preventDefault();
 
+    const last = getNormalizedCoords(e.clientX, e.clientY);
+    const rippleColor = touchVisualsRef.current.get(id)?.color ?? gestureColorRef.current;
+
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
+    trailState.current.delete(id);
+    audioClock.current.delete(id);
     touchVisualsRef.current.delete(id);
 
     setTouchPoints(prev => {
@@ -494,12 +583,24 @@ export const XYPad: React.FC<XYPadProps> = ({
       return next;
     });
 
-    onTouchEnd(id);
+    const echo = onTouchEnd(id);
+    if (echo) {
+      const batch = ++rippleCount.current;
+      setRipples((prev) => [
+        ...prev,
+        ...echo.map((pulse, i) => ({
+          key: `${batch}-${i}`,
+          ...last,
+          ...pulse,
+          color: rippleColor,
+        })),
+      ]);
+    }
 
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
-  }, [onTouchEnd]);
+  }, [onTouchEnd, getNormalizedCoords]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -693,6 +794,23 @@ export const XYPad: React.FC<XYPadProps> = ({
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}
+      {ripples.map((ripple) => (
+        <div
+          key={ripple.key}
+          className="sona-ripple absolute rounded-full pointer-events-none"
+          style={{
+            left: `${ripple.x * 100}%`,
+            top: `${ripple.y * 100}%`,
+            width: glowSize * 130,
+            height: glowSize * 130,
+            border: `2px solid hsl(${ripple.color.hue} ${ripple.color.saturation}% ${clamp(ripple.color.lightness + 15, 45, 85)}%)`,
+            ['--ripple-opacity' as string]: 0.25 + ripple.level * 1.8,
+            animationDelay: `${ripple.delay}s`,
+            animationDuration: `${ripple.length * 4}s`,
+          }}
+          onAnimationEnd={() => setRipples((prev) => prev.filter((r) => r.key !== ripple.key))}
+        />
+      ))}
 
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div

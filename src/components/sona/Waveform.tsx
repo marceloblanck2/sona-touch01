@@ -1,103 +1,160 @@
 // SØNA Pad v2 - Waveform Visualizer Component
+//
+// Draws from its own animation loop instead of React state: the page used to
+// re-render on every audio frame just to feed this canvas, which is too heavy
+// for weak devices. The loop is capped at WAVEFORM_FPS, skips silent frames
+// and only resizes the canvas when its box changes.
 
 import React, { useRef, useEffect } from 'react';
 import { HSLColor } from '../../utils/colorUtils';
-import { PHI } from '../../utils/constants';
 
 interface WaveformProps {
-  data: Float32Array;
+  /** Reads current samples. May fill and return `target` to avoid allocations. */
+  getData: (target?: Float32Array) => Float32Array;
   color: HSLColor;
   height?: number;
 }
 
+const WAVEFORM_FPS = 30;
+const FRAME_INTERVAL_MS = 1000 / WAVEFORM_FPS;
+const MAX_DPR = 2;
+const SILENCE_THRESHOLD = 0.0005;
+const MAX_POINTS = 200;
+
 export const Waveform: React.FC<WaveformProps> = ({
-  data,
+  getData,
   color,
   height = 80,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colorRef = useRef(color);
+  const getDataRef = useRef(getData);
+  colorRef.current = color;
+  getDataRef.current = getData;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Get device pixel ratio for crisp rendering
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
+    let width = 0;
+    let boxHeight = 0;
+    let dpr = 1;
+    let scratch: Float32Array | undefined;
+    let lastDraw = 0;
+    let lastWasFlat = false;
+    let lastColorKey = '';
+    let raf = 0;
 
-    // Clear canvas
-    ctx.clearRect(0, 0, rect.width, rect.height);
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const nextDpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      if (rect.width === width && rect.height === boxHeight && nextDpr === dpr) return;
+      width = rect.width;
+      boxHeight = rect.height;
+      dpr = nextDpr;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(boxHeight * dpr));
+      lastWasFlat = false; // force a redraw after the canvas is cleared by resizing
+    };
 
-    // Draw waveform
-    if (data.length === 0) {
-      // Draw flat line when no data
-      ctx.beginPath();
-      ctx.moveTo(0, rect.height / 2);
-      ctx.lineTo(rect.width, rect.height / 2);
-      ctx.strokeStyle = `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.3)`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      return;
-    }
+    const draw = (data: Float32Array) => {
+      const c = colorRef.current;
+      const hsl = (a: number) => `hsla(${c.h}, ${c.s}%, ${c.l}%, ${a})`;
 
-    const sliceWidth = rect.width / data.length;
-    const centerY = rect.height / 2;
-    const amplitude = (rect.height / 2) * 0.9;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, boxHeight);
 
-    // Background glow
-    const gradient = ctx.createLinearGradient(0, 0, 0, rect.height);
-    gradient.addColorStop(0, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.05)`);
-    gradient.addColorStop(0.5, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.15)`);
-    gradient.addColorStop(1, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.05)`);
-    
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, rect.width, rect.height);
+      const centerY = boxHeight / 2;
 
-    // Main waveform
-    ctx.beginPath();
-    ctx.moveTo(0, centerY);
-
-    for (let i = 0; i < data.length; i++) {
-      const x = i * sliceWidth;
-      const y = centerY + data[i] * amplitude;
-      
-      if (i === 0) {
-        ctx.moveTo(x, y);
-      } else {
-        ctx.lineTo(x, y);
+      if (data.length === 0) {
+        ctx.beginPath();
+        ctx.moveTo(0, centerY);
+        ctx.lineTo(width, centerY);
+        ctx.strokeStyle = hsl(0.3);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        return;
       }
-    }
 
-    // Create gradient stroke
-    const strokeGradient = ctx.createLinearGradient(0, 0, rect.width, 0);
-    strokeGradient.addColorStop(0, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.4)`);
-    strokeGradient.addColorStop(0.5, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.8)`);
-    strokeGradient.addColorStop(1, `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.4)`);
+      // Background glow
+      const bg = ctx.createLinearGradient(0, 0, 0, boxHeight);
+      bg.addColorStop(0, hsl(0.05));
+      bg.addColorStop(0.5, hsl(0.15));
+      bg.addColorStop(1, hsl(0.05));
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, boxHeight);
 
-    ctx.strokeStyle = strokeGradient;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
+      // A 80 px tall line does not need 1024 vertices: ~200 look the same and
+      // stroking long polylines is what made this canvas expensive on weak devices.
+      const step = Math.max(1, Math.floor(data.length / MAX_POINTS));
+      const amplitude = centerY * 0.9;
+      const sliceWidth = width / data.length;
 
-    // Glow effect
-    ctx.shadowColor = `hsla(${color.h}, ${color.s}%, ${color.l}%, 0.5)`;
-    ctx.shadowBlur = 10;
-    ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < data.length; i += step) {
+        const x = i * sliceWidth;
+        const y = centerY + data[i] * amplitude;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
 
-  }, [data, color, height]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'bevel'; // cheaper than round joins on dense polylines
+
+      // Soft glow: a wide translucent stroke instead of shadowBlur,
+      // which is very expensive on mobile GPUs.
+      ctx.strokeStyle = hsl(0.18);
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      const stroke = ctx.createLinearGradient(0, 0, width, 0);
+      stroke.addColorStop(0, hsl(0.4));
+      stroke.addColorStop(0.5, hsl(0.8));
+      stroke.addColorStop(1, hsl(0.4));
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      if (now - lastDraw < FRAME_INTERVAL_MS) return;
+      lastDraw = now;
+
+      resize();
+      if (width === 0) return;
+
+      // The engine fills `scratch` when the size matches, otherwise allocates once.
+      const data = getDataRef.current(scratch);
+      if (data.length > 0) scratch = data;
+
+      let peak = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = Math.abs(data[i]);
+        if (v > peak) peak = v;
+      }
+      const flat = peak < SILENCE_THRESHOLD;
+
+      const c = colorRef.current;
+      const colorKey = `${c.h}|${c.s}|${c.l}`;
+      if (flat && lastWasFlat && colorKey === lastColorKey) return; // nothing new to show
+
+      draw(data);
+      lastWasFlat = flat;
+      lastColorKey = colorKey;
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   return (
-    <div 
+    <div
       className="w-full rounded-lg overflow-hidden"
-      style={{ 
+      style={{
         height,
         background: 'linear-gradient(135deg, hsl(220 20% 8%) 0%, hsl(220 18% 10%) 100%)',
         border: '1px solid hsl(220 15% 18%)',

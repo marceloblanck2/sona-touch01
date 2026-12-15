@@ -44,6 +44,10 @@ export interface ManagedVoice {
   // Expression mode 'delay' (tonal field)
   delayNode?: DelayNode;
   delayGain?: GainNode;
+  // Per-voice envelope (optional): release length in seconds, and until when (performance.now())
+  // the gain follows the short attack instead of the usual smoothing.
+  releaseTime?: number;
+  attackUntil?: number;
   intensity: number;
   currentFrequency: number;
   currentAmplitude: number;
@@ -146,7 +150,7 @@ class VoiceManagerClass {
     }
 
     // Mesmo o fade "rápido" tem mínimo de 40ms para evitar clicks audíveis.
-    const fadeTime = fast ? FAST_RELEASE_MIN : RHYTHM.RELEASE;
+    const fadeTime = fast ? FAST_RELEASE_MIN : (voice.releaseTime ?? RHYTHM.RELEASE);
     const currentTime = this.audioContext.currentTime;
 
     try {
