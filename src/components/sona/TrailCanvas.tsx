@@ -31,7 +31,7 @@ const TRAIL_MAX_DPR = 1;
 
 // Colour softening (kept gentle so the trail does not look solid)
 const TRAIL_SATURATION_SCALE = 0.8;
-const TRAIL_PEAK_ALPHA = 0.38;
+const TRAIL_PEAK_ALPHA = 0.3;
 
 // Pre-rendered glow sprites, cached by quantized colour.
 // One drawImage per dot instead of a new radial gradient per dot.
@@ -56,9 +56,9 @@ function getGlowSprite(hue: number, sat: number, light: number): HTMLCanvasEleme
     const col = (a: number) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
     // Smooth, gaussian-like falloff: no hard edge, no hard core
     g.addColorStop(0, col(TRAIL_PEAK_ALPHA));
-    g.addColorStop(0.25, col(TRAIL_PEAK_ALPHA * 0.7));
-    g.addColorStop(0.55, col(TRAIL_PEAK_ALPHA * 0.28));
-    g.addColorStop(0.8, col(TRAIL_PEAK_ALPHA * 0.08));
+    g.addColorStop(0.3, col(TRAIL_PEAK_ALPHA * 0.75));
+    g.addColorStop(0.6, col(TRAIL_PEAK_ALPHA * 0.35));
+    g.addColorStop(0.85, col(TRAIL_PEAK_ALPHA * 0.1));
     g.addColorStop(1, col(0));
     c.fillStyle = g;
     c.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);

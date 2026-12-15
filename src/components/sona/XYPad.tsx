@@ -81,8 +81,8 @@ const remapHueToControlledSpectrum = (hue: number): number => {
 const AUDIO_MIN_INTERVAL_MS = 8;
 const MAX_PATH_SAMPLES = 64;
 
-// Distance between trail dots, as a fraction of the pad (about 4% = a dot every few dozen px)
-const TRAIL_DOT_SPACING = 0.04;
+// Distance between trail dots, as a fraction of the pad (about 2%): close enough to blend into a soft ribbon
+const TRAIL_DOT_SPACING = 0.018;
 const TRAIL_CURVE_SUBSTEPS = 4;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
