@@ -187,7 +187,7 @@ describe('tap echo follows the timbre', () => {
   });
 });
 
-describe('note lock follows what is heard', () => {
+describe('note lock keeps the timbre', () => {
   const lockedFrequency = async (timbre: Timbre) => {
     const engine = makeEngine(timbre);
     const freqs: number[] = [];
@@ -205,8 +205,9 @@ describe('note lock follows what is heard', () => {
     return { locked: freqs[0], note: voice!.currentFrequency };
   };
 
-  it.each([['pure', 1], ['light', 0.5], ['heavy', 0.5]] as const)('%s locks at the note x %s', async (timbre, ratio) => {
+  it.each([['pure', 1], ['light', 0.5], ['heavy', 0.25]] as const)('%s locks at the note x %s', async (timbre, ratio) => {
     const { locked, note } = await lockedFrequency(timbre);
     expect(locked).toBeCloseTo(note * ratio);
+    expect(counts.setPeriodicWave ?? 0).toBe(timbre === 'pure' ? 0 : 2); // voice + lock use the wave
   });
 });

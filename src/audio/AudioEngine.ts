@@ -76,7 +76,6 @@ const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 interface ToneSpec {
   harmonics: number[]; // amplitude of harmonic 1, 2, 3... of the oscillator
   octave: number; // oscillator frequency = note x octave
-  pitch: number; // the pitch the ear follows, relative to the note (used by the note lock)
   level: number; // sits near the level of the other timbres
   // low-pass cutoff = note x ratio, from still (MIN) to fast (MAX); low Q = no resonant peak
   cutoff: { MIN_RATIO: number; MAX_RATIO: number; Q: number };
@@ -90,7 +89,6 @@ const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
   light: {
     harmonics: [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05],
     octave: 0.5,
-    pitch: 0.5,
     level: 1.2,
     cutoff: { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 },
     timing: { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 },
@@ -101,7 +99,6 @@ const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
   heavy: {
     harmonics: [0.6, 1, 0, 0.5, 0, 0.28, 0, 0.14],
     octave: 0.25,
-    pitch: 0.5,
     level: 1.0,
     cutoff: { MIN_RATIO: 1.5, MAX_RATIO: 3.0, Q: 0.7 },
     timing: { ATTACK: 0.006, ATTACK_WINDOW_MS: 80, RELEASE: 0.25 },
@@ -1238,20 +1235,39 @@ export class AudioEngine {
     gain.gain.setTargetAtTime(LOCK.LEVEL, time, LOCK.ATTACK);
     gain.connect(this.masterGain);
 
-    // Leve and Pesado sound lower than the note they are tuned to: the lock follows what is heard
-    const lockPitch = this.tone()?.pitch ?? 1;
-    const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
-    const oscillators = waves.map((type, i) => {
-      const osc = this.audioContext!.createOscillator();
-      const level = this.audioContext!.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(frequency * lockPitch, time);
-      level.gain.value = i === 0 ? 1 : 0.3;
+    // The lock keeps the timbre of the voice it holds: Leve and Pesado hold their own wave,
+    // at the same octave and with the same low-pass, so only the volume changes.
+    const spec = this.tone();
+    let oscillators: OscillatorNode[];
+    if (spec) {
+      const osc = this.audioContext.createOscillator();
+      osc.setPeriodicWave(this.getToneWave(this.timbre));
+      osc.frequency.setValueAtTime(frequency * spec.octave, time);
+      const level = this.audioContext.createGain();
+      level.gain.value = spec.level;
+      const filter = this.audioContext.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = frequency * spec.cutoff.MIN_RATIO;
+      filter.Q.value = spec.cutoff.Q;
       osc.connect(level);
-      level.connect(gain);
+      level.connect(filter);
+      filter.connect(gain);
       osc.start();
-      return osc;
-    });
+      oscillators = [osc];
+    } else {
+      const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
+      oscillators = waves.map((type, i) => {
+        const osc = this.audioContext!.createOscillator();
+        const level = this.audioContext!.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(frequency, time);
+        level.gain.value = i === 0 ? 1 : 0.3;
+        osc.connect(level);
+        level.connect(gain);
+        osc.start();
+        return osc;
+      });
+    }
 
     this.lock = { oscillators, gain };
     return freqToNoteLabel(frequency);
