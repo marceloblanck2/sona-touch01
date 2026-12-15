@@ -48,6 +48,8 @@ interface PendingMove {
   prevX: number;
   prevY: number;
   hasMoved: boolean;
+  // every finger sample since the last frame (coalesced events), oldest first
+  path: Array<{ x: number; y: number }>;
 }
 
 interface TouchVisualState {
@@ -77,9 +79,11 @@ const remapHueToControlledSpectrum = (hue: number): number => {
 };
 
 const AUDIO_MIN_INTERVAL_MS = 8;
+const MAX_PATH_SAMPLES = 64;
 
 // Distance between trail dots, as a fraction of the pad (about 4% = a dot every few dozen px)
 const TRAIL_DOT_SPACING = 0.04;
+const TRAIL_CURVE_SUBSTEPS = 4;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -111,7 +115,8 @@ export const XYPad: React.FC<XYPadProps> = ({
   const activePointers = useRef<Set<number>>(new Set());
 
   const pendingMoves = useRef<Map<number, PendingMove>>(new Map());
-  const trailCarry = useRef<Map<number, number>>(new Map());
+  // Per finger: last raw sample, last midpoint (curve start) and distance left until the next dot
+  const trailState = useRef<Map<number, { px: number; py: number; mx: number; my: number; carry: number }>>(new Map());
   // Last time audio was updated directly per finger, and whether a newer position is waiting
   const audioClock = useRef<Map<number, { at: number; stale: boolean }>>(new Map());
   const rafId = useRef<number | null>(null);
@@ -300,6 +305,7 @@ export const XYPad: React.FC<XYPadProps> = ({
       prevY: number;
       speed: number;
       color: GestureColorState;
+      path: Array<{ x: number; y: number }>;
     }> = [];
     let latestColorPointer: number | null = null;
     let latestX = 0;
@@ -320,7 +326,9 @@ export const XYPad: React.FC<XYPadProps> = ({
           prevY: move.prevY,
           speed,
           color: colorForPoint,
+          path: move.path,
         });
+        move.path = [];
 
         latestColorPointer = id;
         latestX = move.x;
@@ -356,28 +364,51 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     const trailAdd = (window as any).__sonaTrailAdd;
 
-    updates.forEach(({ id, x, y, prevX, prevY, color }) => {
+    updates.forEach(({ id, x, y, prevX, prevY, color, path }) => {
       const clock = audioClock.current.get(id);
       if (clock && clock.stale) {
         clock.stale = false;
         clock.at = performance.now();
         onTouchMove(id, x, y);
       }
-      if (trailAdd) {
-        // Spaced dots: one dot every TRAIL_DOT_SPACING of the pad, not one per frame.
-        // The remainder carries over between frames so spacing stays even.
-        const dx = x - prevX;
-        const dy = y - prevY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        let carry = trailCarry.current.get(id) ?? TRAIL_DOT_SPACING;
-        let travelled = carry;
-        while (travelled <= dist) {
-          const t = dist === 0 ? 1 : travelled / dist;
-          trailAdd(prevX + dx * t, prevY + dy * t, color.hue, color.saturation, color.lightness);
-          travelled += TRAIL_DOT_SPACING;
+      if (!trailAdd) return;
+
+      const samples = path.length > 0 ? path : [{ x, y }];
+      let st = trailState.current.get(id);
+      if (!st) {
+        st = { px: prevX, py: prevY, mx: prevX, my: prevY, carry: TRAIL_DOT_SPACING };
+        trailState.current.set(id, st);
+      }
+
+      // Smooth the finger path: quadratic curves between midpoints of consecutive samples,
+      // then drop a dot every TRAIL_DOT_SPACING along the curve (even spacing, any frame rate).
+      for (const p of samples) {
+        const nmx = (st.px + p.x) / 2;
+        const nmy = (st.py + p.y) / 2;
+        let ax = st.mx;
+        let ay = st.my;
+        for (let k = 1; k <= TRAIL_CURVE_SUBSTEPS; k++) {
+          const t = k / TRAIL_CURVE_SUBSTEPS;
+          const u = 1 - t;
+          const bx = u * u * st.mx + 2 * u * t * st.px + t * t * nmx;
+          const by = u * u * st.my + 2 * u * t * st.py + t * t * nmy;
+          const dx = bx - ax;
+          const dy = by - ay;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          let travelled = st.carry;
+          while (travelled <= dist) {
+            const f = travelled / dist;
+            trailAdd(ax + dx * f, ay + dy * f, color.hue, color.saturation, color.lightness);
+            travelled += TRAIL_DOT_SPACING;
+          }
+          st.carry = travelled - dist;
+          ax = bx;
+          ay = by;
         }
-        carry = travelled - dist;
-        trailCarry.current.set(id, carry);
+        st.mx = nmx;
+        st.my = nmy;
+        st.px = p.x;
+        st.py = p.y;
       }
     });
   }, [getVisualColorForPointer, updateGestureColor, onTouchMove]);
@@ -425,7 +456,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     const initialColor = getVisualColorForPointer(id, x, y, 0);
 
     activePointers.current.add(id);
-    pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: false });
+    pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: false, path: [] });
     touchVisualsRef.current.set(id, {
       bornAt: now,
       lastMoveAt: now,
@@ -480,8 +511,22 @@ export const XYPad: React.FC<XYPadProps> = ({
       existing.x = x;
       existing.y = y;
       existing.hasMoved = true;
+      // Keep every intermediate finger sample, not only the last one per frame.
+      // On a slow tablet this is what turns a polygon into a curve.
+      const native = e.nativeEvent as PointerEvent;
+      const samples = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : [];
+      if (samples.length > 1) {
+        for (const ev of samples) {
+          existing.path.push(getNormalizedCoords(ev.clientX, ev.clientY));
+        }
+      } else {
+        existing.path.push({ x, y });
+      }
+      if (existing.path.length > MAX_PATH_SAMPLES) {
+        existing.path.splice(0, existing.path.length - MAX_PATH_SAMPLES);
+      }
     } else {
-      pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: true });
+      pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: true, path: [{ x, y }] });
     }
 
     // Audio follows the finger right away (no wait for the next frame);
@@ -507,7 +552,7 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
-    trailCarry.current.delete(id);
+    trailState.current.delete(id);
     audioClock.current.delete(id);
     touchVisualsRef.current.delete(id);
 
