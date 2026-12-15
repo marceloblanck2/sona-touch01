@@ -56,4 +56,30 @@ export const SCALES: Record<string, ScaleDefinition | null> = {
     { interval: 8,  weight: 0.3, role: 'shadow' },
     { interval: 11, weight: 0.9, role: 'tension' }, // sensível — máxima tensão
   ],
+
+  // C D E F# G# A# — six equal steps, no leading tone: floating, no resolution
+  whole_tone: [
+    { interval: 0,  weight: 1.0, role: 'anchor' },
+    { interval: 2,  weight: 0.5, role: 'motion' },
+    { interval: 4,  weight: 0.6, role: 'color' },
+    { interval: 6,  weight: 0.7, role: 'tension' }, // the tritone gives the colour of the scale
+    { interval: 8,  weight: 0.5, role: 'shadow' },
+    { interval: 10, weight: 0.5, role: 'opening' },
+  ],
+
+  // All twelve semitones, quantized (the free glissando is `chromatic`, which is null)
+  chromatic_steps: [
+    { interval: 0,  weight: 1.0, role: 'anchor' },
+    { interval: 1,  weight: 0.2, role: 'tension' },
+    { interval: 2,  weight: 0.4, role: 'motion' },
+    { interval: 3,  weight: 0.5, role: 'color' },
+    { interval: 4,  weight: 0.5, role: 'color' },
+    { interval: 5,  weight: 0.5, role: 'motion' },
+    { interval: 6,  weight: 0.3, role: 'tension' },
+    { interval: 7,  weight: 0.9, role: 'anchor' },
+    { interval: 8,  weight: 0.3, role: 'shadow' },
+    { interval: 9,  weight: 0.4, role: 'opening' },
+    { interval: 10, weight: 0.3, role: 'opening' },
+    { interval: 11, weight: 0.3, role: 'tension' },
+  ],
 };

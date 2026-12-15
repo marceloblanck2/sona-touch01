@@ -9,7 +9,7 @@ import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
-import { TonalField, MUSICAL_PRESETS } from '../../audio/scales/MUSICAL_PRESETS';
+import { TonalField, buildTonalField } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine } from '../../audio/AudioEngine';
@@ -126,9 +126,7 @@ export const SonaPad: React.FC = () => {
 
   // Tonal = a scale field is active; Livre = no field (free glissando, free mapping).
   const isTonal = !!tonalField && tonalField.id !== 'tonal-free';
-  const lastTonalField = useRef<TonalField>(
-    MUSICAL_PRESETS.find((f) => f.id === 'tonal-d-harmonic') ?? MUSICAL_PRESETS[1]
-  );
+  const lastTonalField = useRef<TonalField>(buildTonalField(2, 'harmonic_minor')); // Ré menor harmônica
   useEffect(() => {
     if (tonalField && tonalField.id !== 'tonal-free') lastTonalField.current = tonalField;
   }, [tonalField]);

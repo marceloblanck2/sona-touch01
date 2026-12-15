@@ -77,3 +77,42 @@ export const MUSICAL_PRESETS: TonalField[] = [
     visualMode: 'hidden',
   },
 ];
+
+// ── Field built from a note (the 12) and a scale ─────────────────────────────
+// What the two boxes in the interface choose. The fields above stay as they were.
+
+export const NOTE_NAMES = ['Dó', 'Dó#', 'Ré', 'Ré#', 'Mi', 'Fá', 'Fá#', 'Sol', 'Sol#', 'Lá', 'Lá#', 'Si'];
+
+export interface ScaleChoice {
+  key: string;
+  label: string;
+  character: string;
+  hueStart: number;
+  hueEnd: number;
+}
+
+export const SCALE_CHOICES: ScaleChoice[] = [
+  { key: 'major', label: 'Maior', character: 'clareza, leveza, abertura', hueStart: 30, hueEnd: 140 },
+  { key: 'natural_minor', label: 'Menor', character: 'melancolia difusa, introspecção', hueStart: 260, hueEnd: 180 },
+  { key: 'harmonic_minor', label: 'Menor harmônica', character: 'tensão ritual, dramaticidade', hueStart: 0, hueEnd: 300 },
+  { key: 'whole_tone', label: 'Tons inteiros', character: 'flutuante, sem resolução', hueStart: 170, hueEnd: 300 },
+  { key: 'chromatic_steps', label: 'Cromática', character: 'todos os semitons, em degraus', hueStart: 0, hueEnd: 260 },
+];
+
+/** Notes run from Dó4 (MIDI 60) to Si4 (71), like the fields above that start at Ré4. */
+export function buildTonalField(rootPc: number, scaleKey: string): TonalField {
+  const choice = SCALE_CHOICES.find((item) => item.key === scaleKey) ?? SCALE_CHOICES[0];
+  const pc = ((rootPc % 12) + 12) % 12;
+  return {
+    id: `tonal-${choice.key}-${pc}`,
+    name: `${NOTE_NAMES[pc]} ${choice.label.toLowerCase()}`,
+    emotionalCharacter: choice.character,
+    rootMidi: 60 + pc,
+    octaves: 4,
+    scaleKey: choice.key,
+    glideTime: 0.012,
+    hueStart: choice.hueStart,
+    hueEnd: choice.hueEnd,
+    visualMode: 'hidden',
+  };
+}

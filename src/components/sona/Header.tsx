@@ -53,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Temporary tag for tablet tests: confirms which build is loaded */}
         <span className="text-[9px] text-muted-foreground/60 tracking-wide mt-0.5">
-          build timbres 12 (sem Desenvolvedor)
+          build timbres 13 (nota + escala)
         </span>
       </div>
 

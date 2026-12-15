@@ -1,9 +1,14 @@
 // SØNA Touch 01 — Tonal Field Selector
-// Seleciona o campo perceptual tonal ativo.
-// "O preset não escolhe uma escala. O preset define como o espaço se comporta."
+// Two boxes: which of the 12 notes, and which scale.
+// "Glissando fluido" is the free mode (no scale), the same as the Livre switch.
 
 import React from 'react';
-import { TonalField, MUSICAL_PRESETS } from '../../audio/scales/MUSICAL_PRESETS';
+import {
+  TonalField,
+  NOTE_NAMES,
+  SCALE_CHOICES,
+  buildTonalField,
+} from '../../audio/scales/MUSICAL_PRESETS';
 import { HSLColor } from '../../utils/colorUtils';
 
 interface TonalFieldSelectorProps {
@@ -12,99 +17,80 @@ interface TonalFieldSelectorProps {
   accentColor: HSLColor;
 }
 
-// Small dot indicator per preset
-const FIELD_COLORS: Record<string, string> = {
-  'tonal-free':       'hsl(220 40% 55%)',
-  'tonal-d-minor':    'hsl(240 55% 50%)',
-  'tonal-d-major':    'hsl(55 70% 60%)',
-  'tonal-d-harmonic': 'hsl(0 60% 42%)',
-};
+const GLISSANDO = 'glissando';
 
 export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   currentField,
   onSelect,
   accentColor,
 }) => {
-  const handleSelect = (preset: TonalField) => {
-    // If already selected, deactivate (back to free chromatic)
-    if (currentField?.id === preset.id && preset.id === 'tonal-free') {
-      onSelect(null);
-    } else {
-      onSelect(preset);
-    }
+  const rootPc = currentField ? currentField.rootMidi % 12 : 2;
+  const scaleKey =
+    currentField && currentField.id !== 'tonal-free' ? currentField.scaleKey : GLISSANDO;
+
+  const selectStyle: React.CSSProperties = {
+    background: 'hsl(220 15% 12%)',
+    border: `1px solid hsl(${accentColor.h} ${accentColor.s}% ${accentColor.l}% / 0.3)`,
+  };
+  const selectClass =
+    'h-9 w-full rounded-lg px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring';
+
+  const changeNote = (value: string) => {
+    onSelect(buildTonalField(Number(value), scaleKey === GLISSANDO ? 'major' : scaleKey));
+  };
+  const changeScale = (value: string) => {
+    onSelect(value === GLISSANDO ? null : buildTonalField(rootPc, value));
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-foreground">Campo Tonal</h3>
-        {currentField && currentField.id !== 'tonal-free' && (
-          <span
-            className="text-[10px] tracking-wider uppercase"
-            style={{ color: `hsl(${accentColor.h} ${accentColor.s}% ${accentColor.l}%)` }}
-          >
-            {currentField.emotionalCharacter}
-          </span>
-        )}
-      </div>
-
+    <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        {MUSICAL_PRESETS.map((preset) => {
-          const isActive = currentField?.id === preset.id;
-          const dotColor = FIELD_COLORS[preset.id] ?? 'hsl(220 40% 55%)';
+        <label className="space-y-1">
+          <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
+            Nota
+          </span>
+          <select
+            className={selectClass}
+            style={selectStyle}
+            value={rootPc}
+            onChange={(e) => changeNote(e.target.value)}
+          >
+            {NOTE_NAMES.map((name, pc) => (
+              <option key={name} value={pc}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          return (
-            <button
-              key={preset.id}
-              onClick={() => handleSelect(preset)}
-              className="relative px-3 py-2.5 rounded-lg text-left transition-all duration-200"
-              style={{
-                background: isActive
-                  ? `${dotColor.replace('hsl(', 'hsl(').replace(')', ' / 0.12)')}`
-                  : 'hsl(220 15% 12%)',
-                border: isActive
-                  ? `1px solid ${dotColor.replace(')', ' / 0.45)')}`
-                  : '1px solid hsl(220 15% 18%)',
-                boxShadow: isActive
-                  ? `0 0 14px ${dotColor.replace(')', ' / 0.18)')}`
-                  : 'none',
-              }}
-            >
-              <div className="flex items-start gap-2">
-                <div
-                  className="w-2.5 h-2.5 rounded-full mt-0.5 flex-shrink-0"
-                  style={{
-                    background: dotColor,
-                    boxShadow: isActive ? `0 0 6px ${dotColor}` : 'none',
-                    opacity: isActive ? 1 : 0.5,
-                  }}
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-foreground leading-tight truncate">
-                    {preset.name.split('—')[0].trim()}
-                  </p>
-                  {preset.name.includes('—') && (
-                    <p
-                      className="text-[10px] mt-0.5 truncate"
-                      style={{
-                        color: isActive
-                          ? dotColor
-                          : 'hsl(220 15% 50%)',
-                      }}
-                    >
-                      {preset.name.split('—')[1].trim()}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </button>
-          );
-        })}
+        <label className="space-y-1">
+          <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
+            Escala
+          </span>
+          <select
+            className={selectClass}
+            style={selectStyle}
+            value={scaleKey}
+            onChange={(e) => changeScale(e.target.value)}
+          >
+            {SCALE_CHOICES.map((scale) => (
+              <option key={scale.key} value={scale.key}>
+                {scale.label}
+              </option>
+            ))}
+            <option value={GLISSANDO}>Glissando fluido</option>
+          </select>
+        </label>
       </div>
 
-      <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-        Campo ativo → degraus da escala · Livre → glissando
-      </p>
+      {currentField && currentField.id !== 'tonal-free' && (
+        <p
+          className="text-[10px] tracking-wider uppercase"
+          style={{ color: `hsl(${accentColor.h} ${accentColor.s}% ${accentColor.l}%)` }}
+        >
+          {currentField.emotionalCharacter}
+        </p>
+      )}
     </div>
   );
 };
