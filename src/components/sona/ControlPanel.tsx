@@ -266,16 +266,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </label>
         <ColorPicker color={color} onChange={onColorChange} />
       </div>
-      <details className="pt-2 border-t border-border/30">
-        <summary className="cursor-pointer text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Desenvolvedor
-        </summary>
-        <div className="space-y-4 pt-3">
-          <p className="text-[10px] text-muted-foreground/70">
-            {isTonal
-              ? 'Só vale no modo Tonal. O mapeamento livre fica oculto.'
-              : 'Só vale no modo Livre. Eixo e expressão ficam ocultos.'}
-          </p>
+      <div className="pt-2 border-t border-border/30">
+        <div className="space-y-4">
 {isTonal ? (
 <>
       <div className="space-y-2 pt-1">
@@ -361,7 +353,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 </>
 )}
         </div>
-      </details>
+      </div>
     </div>
   );
 };
