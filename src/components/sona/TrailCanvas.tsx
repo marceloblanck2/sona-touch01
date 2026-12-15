@@ -23,7 +23,50 @@ interface TrailCanvasProps {
 }
 
 // Circular buffer for trail points — avoids GC pressure
-const MAX_TRAIL_POINTS = 2000;
+// Fewer, softer dots: the trail is drawn as spaced glowing dots (cheap on weak tablets)
+const MAX_TRAIL_POINTS = 600;
+
+// Trail canvas does not need device resolution: the glow is blurry by design
+const TRAIL_MAX_DPR = 1;
+
+// Colour softening (kept gentle so the trail does not look solid)
+const TRAIL_SATURATION_SCALE = 0.8;
+const TRAIL_PEAK_ALPHA = 0.38;
+
+// Pre-rendered glow sprites, cached by quantized colour.
+// One drawImage per dot instead of a new radial gradient per dot.
+const SPRITE_SIZE = 96;
+const spriteCache = new Map<string, HTMLCanvasElement>();
+
+function getGlowSprite(hue: number, sat: number, light: number): HTMLCanvasElement {
+  const h = Math.round(hue / 6) * 6;
+  const s = Math.round(sat / 10) * 10;
+  const l = Math.round(light / 10) * 10;
+  const key = `${h}|${s}|${l}`;
+  let sprite = spriteCache.get(key);
+  if (sprite) return sprite;
+
+  sprite = document.createElement('canvas');
+  sprite.width = SPRITE_SIZE;
+  sprite.height = SPRITE_SIZE;
+  const c = sprite.getContext('2d');
+  if (c) {
+    const r = SPRITE_SIZE / 2;
+    const g = c.createRadialGradient(r, r, 0, r, r, r);
+    const col = (a: number) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
+    // Smooth, gaussian-like falloff: no hard edge, no hard core
+    g.addColorStop(0, col(TRAIL_PEAK_ALPHA));
+    g.addColorStop(0.25, col(TRAIL_PEAK_ALPHA * 0.7));
+    g.addColorStop(0.55, col(TRAIL_PEAK_ALPHA * 0.28));
+    g.addColorStop(0.8, col(TRAIL_PEAK_ALPHA * 0.08));
+    g.addColorStop(1, col(0));
+    c.fillStyle = g;
+    c.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  }
+  if (spriteCache.size > 400) spriteCache.clear();
+  spriteCache.set(key, sprite);
+  return sprite;
+}
 
 class TrailBuffer {
   private points: TrailPoint[] = new Array(MAX_TRAIL_POINTS);
@@ -56,6 +99,7 @@ class TrailBuffer {
 
 // Singleton buffer shared across renders
 const trailBuffer = new TrailBuffer();
+let lastTrailPointAt = 0;
 
 export const TrailCanvas: React.FC<TrailCanvasProps> = ({
   trailDuration,
@@ -70,11 +114,12 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
     x: number, y: number,
     hue: number, saturation: number, lightness: number
   ) => {
+    lastTrailPointAt = performance.now();
     trailBuffer.push({
       x, y,
-      hue, saturation, lightness,
+      hue, saturation: saturation * TRAIL_SATURATION_SCALE, lightness,
       timestamp: performance.now(),
-      size: 24 + Math.random() * 8, // 80% of original size
+      size: 26 + Math.random() * 8,
     });
   }, []);
 
@@ -98,30 +143,40 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    let dirty = true;
+
     const render = () => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, TRAIL_MAX_DPR);
       const rect = canvas.getBoundingClientRect();
-      
-      // Resize canvas if needed
-      if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-        ctx.scale(dpr, dpr);
-      }
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
 
-      // Clear
-      ctx.clearRect(0, 0, rect.width, rect.height);
-
-      if (trailDuration <= 0) {
-        animFrameRef.current = requestAnimationFrame(render);
-        return;
+      // Resize canvas only when needed
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        dirty = true;
       }
 
       const now = performance.now();
       const durationMs = trailDuration * 1000;
+
+      // Nothing to draw and nothing to erase: skip the frame work
+      if (trailDuration <= 0 || trailBuffer.length === 0 || now - lastTrailPointAt > durationMs) {
+        if (dirty) {
+          ctx.clearRect(0, 0, rect.width, rect.height);
+          dirty = false;
+        }
+        animFrameRef.current = requestAnimationFrame(render);
+        return;
+      }
+
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      dirty = true;
 
       // Draw each trail point
       trailBuffer.forEach((point) => {
@@ -138,17 +193,12 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
         const px = point.x * rect.width;
         const py = point.y * rect.height;
 
-        // Draw glow
-        const gradient = ctx.createRadialGradient(px, py, 0, px, py, size);
-        gradient.addColorStop(0, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, ${easedLife * 0.6})`);
-        gradient.addColorStop(0.4, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, ${easedLife * 0.3})`);
-        gradient.addColorStop(1, `hsla(${point.hue}, ${point.saturation}%, ${point.lightness}%, 0)`);
-
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(px, py, size, 0, Math.PI * 2);
-        ctx.fill();
+        // Draw glow sprite (one drawImage per dot)
+        const sprite = getGlowSprite(point.hue, point.saturation, point.lightness);
+        ctx.globalAlpha = easedLife;
+        ctx.drawImage(sprite, px - size, py - size, size * 2, size * 2);
       });
+      ctx.globalAlpha = 1;
 
       animFrameRef.current = requestAnimationFrame(render);
     };

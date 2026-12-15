@@ -90,6 +90,7 @@ export class AudioEngine {
 
   // Noise bed shared by every voice of the same AudioContext.
   // Filling 2 s of samples on every touch blocked the main thread on weak devices.
+  private delayFed = new WeakSet<AudioNode>();
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferContext: AudioContext | null = null;
 
@@ -595,7 +596,11 @@ export class AudioEngine {
       delayGain.connect(this.masterGain);
     }
 
-    voiceGain.connect(delayNode);
+    // Delay line only receives signal when the delay expression is in use (same sound, fewer nodes running)
+    if (this.expressionMode === 'delay') {
+      voiceGain.connect(delayNode);
+      this.delayFed.add(voiceGain);
+    }
     delayNode.connect(delayGain);
 
     oscillators.forEach(osc => osc.start());
@@ -672,7 +677,11 @@ export class AudioEngine {
     level.connect(voiceGain);
     const output = panner ?? this.masterGain!;
     voiceGain.connect(output);
-    voiceGain.connect(delayNode);
+    // Delay line only receives signal when the delay expression is in use (same sound, fewer nodes running)
+    if (this.expressionMode === 'delay') {
+      voiceGain.connect(delayNode);
+      this.delayFed.add(voiceGain);
+    }
     delayNode.connect(delayGain);
     delayGain.connect(output);
     panner?.connect(this.masterGain!);
@@ -986,6 +995,10 @@ export class AudioEngine {
       }
 
       if (delayGain) {
+        if (this.expressionMode === 'delay' && voice.delayNode && !this.delayFed.has(voice.masterGain)) {
+          voice.masterGain.connect(voice.delayNode);
+          this.delayFed.add(voice.masterGain);
+        }
         const delayMix = this.expressionMode === 'delay'
           ? expressionValue * 0.45
           : 0;

@@ -76,7 +76,10 @@ const remapHueToControlledSpectrum = (hue: number): number => {
   return ((hue % 360) + 360) % 360;
 };
 
-const MAX_TRAIL_STEPS_PER_FRAME = 9;
+const AUDIO_MIN_INTERVAL_MS = 8;
+
+// Distance between trail dots, as a fraction of the pad (about 4% = a dot every few dozen px)
+const TRAIL_DOT_SPACING = 0.04;
 const GLOW_ATTACK_BOOST = 1.8;
 const GLOW_ATTACK_DURATION_MS = 320;
 const GLOW_MOVE_BOOST_MAX = 1.0;
@@ -108,6 +111,9 @@ export const XYPad: React.FC<XYPadProps> = ({
   const activePointers = useRef<Set<number>>(new Set());
 
   const pendingMoves = useRef<Map<number, PendingMove>>(new Map());
+  const trailCarry = useRef<Map<number, number>>(new Map());
+  // Last time audio was updated directly per finger, and whether a newer position is waiting
+  const audioClock = useRef<Map<number, { at: number; stale: boolean }>>(new Map());
   const rafId = useRef<number | null>(null);
   const animationRafId = useRef<number | null>(null);
   const touchVisualsRef = useRef<Map<number, TouchVisualState>>(new Map());
@@ -351,23 +357,30 @@ export const XYPad: React.FC<XYPadProps> = ({
     const trailAdd = (window as any).__sonaTrailAdd;
 
     updates.forEach(({ id, x, y, prevX, prevY, color }) => {
+      const clock = audioClock.current.get(id);
+      if (clock && clock.stale) {
+        clock.stale = false;
+        clock.at = performance.now();
+        onTouchMove(id, x, y);
+      }
       if (trailAdd) {
+        // Spaced dots: one dot every TRAIL_DOT_SPACING of the pad, not one per frame.
+        // The remainder carries over between frames so spacing stays even.
         const dx = x - prevX;
         const dy = y - prevY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.min(MAX_TRAIL_STEPS_PER_FRAME, Math.max(1, Math.ceil(dist * 30)));
-
-        for (let i = 1; i <= steps; i++) {
-          const t = i / steps;
-          const ix = prevX + dx * t;
-          const iy = prevY + dy * t;
-          trailAdd(ix, iy, color.hue, color.saturation, color.lightness);
+        let carry = trailCarry.current.get(id) ?? TRAIL_DOT_SPACING;
+        let travelled = carry;
+        while (travelled <= dist) {
+          const t = dist === 0 ? 1 : travelled / dist;
+          trailAdd(prevX + dx * t, prevY + dy * t, color.hue, color.saturation, color.lightness);
+          travelled += TRAIL_DOT_SPACING;
         }
+        carry = travelled - dist;
+        trailCarry.current.set(id, carry);
       }
-
-      onTouchMove(id, x, y);
     });
-  }, [getVisualColorForPointer, onTouchMove, updateGestureColor]);
+  }, [getVisualColorForPointer, updateGestureColor, onTouchMove]);
 
   const scheduleFlush = useCallback(() => {
     if (rafId.current === null) {
@@ -471,8 +484,20 @@ export const XYPad: React.FC<XYPadProps> = ({
       pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: true });
     }
 
+    // Audio follows the finger right away (no wait for the next frame);
+    // only the visuals are batched per frame.
+    // Events closer than AUDIO_MIN_INTERVAL_MS wait for the frame flush (keeps velocity stable).
+    const nowMs = performance.now();
+    const clock = audioClock.current.get(id);
+    if (!clock || nowMs - clock.at >= AUDIO_MIN_INTERVAL_MS) {
+      audioClock.current.set(id, { at: nowMs, stale: false });
+      onTouchMove(id, x, y);
+    } else {
+      clock.stale = true;
+    }
+
     scheduleFlush();
-  }, [getNormalizedCoords, scheduleFlush]);
+  }, [getNormalizedCoords, scheduleFlush, onTouchMove]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const id = e.pointerId;
@@ -482,6 +507,8 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
+    trailCarry.current.delete(id);
+    audioClock.current.delete(id);
     touchVisualsRef.current.delete(id);
 
     setTouchPoints(prev => {
