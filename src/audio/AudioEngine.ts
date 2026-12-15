@@ -88,6 +88,11 @@ export class AudioEngine {
   private resolvedStates: Map<number, ResolvedState> = new Map();
   private lastMoveTimestamps: Map<number, number> = new Map();
 
+  // Noise bed shared by every voice of the same AudioContext.
+  // Filling 2 s of samples on every touch blocked the main thread on weak devices.
+  private noiseBuffer: AudioBuffer | null = null;
+  private noiseBufferContext: AudioContext | null = null;
+
   initialize(): void {
     if (this.isInitialized) {
       if (
@@ -478,11 +483,7 @@ export class AudioEngine {
     oscillators.push(osc5);
     gains.push(gain5);
 
-    const noiseBuffer = this.audioContext.createBuffer(1, this.audioContext.sampleRate * 2, this.audioContext.sampleRate);
-    const noiseData = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < noiseData.length; i++) {
-      noiseData[i] = Math.random() * 2 - 1;
-    }
+    const noiseBuffer = this.getSharedNoiseBuffer();
     const noiseSource = this.audioContext.createBufferSource();
     noiseSource.buffer = noiseBuffer;
     noiseSource.loop = true;
@@ -598,7 +599,8 @@ export class AudioEngine {
     delayNode.connect(delayGain);
 
     oscillators.forEach(osc => osc.start());
-    noiseSource.start();
+    // Random offset: voices share one buffer but must not play identical noise.
+    noiseSource.start(0, Math.random() * (noiseBuffer.duration || 2));
     vibratoLFO.start();
     tremoloLFO.start();
     (window as any).__lastOscStart = performance.now();
@@ -1132,12 +1134,31 @@ export class AudioEngine {
     this.updateBreath(voice);
   }
 
-  getWaveformData(): Float32Array {
-    if (!this.analyser) return new Float32Array(0);
+  /**
+   * Time-domain samples from the master analyser.
+   * Pass a reusable array as `target` to avoid allocating on every frame.
+   */
+  getWaveformData(target?: Float32Array): Float32Array {
+    if (!this.analyser) return target ? target.subarray(0, 0) : new Float32Array(0);
 
-    const dataArray = new Float32Array(this.analyser.frequencyBinCount);
+    const size = this.analyser.frequencyBinCount;
+    const dataArray = target && target.length === size ? target : new Float32Array(size);
     this.analyser.getFloatTimeDomainData(dataArray);
     return dataArray;
+  }
+
+  private getSharedNoiseBuffer(): AudioBuffer {
+    const ctx = this.audioContext!;
+    if (this.noiseBuffer && this.noiseBufferContext === ctx) return this.noiseBuffer;
+
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    this.noiseBufferContext = ctx;
+    return buffer;
   }
 
   getFrequencyData(): Uint8Array {

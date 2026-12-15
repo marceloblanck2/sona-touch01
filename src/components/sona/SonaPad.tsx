@@ -41,7 +41,7 @@ export const SonaPad: React.FC = () => {
     expressionMode,
     color,
     masterVolume,
-    waveformData,
+    getWaveformData,
     initialize,
     updateMapping,
     updateTonalAxis,
@@ -277,7 +277,7 @@ export const SonaPad: React.FC = () => {
 
             <div className="flex items-center gap-4">
               <div className="flex-1">
-                <Waveform data={waveformData} color={color} height={80} />
+                <Waveform getData={getWaveformData} color={color} height={80} />
               </div>
 
               <div

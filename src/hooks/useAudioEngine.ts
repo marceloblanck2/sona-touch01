@@ -30,7 +30,6 @@ export function useAudioEngine() {
   const [expressionMode, setExpressionModeState] = useState<ExpressionMode>('pan');
   const [color, setColor] = useState<HSLColor>({ h: 38, s: 75, l: 55 });
   const [masterVolume, setMasterVolume] = useState(0.5);
-  const [waveformData, setWaveformData] = useState<Float32Array>(new Float32Array(0));
   const [tonalField, setTonalFieldState] = useState<TonalField | null>(null);
   const [hueRange, setHueRange] = useState<[number, number]>([0, 270]);
   const [noteMarkers, setNoteMarkers] = useState<Array<{ position: number; role: string; weight: number }>>([]);
@@ -243,15 +242,11 @@ export function useAudioEngine() {
         setActiveVoices(count);
       }
 
-      const data = audioEngine.getWaveformData();
-      setWaveformData(data);
-
-      // Refresh + poll resolvedStates. Audio is the source of truth, React mirrors it.
-      // The refresh is necessary because restingDuration evolves even when the
-      // finger is held still and no touchmove events are fired.
+      // The engine is the source of truth for resolvedStates; components read it
+      // through getResolvedState. The refresh is necessary because restingDuration
+      // evolves even when the finger is held still and no touchmove events fire.
+      // No setState here: re-rendering the page every frame is too heavy for weak devices.
       audioEngine.refreshResolvedStates();
-      const states = audioEngine.getAllResolvedStates();
-      setResolvedStates(states);
 
       unifiedRafRef.current = requestAnimationFrame(tick);
     };
@@ -323,6 +318,11 @@ export function useAudioEngine() {
     return audioEngine.getResolvedState(touchId);
   }, []);
 
+  const getWaveformData = useCallback(
+    (target?: Float32Array) => audioEngine.getWaveformData(target),
+    []
+  );
+
   return {
     isInitialized,
     isPlaying,
@@ -332,7 +332,7 @@ export function useAudioEngine() {
     expressionMode,
     color,
     masterVolume,
-    waveformData,
+    getWaveformData,
     initialize,
     updateMapping,
     updateTonalAxis,
