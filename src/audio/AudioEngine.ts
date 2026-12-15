@@ -118,7 +118,7 @@ export class AudioEngine {
   private sizeLevel = sizeToLevel(SIZE.DEFAULT);
   private trailAmount = trailToAmount(3);
   private reverb: { convolver: ConvolverNode; wet: GainNode } | null = null;
-  private tapStarts: Map<number, { x: number; y: number; time: number }> = new Map();
+  private tapStarts: Map<number, { x: number; y: number; time: number; audioTime: number }> = new Map();
   private echoTime: number = ECHO.TIME_MIN;
   private ringing: Set<Echo> = new Set(); // repeats scheduled or sounding
   private timbre: Timbre = 'current';
@@ -273,7 +273,9 @@ export class AudioEngine {
   // Each repeat is the tapped voice played again, with its own waves, levels and
   // filters, so it has whatever timbre the voice has. (Delay lines fed by the
   // voice went silent on iPhone once the settings changed.)
-  private ringEcho(voice: Voice): EchoPulse[] | null {
+  // Repeats are counted from the start of the tap, so the gap before the first
+  // one is the same as between the others.
+  private ringEcho(voice: Voice, touchedAt: number): EchoPulse[] | null {
     if (!this.echoTime) return null;
     const context = this.audioContext!;
 
@@ -281,8 +283,8 @@ export class AudioEngine {
     const loudness = voice.masterGain.gain.value;
 
     return ECHO.REPEATS.map(({ level, length }, i) => {
-      const delay = this.echoTime * (i + 1);
-      const start = context.currentTime + delay;
+      const start = Math.max(context.currentTime, touchedAt + this.echoTime * (i + 1));
+      const delay = start - context.currentTime; // for the ring on screen
 
       const output = context.createGain();
       output.gain.setValueAtTime(0, context.currentTime);
@@ -639,7 +641,11 @@ export class AudioEngine {
     }
 
     this.activePointers.add(touchId);
-    this.tapStarts.set(touchId, { x, y, time: performance.now() });
+    this.tapStarts.set(touchId, {
+      x, y,
+      time: performance.now(),
+      audioTime: this.audioContext.currentTime,
+    });
 
     if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
 
@@ -936,7 +942,7 @@ export class AudioEngine {
       performance.now() - start.time <= ECHO.TAP_MS &&
       Math.hypot(voice.x - start.x, voice.y - start.y) <= ECHO.TAP_DISTANCE;
     const echo = tapped && this.audioContext && this.masterGain
-      ? this.ringEcho(voice!)
+      ? this.ringEcho(voice!, start!.audioTime)
       : null;
 
     this.activePointers.delete(touchId);
