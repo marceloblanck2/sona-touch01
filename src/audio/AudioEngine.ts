@@ -37,7 +37,10 @@ export type TonalAxis = 'x' | 'y';
 export type ExpressionMode = 'pan' | 'intensity' | 'delay';
 // 'pure' is a single sine with nothing else in the path: a reference to tell
 // apart problems of the timbre from problems of the audio output.
-export type Timbre = 'pure' | 'current';
+// 'light' is a low-cost timbre for weak devices: ONE oscillator with a harmonic recipe
+// (PeriodicWave) and ONE low-pass filter that opens with gesture speed. About 5 nodes per
+// voice, against about 30 of 'current'.
+export type Timbre = 'pure' | 'current' | 'light';
 
 // Formant frequencies for vowel sounds (Hz)
 const VOWEL_FORMANTS = {
@@ -52,6 +55,10 @@ const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
+const LIGHT_LEVEL = 1.3; // raised to sit near the level of the current timbre
+// Harmonic recipe of the 'light' timbre: amplitude of harmonics 1..6 (sine series).
+// Soft and round: strong fundamental, gentle 2nd/3rd, almost nothing above.
+const LIGHT_HARMONICS = [1, 0.34, 0.17, 0.08, 0.04, 0.02];
 
 const easeIntensity = (t: number): number => {
   return t < 0.5
@@ -91,6 +98,8 @@ export class AudioEngine {
   // Noise bed shared by every voice of the same AudioContext.
   // Filling 2 s of samples on every touch blocked the main thread on weak devices.
   private delayFed = new WeakSet<AudioNode>();
+  private lightWave: PeriodicWave | null = null;
+  private lightWaveContext: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferContext: AudioContext | null = null;
 
@@ -433,6 +442,7 @@ export class AudioEngine {
     this.activePointers.add(touchId);
 
     if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
+    if (this.timbre === 'light') return this.startLightVoice(touchId, x, y);
 
     const oscillators: OscillatorNode[] = [];
     const gains: GainNode[] = [];
@@ -646,6 +656,96 @@ export class AudioEngine {
     this.lastMoveTimestamps.set(touchId, performance.now());
     this.updateResolvedState(touchId, x, y, 0);
 
+    this.applyFlowBehaviors(voice);
+    this.updateVoiceFromXY(voice, x, y);
+
+    return voice;
+  }
+
+  private getLightWave(): PeriodicWave {
+    const ctx = this.audioContext!;
+    if (this.lightWave && this.lightWaveContext === ctx) return this.lightWave;
+    const real = new Float32Array(LIGHT_HARMONICS.length + 1);
+    const imag = new Float32Array(LIGHT_HARMONICS.length + 1);
+    LIGHT_HARMONICS.forEach((amp, i) => {
+      imag[i + 1] = amp;
+    });
+    this.lightWave = ctx.createPeriodicWave(real, imag);
+    this.lightWaveContext = ctx;
+    return this.lightWave;
+  }
+
+  // One PeriodicWave oscillator -> level -> low-pass -> voice gain -> (pan / delay) -> master.
+  // The low-pass opens with gesture speed (applyFlowBehaviors), which gives the
+  // "still = round, fast = bright" behaviour with a single filter.
+  private startLightVoice(touchId: number, x: number, y: number): Voice {
+    const context = this.audioContext!;
+    const time = context.currentTime;
+
+    const osc = context.createOscillator();
+    osc.setPeriodicWave(this.getLightWave());
+    osc.frequency.value = this.synestheticParams.frequency;
+    const level = context.createGain();
+    level.gain.value = LIGHT_LEVEL;
+
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1800 * this.synestheticParams.filterBrightness;
+    filter.Q.value = 0.8;
+
+    const voiceGain = context.createGain();
+    voiceGain.gain.setValueAtTime(0, time);
+    const panner =
+      typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+    const output = panner ?? this.masterGain!;
+
+    osc.connect(level);
+    level.connect(filter);
+    filter.connect(voiceGain);
+    voiceGain.connect(output);
+    panner?.connect(this.masterGain!);
+
+    // The delay line exists only when the delay expression is in use
+    let delayNode: DelayNode | undefined;
+    let delayGain: GainNode | undefined;
+    if (this.expressionMode === 'delay') {
+      delayNode = context.createDelay(1.0);
+      delayNode.delayTime.setValueAtTime(0.18, time);
+      delayGain = context.createGain();
+      delayGain.gain.setValueAtTime(0, time);
+      voiceGain.connect(delayNode);
+      delayNode.connect(delayGain);
+      delayGain.connect(output);
+      this.delayFed.add(voiceGain);
+    }
+
+    osc.start();
+    voiceGain.gain.setTargetAtTime(VOICE_PEAK_GAIN, time, RHYTHM.ATTACK);
+
+    const voice: Voice = {
+      id: touchId,
+      oscillators: [osc],
+      gains: [level],
+      masterGain: voiceGain,
+      filter,
+      panner,
+      isActive: true,
+      x,
+      y,
+      velocity: 0,
+      lastUpdate: performance.now(),
+      createdAt: performance.now(),
+      releaseTimers: [],
+      delayNode,
+      delayGain,
+      intensity: 0.25,
+      currentFrequency: this.synestheticParams.frequency,
+      currentAmplitude: 0.25,
+    };
+
+    VoiceManager.addVoice(touchId, voice);
+    this.lastMoveTimestamps.set(touchId, performance.now());
+    this.updateResolvedState(touchId, x, y, 0);
     this.applyFlowBehaviors(voice);
     this.updateVoiceFromXY(voice, x, y);
 
@@ -1061,7 +1161,7 @@ export class AudioEngine {
 
   private updateBreath(voice: Voice): void {
     // The last gain is the breath noise; the pure voice has none.
-    if (!this.audioContext || !voice.gains || this.timbre === 'pure') return;
+    if (!this.audioContext || !voice.gains || this.timbre === 'pure' || this.timbre === 'light') return;
 
     const time = this.audioContext.currentTime;
 

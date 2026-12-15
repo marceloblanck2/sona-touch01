@@ -148,8 +148,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           Timbre
         </label>
-        <div className="grid grid-cols-2 gap-2">
-          {(['pure', 'current'] as const).map((option) => (
+        <div className="grid grid-cols-3 gap-2">
+          {(['pure', 'light', 'current'] as const).map((option) => (
             <button
               key={option}
               type="button"
@@ -167,7 +167,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     : '1px solid hsl(220 15% 18%)',
               }}
             >
-              {option === 'pure' ? 'Puro' : 'Atual'}
+              {option === 'pure' ? 'Puro' : option === 'light' ? 'Leve' : 'Atual'}
             </button>
           ))}
         </div>
