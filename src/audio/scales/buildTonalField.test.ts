@@ -37,6 +37,11 @@ describe('field built from a note and a scale', () => {
     }
   });
 
+  it('the pentatonics have 5 steps per octave', () => {
+    expect(SCALES.major_pentatonic).toHaveLength(5);
+    expect(SCALES.minor_pentatonic).toHaveLength(5);
+  });
+
   it('tons inteiros has 6 steps per octave and cromática has 12', () => {
     expect(SCALES.whole_tone).toHaveLength(6);
     expect(SCALES.chromatic_steps).toHaveLength(12);

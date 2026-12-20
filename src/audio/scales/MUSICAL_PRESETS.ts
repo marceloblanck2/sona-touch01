@@ -95,6 +95,8 @@ export const SCALE_CHOICES: ScaleChoice[] = [
   { key: 'major', label: 'Maior', character: 'clareza, leveza, abertura', hueStart: 30, hueEnd: 140 },
   { key: 'natural_minor', label: 'Menor', character: 'melancolia difusa, introspecção', hueStart: 260, hueEnd: 180 },
   { key: 'harmonic_minor', label: 'Menor harmônica', character: 'tensão ritual, dramaticidade', hueStart: 0, hueEnd: 300 },
+  { key: 'major_pentatonic', label: 'Pentatônica maior', character: 'aberta, simples, sem dissonância', hueStart: 40, hueEnd: 150 },
+  { key: 'minor_pentatonic', label: 'Pentatônica menor', character: 'blues, introspecção sem atrito', hueStart: 250, hueEnd: 190 },
   { key: 'whole_tone', label: 'Tons inteiros', character: 'flutuante, sem resolução', hueStart: 170, hueEnd: 300 },
   { key: 'chromatic_steps', label: 'Cromática', character: 'todos os semitons, em degraus', hueStart: 0, hueEnd: 260 },
 ];

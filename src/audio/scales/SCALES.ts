@@ -82,4 +82,22 @@ export const SCALES: Record<string, ScaleDefinition | null> = {
     { interval: 10, weight: 0.3, role: 'opening' },
     { interval: 11, weight: 0.3, role: 'tension' },
   ],
+
+  // C D E G A — no semitones, hard to play a wrong note
+  major_pentatonic: [
+    { interval: 0, weight: 1.0, role: 'anchor' },
+    { interval: 2, weight: 0.5, role: 'motion' },
+    { interval: 4, weight: 0.8, role: 'color' },
+    { interval: 7, weight: 0.9, role: 'anchor' },
+    { interval: 9, weight: 0.6, role: 'opening' },
+  ],
+
+  // A C D E G — the minor colour without the notes that clash
+  minor_pentatonic: [
+    { interval: 0,  weight: 1.0, role: 'anchor' },
+    { interval: 3,  weight: 0.7, role: 'color' },
+    { interval: 5,  weight: 0.5, role: 'motion' },
+    { interval: 7,  weight: 0.9, role: 'anchor' },
+    { interval: 10, weight: 0.5, role: 'opening' },
+  ],
 };
