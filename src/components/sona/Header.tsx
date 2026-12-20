@@ -13,6 +13,10 @@ interface HeaderProps {
   onToggleLock: () => void;
 }
 
+const BUILD_TAG = 'build zonas 15 (cor pela nota)';
+const isPublicSite =
+  typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
+
 export const Header: React.FC<HeaderProps> = ({
   activeVoices,
   color,
@@ -51,6 +55,12 @@ export const Header: React.FC<HeaderProps> = ({
           Touch-based sensory instrument
         </span>
 
+        {/* Build tag for tests: shows which build is loaded. Hidden on the public site. */}
+        {!isPublicSite && (
+          <span className="text-[9px] text-muted-foreground/60 tracking-wide mt-0.5">
+            {BUILD_TAG}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-4">
