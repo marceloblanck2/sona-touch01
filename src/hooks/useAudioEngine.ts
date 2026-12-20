@@ -127,17 +127,20 @@ export function useAudioEngine() {
     setLockedNote(audioEngine.toggleNoteLock());
   }, []);
 
-  const [timbre, setTimbreState] = useState<Timbre>('light');
+  // One timbre = the whole pad; two to four = that many zones, left to right
+  const [timbres, setTimbresState] = useState<Timbre[]>(['light']);
 
-  const updateTimbre = useCallback((next: Timbre) => {
+  const updateTimbres = useCallback((next: Timbre[]) => {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
-    audioEngine.setTimbre(next);
-    setTimbreState(next);
+    audioEngine.setZones(next);
+    setTimbresState(audioEngine.getZones());
     setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
   }, []);
+
+  const updateTimbre = useCallback((next: Timbre) => updateTimbres([next]), [updateTimbres]);
 
   const updateColor = useCallback((newColor: HSLColor) => {
     setColor(newColor);
@@ -350,8 +353,9 @@ export function useAudioEngine() {
     stopAllSound,
     lockedNote,
     toggleNoteLock,
-    timbre,
+    timbres,
     updateTimbre,
+    updateTimbres,
     getVoiceColor,
     getAverageColor,
     tonalField,

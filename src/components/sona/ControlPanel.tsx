@@ -20,8 +20,8 @@ interface ControlPanelProps {
   onMappingYChange: (value: MappingOption) => void;
   onTonalAxisChange: (axis: TonalAxis) => void;
   onExpressionModeChange: (mode: ExpressionMode) => void;
-  timbre: Timbre;
-  onTimbreChange: (timbre: Timbre) => void;
+  timbres: Timbre[];
+  onTimbresChange: (timbres: Timbre[]) => void;
   onColorChange: (color: HSLColor) => void;
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
@@ -34,7 +34,8 @@ interface ControlPanelProps {
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
-const TIMBRE_LABELS = { pure: 'Puro', light: 'Leve', heavy: 'Pesado', perc: 'Percussivo' } as const;
+export const TIMBRE_ORDER = ['pure', 'light', 'heavy', 'perc'] as const;
+export const TIMBRE_LABELS = { pure: 'Puro', light: 'Leve', heavy: 'Pesado', perc: 'Percussivo' } as const;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -148,8 +149,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onMappingYChange,
   onTonalAxisChange,
   onExpressionModeChange,
-  timbre,
-  onTimbreChange,
+  timbres,
+  onTimbresChange,
   onColorChange,
   onVolumeChange,
   onTrailDurationChange,
@@ -168,6 +169,17 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     onEchoTimeChange(next < ECHO.TIME_MIN ? 0 : Math.min(next, ECHO.TIME_MAX));
   };
 
+  const zoned = timbres.length > 1;
+  const onlyPerc = timbres.length === 1 && timbres[0] === 'perc';
+
+  // Fixed left to right order; at least one timbre stays selected
+  const toggleTimbre = (option: Timbre) => {
+    const next = timbres.includes(option)
+      ? timbres.filter((t) => t !== option)
+      : TIMBRE_ORDER.filter((t) => t === option || timbres.includes(t));
+    if (next.length > 0) onTimbresChange(next);
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -175,20 +187,20 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           Timbre
         </label>
         <div className="grid grid-cols-4 gap-2">
-          {(['pure', 'light', 'heavy', 'perc'] as const).map((option) => (
+          {TIMBRE_ORDER.map((option) => (
             <button
               key={option}
               type="button"
-              onClick={() => onTimbreChange(option)}
-              aria-pressed={timbre === option}
+              onClick={() => toggleTimbre(option)}
+              aria-pressed={timbres.includes(option)}
               className="h-9 rounded-lg text-xs font-medium transition-all"
               style={{
                 background:
-                  timbre === option
+                  timbres.includes(option)
                     ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`
                     : 'hsl(220 15% 12%)',
                 border:
-                  timbre === option
+                  timbres.includes(option)
                     ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
                     : '1px solid hsl(220 15% 18%)',
               }}
@@ -197,6 +209,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </button>
           ))}
         </div>
+        <p className="text-[10px] text-muted-foreground/70">
+          {zoned
+            ? `${timbres.length} zonas, da esquerda para a direita. Pan travado por zona, intensidade igual, nota no eixo Y.`
+            : 'Toque em mais de um timbre para dividir o pad em zonas.'}
+        </p>
       </div>
 
       <div className="space-y-2">
@@ -252,9 +269,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <InlineStepper
           label="Eco"
-          value={echoTime && timbre !== 'perc' ? `${echoTime.toFixed(1)}s` : 'Off'}
+          value={echoTime && !onlyPerc ? `${echoTime.toFixed(1)}s` : 'Off'}
           color={color}
-          disabled={timbre === 'perc'}
+          disabled={onlyPerc}
           onMinus={() => stepEcho(-1)}
           onPlus={() => stepEcho(1)}
         />
@@ -268,7 +285,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       </div>
       <div className="pt-2 border-t border-border/30">
         <div className="space-y-4">
-{isTonal ? (
+{zoned ? (
+            <p className="text-[10px] text-muted-foreground/70">
+              Em zonas, o pan e a intensidade ficam travados e a nota fica no eixo Y. Eixo, expressão e
+              mapeamento voltam com um timbre só.
+            </p>
+          ) : isTonal ? (
 <>
       <div className="space-y-2 pt-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">

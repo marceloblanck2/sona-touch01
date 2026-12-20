@@ -1,3 +1,4 @@
+import type { Timbre } from './AudioEngine';
 // SØNA Touch 01 - Voice Management System
 // Centralized control for all active voices
 
@@ -22,6 +23,8 @@ const FAST_RELEASE_MIN = 0.04;
 
 export interface ManagedVoice {
   id: number;
+  timbre?: Timbre;   // timbre of the zone the touch started in (falls back to the engine's)
+  zonePan?: number;  // locked pan of that zone, when the pad is split in zones
   oscillators: OscillatorNode[];
   gains: GainNode[];
   masterGain: GainNode;

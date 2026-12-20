@@ -32,6 +32,8 @@ interface XYPadProps {
   isFullscreen?: boolean;
   noteMarkers?: Array<{ position: number; role: string; weight: number }>;
   frequencyAxis?: 'x' | 'y';
+  /** Names of the zones, left to right, when the pad is split by timbre. */
+  zones?: string[];
   onAdjustGlow?: (delta: number) => void;
   onAdjustTrail?: (delta: number) => void;
   onAdjustVolume?: (delta: number) => void;
@@ -117,6 +119,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   isFullscreen = false,
   noteMarkers = [],
   frequencyAxis = 'x',
+  zones,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -791,6 +794,24 @@ export const XYPad: React.FC<XYPadProps> = ({
       onPointerCancel={handlePointerUp}
       onContextMenu={handleContextMenu}
     >
+      {zones && zones.length > 1 && (
+        <div className="absolute inset-0 flex pointer-events-none" aria-hidden>
+          {zones.map((name, i) => (
+            <div
+              key={`${name}-${i}`}
+              className="flex-1 flex items-start justify-center pt-2"
+              style={{
+                borderLeft: i === 0 ? 'none' : `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.22)`,
+                background: i % 2 === 0 ? 'hsl(0 0% 100% / 0.012)' : 'transparent',
+              }}
+            >
+              <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
+                {name}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}

@@ -88,3 +88,16 @@ export const ECHO = {
     { level: 0.236, length: 0.05 },
   ],
 } as const;
+
+// Zones: the pad split in vertical rectangles, one timbre each (left to right)
+export const ZONES = {
+  MAX: 4,
+  // Locked pan per zone, by number of zones: the sound sits where its zone is
+  PANS: {
+    2: [-1, 1],
+    3: [-1, 0, 1],
+    4: [-1, -0.5, 0.5, 1],
+  } as Record<number, number[]>,
+  // With zones X no longer shapes the sound: every zone is as loud as the others
+  EXPRESSION: 0.75,
+} as const;

@@ -10,7 +10,8 @@ import {
   PHI_HARMONICS,
   FLOW,
   LOCK,
-  ECHO
+  ECHO,
+  ZONES
 } from '../utils/constants';
 import { SynestheticParams, audioToColor, frequencyToPitchHue, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
@@ -149,6 +150,10 @@ export class AudioEngine {
   private lastPlayedFrequency: number | null = null;
   private masterVolume = 0.5;
   private timbre: Timbre = 'current';
+  // Zones: the pad is split in vertical rectangles, one timbre each (1 to 4), left to right.
+  private zones: Timbre[] = ['current'];
+  // Timbre and locked pan of the voice being created (read by the voice builders)
+  private spawn: { timbre: Timbre; zonePan?: number } = { timbre: 'current' };
 
   // Tonal field
   private tonalField: TonalField | null = null;
@@ -251,7 +256,7 @@ export class AudioEngine {
     if (!this.echoTime) return null;
     const context = this.audioContext!;
     // a hit is already a rhythm of its own: no echo for it, so taps stay clean
-    if (this.timbre === 'perc') return null;
+    if (this.timbreOf(voice) === 'perc') return null;
 
     // as loud as the tap itself was
     const loudness = voice.masterGain.gain.value;
@@ -282,7 +287,7 @@ export class AudioEngine {
         const osc = context.createOscillator();
         const mix = context.createGain();
         // the tone timbres use a custom wave, which `type` cannot copy
-        if (wave.type === 'custom') osc.setPeriodicWave(this.getToneWave(this.timbre));
+        if (wave.type === 'custom') osc.setPeriodicWave(this.getToneWave(this.timbreOf(voice)));
         else osc.type = wave.type;
         osc.frequency.setValueAtTime(wave.frequency.value, context.currentTime);
         mix.gain.value = voice.gains[n].gain.value;
@@ -316,7 +321,7 @@ export class AudioEngine {
 
     // the tone timbres have no formants, only their low-pass: keep it so the repeat is not brighter
     if (!voice.formantFilters || !voice.formantGains) {
-      if (!this.tone()) return output;
+      if (!this.tone(this.timbreOf(voice))) return output;
       const lowpass = copy(voice.filter);
       lowpass.connect(output);
       return lowpass;
@@ -394,6 +399,11 @@ export class AudioEngine {
     tonalValue: number;
     expressionValue: number;
   } {
+    // With zones X chooses the timbre: the notes go on Y, and X no longer shapes the sound
+    if (this.isZoned()) {
+      return { tonalValue: 1 - y, expressionValue: ZONES.EXPRESSION };
+    }
+
     if (this.tonalAxis === 'x') {
       return {
         tonalValue: x,
@@ -431,8 +441,40 @@ export class AudioEngine {
   }
 
   setTimbre(timbre: Timbre): void {
+    this.setZones([timbre]);
+  }
+
+  /** One timbre = the whole pad. Two to four = that many zones, left to right, in this order. */
+  setZones(timbres: Timbre[]): void {
+    const unique = timbres.filter((t, i) => timbres.indexOf(t) === i).slice(0, ZONES.MAX);
+    if (unique.length === 0) return;
     this.stopAllSound();
-    this.timbre = timbre;
+    this.zones = unique;
+    this.timbre = unique[0];
+  }
+
+  getZones(): Timbre[] {
+    return [...this.zones];
+  }
+
+  private isZoned(): boolean {
+    return this.zones.length > 1;
+  }
+
+  private zoneIndexAt(x: number): number {
+    return Math.max(0, Math.min(this.zones.length - 1, Math.floor(x * this.zones.length)));
+  }
+
+  /** The timbre of a voice: the one of its zone, or the engine's when it has none. */
+  private timbreOf(voice?: { timbre?: Timbre } | null): Timbre {
+    return voice?.timbre ?? this.timbre;
+  }
+
+  /** Free mode with zones: the pitch is on Y, since X chooses the zone. */
+  private activeMappings(): AudioMappings {
+    const tonalOn = this.scaleNotes.length > 0 && !!this.tonalField;
+    if (this.isZoned() && !tonalOn) return { x: 'none', y: 'frequency' };
+    return this.mappings;
   }
 
   getTonalPresets(): TonalField[] {
@@ -631,9 +673,26 @@ export class AudioEngine {
       audioTime: this.audioContext.currentTime,
     });
 
-    if (this.timbre === 'pure') return this.startPureVoice(touchId, x, y);
-    if (this.timbre === 'perc') return this.startPercVoice(touchId, x, y);
-    if (this.tone()) return this.startToneVoice(touchId, x, y, this.tone()!);
+    const zoneIndex = this.zoneIndexAt(x);
+    const timbre = this.zones[zoneIndex];
+    this.spawn = {
+      timbre,
+      zonePan: this.isZoned() ? ZONES.PANS[this.zones.length][zoneIndex] : undefined,
+    };
+
+    const created = this.startVoiceOf(timbre, touchId, x, y);
+    // the zone's pan is in place from the first sample, not glided to
+    if (created && created.zonePan !== undefined && created.panner) {
+      created.panner.pan.setValueAtTime(created.zonePan, this.audioContext.currentTime);
+    }
+    return created;
+  }
+
+  private startVoiceOf(timbre: Timbre, touchId: number, x: number, y: number): Voice {
+    if (timbre === 'pure') return this.startPureVoice(touchId, x, y);
+    if (timbre === 'perc') return this.startPercVoice(touchId, x, y);
+    const spec = this.tone(timbre);
+    if (spec) return this.startToneVoice(touchId, x, y, spec, timbre);
 
     const oscillators: OscillatorNode[] = [];
     const gains: GainNode[] = [];
@@ -815,6 +874,8 @@ export class AudioEngine {
 
     const voice: Voice = {
       id: touchId,
+      timbre: this.spawn.timbre,
+      zonePan: this.spawn.zonePan,
       oscillators: [...oscillators, noiseSource as unknown as OscillatorNode],
       gains: [...gains, noiseGain],
       masterGain: voiceGain,
@@ -854,13 +915,13 @@ export class AudioEngine {
   }
 
   /** The recipe of the current tone timbre, or null for the other timbres. */
-  private tone(): ToneSpec | null {
-    return TONE_SPECS[this.timbre] ?? null;
+  private tone(timbre: Timbre = this.timbre): ToneSpec | null {
+    return TONE_SPECS[timbre] ?? null;
   }
 
   /** How far below the note the oscillator of the current timbre runs. */
-  private oscOctave(): number {
-    return this.tone()?.octave ?? 1;
+  private oscOctave(timbre: Timbre = this.timbre): number {
+    return this.tone(timbre)?.octave ?? 1;
   }
 
   private getToneWave(timbre: Timbre): PeriodicWave {
@@ -885,12 +946,12 @@ export class AudioEngine {
   // One PeriodicWave oscillator -> level -> low-pass -> voice gain -> (pan / delay) -> master.
   // The low-pass opens with gesture speed (applyFlowBehaviors), which gives the
   // "still = round, fast = bright" behaviour with a single filter.
-  private startToneVoice(touchId: number, x: number, y: number, spec: ToneSpec): Voice {
+  private startToneVoice(touchId: number, x: number, y: number, spec: ToneSpec, timbre: Timbre): Voice {
     const context = this.audioContext!;
     const time = context.currentTime;
 
     const osc = context.createOscillator();
-    osc.setPeriodicWave(this.getToneWave(this.timbre));
+    osc.setPeriodicWave(this.getToneWave(timbre));
     osc.frequency.value = this.synestheticParams.frequency * spec.octave;
     const level = context.createGain();
     level.gain.value = spec.level;
@@ -931,6 +992,8 @@ export class AudioEngine {
 
     const voice: Voice = {
       id: touchId,
+      timbre: this.spawn.timbre,
+      zonePan: this.spawn.zonePan,
       oscillators: [osc],
       gains: [level],
       masterGain: voiceGain,
@@ -968,7 +1031,7 @@ export class AudioEngine {
       const resolved = this.resolvedStates.get(touchId);
       return resolved ? resolved.frequency : resolveStep(tonalValue, this.scaleNotes, 0.5)!.freq;
     }
-    const value = this.mappings.x === 'frequency' ? x : this.mappings.y === 'frequency' ? 1 - y : 0.5;
+    const value = this.activeMappings().x === 'frequency' ? x : this.activeMappings().y === 'frequency' ? 1 - y : 0.5;
     return this.synestheticParams.frequency * (0.5 + value * 1.5);
   }
 
@@ -1035,8 +1098,8 @@ export class AudioEngine {
       if (this.expressionMode === 'intensity') {
         strength = 0.2 + 0.8 * this.getTonalAndExpressionValues(x, y).expressionValue;
       }
-    } else if (this.mappings.x === 'amplitude' || this.mappings.y === 'amplitude') {
-      strength = 0.2 + 0.8 * axisValue(this.mappings.x === 'amplitude' ? 'x' : 'y');
+    } else if (this.activeMappings().x === 'amplitude' || this.activeMappings().y === 'amplitude') {
+      strength = 0.2 + 0.8 * axisValue(this.activeMappings().x === 'amplitude' ? 'x' : 'y');
     }
     voiceGain.gain.setValueAtTime(VOICE_PEAK_GAIN * strength, time);
     const filter = context.createBiquadFilter(); // not connected (the Voice shape needs one)
@@ -1057,6 +1120,8 @@ export class AudioEngine {
 
     const voice: Voice = {
       id: touchId,
+      timbre: this.spawn.timbre,
+      zonePan: this.spawn.zonePan,
       oscillators: [],
       gains: [],
       masterGain: voiceGain,
@@ -1127,6 +1192,8 @@ export class AudioEngine {
 
     const voice: Voice = {
       id: touchId,
+      timbre: this.spawn.timbre,
+      zonePan: this.spawn.zonePan,
       oscillators: [osc],
       gains: [level],
       masterGain: voiceGain,
@@ -1166,7 +1233,7 @@ export class AudioEngine {
     const distance = Math.sqrt(dx * dx + dy * dy);
     voice.velocity = dt > 0 ? distance / dt : 0;
 
-    if (this.timbre === 'perc') {
+    if (this.timbreOf(voice) === 'perc') {
       // one hit per touch: moving only keeps the position (and the visuals) up to date
       VoiceManager.updateVoice(touchId, { x, y, velocity: voice.velocity, lastUpdate: now });
       this.updateResolvedState(touchId, x, y, voice.velocity);
@@ -1237,11 +1304,12 @@ export class AudioEngine {
 
     // The lock keeps the timbre of the voice it holds: Leve and Pesado hold their own wave,
     // at the same octave and with the same low-pass, so only the volume changes.
-    const spec = this.tone();
+    const lockTimbre = this.timbreOf(sounding);
+    const spec = this.tone(lockTimbre);
     let oscillators: OscillatorNode[];
     if (spec) {
       const osc = this.audioContext.createOscillator();
-      osc.setPeriodicWave(this.getToneWave(this.timbre));
+      osc.setPeriodicWave(this.getToneWave(lockTimbre));
       osc.frequency.setValueAtTime(frequency * spec.octave, time);
       const level = this.audioContext.createGain();
       level.gain.value = spec.level;
@@ -1255,7 +1323,7 @@ export class AudioEngine {
       osc.start();
       oscillators = [osc];
     } else {
-      const waves: OscillatorType[] = this.timbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
+      const waves: OscillatorType[] = lockTimbre === 'pure' ? ['sine'] : ['sine', 'triangle'];
       oscillators = waves.map((type, i) => {
         const osc = this.audioContext!.createOscillator();
         const level = this.audioContext!.createGain();
@@ -1320,6 +1388,15 @@ export class AudioEngine {
   }
 
   private updateVoiceFromXY(voice: Voice, x: number, y: number): void {
+    this.shapeVoiceFromXY(voice, x, y);
+
+    // Zones: the pan belongs to the zone and nothing moves it (written last, so it always wins)
+    if (voice.zonePan !== undefined && voice.panner && this.audioContext && voice.isActive) {
+      voice.panner.pan.setTargetAtTime(voice.zonePan, this.audioContext.currentTime, RHYTHM.FAST);
+    }
+  }
+
+  private shapeVoiceFromXY(voice: Voice, x: number, y: number): void {
     if (!this.audioContext || !voice.isActive) return;
     this.lastPlayedFrequency = voice.currentFrequency;
 
@@ -1327,7 +1404,7 @@ export class AudioEngine {
     const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
 
     // In Livre the pan follows X, unless an axis is mapped to pan (that mapping owns it then)
-    const panIsMapped = this.mappings.x === 'pan' || this.mappings.y === 'pan';
+    const panIsMapped = this.activeMappings().x === 'pan' || this.activeMappings().y === 'pan';
     if (voice.panner && !tonalModeActive && !panIsMapped) {
       voice.panner.pan.setTargetAtTime(
         (x - 0.5) * 2,
@@ -1347,7 +1424,7 @@ export class AudioEngine {
     voice.intensity = voice.intensity + (newIntensity - voice.intensity) * 0.08;
 
     voice.currentAmplitude = voice.intensity;
-    if (this.mappings.x !== 'frequency' && this.mappings.y !== 'frequency') {
+    if (this.activeMappings().x !== 'frequency' && this.activeMappings().y !== 'frequency') {
       voice.currentFrequency = this.synestheticParams.frequency;
     }
 
@@ -1379,7 +1456,7 @@ export class AudioEngine {
           this.lastPlayedFrequency = freq;
 
           if (voice.oscillators[0]) {
-            const oscFreq = freq * this.oscOctave();
+            const oscFreq = freq * this.oscOctave(this.timbreOf(voice));
             voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext!.currentTime, glideTime);
           }
           if (voice.oscillators[1]) {
@@ -1465,7 +1542,7 @@ export class AudioEngine {
       // right after the touch a voice with a precise attack follows it; then the usual smoothing
       const gainTc =
         voice.attackUntil && performance.now() < voice.attackUntil
-          ? (this.tone()?.timing.ATTACK ?? RHYTHM.FAST)
+          ? (this.tone(this.timbreOf(voice))?.timing.ATTACK ?? RHYTHM.FAST)
           : RHYTHM.FAST;
 
       if (this.expressionMode === 'intensity') {
@@ -1501,8 +1578,8 @@ export class AudioEngine {
       return;
     }
 
-    if (this.mappings.x !== 'none') applyMapping(this.mappings.x, x);
-    if (this.mappings.y !== 'none') applyMapping(this.mappings.y, 1 - y);
+    if (this.activeMappings().x !== 'none') applyMapping(this.activeMappings().x, x);
+    if (this.activeMappings().y !== 'none') applyMapping(this.activeMappings().y, 1 - y);
   }
 
   private updateFormants(voice: Voice): void {
@@ -1549,7 +1626,8 @@ export class AudioEngine {
 
   private updateBreath(voice: Voice): void {
     // The last gain is the breath noise; the pure voice has none.
-    if (!this.audioContext || !voice.gains || this.timbre === 'pure' || this.timbre === 'perc' || this.tone()) return;
+    const timbre = this.timbreOf(voice);
+    if (!this.audioContext || !voice.gains || timbre === 'pure' || timbre === 'perc' || this.tone(timbre)) return;
 
     const time = this.audioContext.currentTime;
 
@@ -1568,7 +1646,7 @@ export class AudioEngine {
     const baseFreq = this.synestheticParams.frequency;
 
     if (voice.oscillators[0]) {
-      const oscFreq = baseFreq * this.oscOctave();
+      const oscFreq = baseFreq * this.oscOctave(this.timbreOf(voice));
       voice.oscillators[0].frequency.setTargetAtTime(oscFreq, this.audioContext.currentTime, RHYTHM.MEDIUM);
     }
     if (voice.oscillators[1]) {
@@ -1585,7 +1663,7 @@ export class AudioEngine {
     }
 
     // the tone timbres keep their own low, flat filter (see TONE_SPECS)
-    if (!this.tone() && this.timbre !== 'perc') {
+    if (!this.tone(this.timbreOf(voice)) && this.timbreOf(voice) !== 'perc') {
       const brightness = this.synestheticParams.filterBrightness;
       const warmth = this.synestheticParams.warmth;
       voice.filter.frequency.setTargetAtTime(
@@ -1606,7 +1684,8 @@ export class AudioEngine {
 
   // Gesture speed shapes the timbre: still = round and soft, fast = bright and rich.
   private applyFlowBehaviors(voice: Voice): void {
-    if (!this.audioContext || !voice.isActive || this.timbre === 'pure' || this.timbre === 'perc') return;
+    const timbre = this.timbreOf(voice);
+    if (!this.audioContext || !voice.isActive || timbre === 'pure' || timbre === 'perc') return;
 
     const speed = Math.min(voice.velocity / FLOW.SPEED_FULL, 1);
     const time = this.audioContext.currentTime;
@@ -1622,9 +1701,9 @@ export class AudioEngine {
 
     // When the user maps an axis to the filter, that mapping owns the cutoff.
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;
-    const filterIsMapped = this.mappings.x === 'filter' || this.mappings.y === 'filter';
+    const filterIsMapped = this.activeMappings().x === 'filter' || this.activeMappings().y === 'filter';
     if (tonalModeActive || !filterIsMapped) {
-      const spec = this.tone();
+      const spec = this.tone(timbre);
       const minRatio = spec ? spec.cutoff.MIN_RATIO : FLOW.CUTOFF_MIN_RATIO;
       const maxRatio = spec ? spec.cutoff.MAX_RATIO : FLOW.CUTOFF_MAX_RATIO;
       const ratio = minRatio + speed * (maxRatio - minRatio);

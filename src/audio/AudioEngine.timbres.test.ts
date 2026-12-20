@@ -234,3 +234,65 @@ describe('Livre: the pan mapping owns the pan', () => {
     expect(calls.at(-1)).toBeCloseTo((1 - 0.2 - 0.5) * 2);
   });
 });
+
+describe('zones: one timbre per vertical rectangle', () => {
+  const zoned = (...timbres: Timbre[]) => {
+    const engine = makeEngine(timbres[0]);
+    engine.setZones(timbres);
+    return engine;
+  };
+  const panOf = (voice: { panner?: unknown }) => (voice.panner as { pan: { last: number } }).pan.last;
+
+  it('a touch gets the timbre of the zone it starts in', async () => {
+    const engine = zoned('light', 'heavy', 'perc');
+    const left = await engine.createVoice(1, 0.1, 0.5);
+    const middle = await engine.createVoice(2, 0.5, 0.5);
+    const right = await engine.createVoice(3, 0.9, 0.5);
+    expect([left!.timbre, middle!.timbre, right!.timbre]).toEqual(['light', 'heavy', 'perc']);
+  });
+
+  it.each([
+    [['pure', 'light'], [0.2, 0.8], [-1, 1]],
+    [['pure', 'light', 'heavy'], [0.1, 0.5, 0.9], [-1, 0, 1]],
+    [['pure', 'light', 'heavy', 'perc'], [0.1, 0.4, 0.6, 0.9], [-1, -0.5, 0.5, 1]],
+  ] as const)('%j locks the pans %j to %j', async (timbres, xs, pans) => {
+    const engine = zoned(...(timbres as unknown as Timbre[]));
+    for (let i = 0; i < xs.length; i++) {
+      const voice = await engine.createVoice(i + 1, xs[i], 0.5);
+      expect(voice!.zonePan).toBe(pans[i]);
+      expect(panOf(voice!)).toBe(pans[i]);
+    }
+  });
+
+  it('dragging into another zone keeps the timbre and the pan of the zone it started in', async () => {
+    const engine = zoned('light', 'heavy');
+    const voice = await engine.createVoice(1, 0.2, 0.5);
+    engine.updateVoice(1, 0.9, 0.3);
+    expect(voice!.timbre).toBe('light');
+    expect(voice!.zonePan).toBe(-1);
+    expect(panOf(voice!)).toBe(-1);
+  });
+
+  it('with one timbre there is no zone pan, and the pad behaves as before', async () => {
+    const engine = zoned('light');
+    const voice = await engine.createVoice(1, 0.9, 0.5);
+    expect(voice!.zonePan).toBeUndefined();
+    expect(engine.getZones()).toEqual(['light']);
+  });
+
+  it('in zones the pitch is on Y: higher on the pad is a higher note, X does not change it', async () => {
+    const engine = zoned('pure', 'light');
+    const low = await engine.createVoice(1, 0.1, 0.9);
+    const high = await engine.createVoice(2, 0.1, 0.1);
+    expect(high!.currentFrequency).toBeGreaterThan(low!.currentFrequency);
+    const before = low!.currentFrequency;
+    engine.updateVoice(1, 0.4, 0.9);
+    expect(low!.currentFrequency).toBeCloseTo(before);
+  });
+
+  it('keeps at most 4 different timbres, in order', () => {
+    const engine = makeEngine('pure');
+    engine.setZones(['pure', 'pure', 'light', 'heavy', 'perc', 'current']);
+    expect(engine.getZones()).toEqual(['pure', 'light', 'heavy', 'perc']);
+  });
+});

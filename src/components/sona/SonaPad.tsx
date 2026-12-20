@@ -3,7 +3,7 @@ import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
 import { XYPad } from './XYPad';
 import { Waveform } from './Waveform';
-import { ControlPanel } from './ControlPanel';
+import { ControlPanel, TIMBRE_LABELS } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
 import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
@@ -59,8 +59,8 @@ export const SonaPad: React.FC = () => {
     stopAllSound,
     lockedNote,
     toggleNoteLock,
-    timbre,
-    updateTimbre,
+    timbres,
+    updateTimbres,
     getVoiceColor,
     tonalField,
     updateTonalField,
@@ -152,7 +152,12 @@ export const SonaPad: React.FC = () => {
     updateVolume(next);
   }, [masterVolume, updateVolume]);
 
-  const frequencyAxis = tonalField
+  const zoned = timbres.length > 1;
+  const zoneLabels = zoned ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t) : undefined;
+
+  const frequencyAxis = zoned
+    ? 'y'
+    : tonalField
     ? tonalAxis
     : mappings.x === 'frequency'
       ? 'x'
@@ -191,6 +196,7 @@ export const SonaPad: React.FC = () => {
             hueRange={hueRange}
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
+            zones={zoneLabels}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -286,6 +292,7 @@ export const SonaPad: React.FC = () => {
                 hueRange={hueRange}
                 noteMarkers={noteMarkers}
                 frequencyAxis={frequencyAxis}
+                zones={zoneLabels}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -324,8 +331,8 @@ export const SonaPad: React.FC = () => {
               }}
             >
               <ControlPanel
-                timbre={timbre}
-                onTimbreChange={updateTimbre}
+                timbres={timbres}
+                onTimbresChange={updateTimbres}
                 mappingX={mappings.x}
                 mappingY={mappings.y}
                 tonalAxis={tonalAxis}
