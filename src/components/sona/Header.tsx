@@ -51,10 +51,6 @@ export const Header: React.FC<HeaderProps> = ({
           Touch-based sensory instrument
         </span>
 
-        {/* Temporary tag for tablet tests: confirms which build is loaded */}
-        <span className="text-[9px] text-muted-foreground/60 tracking-wide mt-0.5">
-          build timbres 14 (pentatônicas)
-        </span>
       </div>
 
       <div className="flex items-center gap-4">
