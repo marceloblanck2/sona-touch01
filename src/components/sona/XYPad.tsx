@@ -799,13 +799,13 @@ export const XYPad: React.FC<XYPadProps> = ({
           {zones.map((name, i) => (
             <div
               key={`${name}-${i}`}
-              className="flex-1 flex items-start justify-center pt-2"
+              className="flex-1 basis-0 min-w-0 overflow-hidden flex items-end justify-center pb-2"
               style={{
                 borderLeft: i === 0 ? 'none' : `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.22)`,
                 background: i % 2 === 0 ? 'hsl(0 0% 100% / 0.012)' : 'transparent',
               }}
             >
-              <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
+              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/70 truncate px-1">
                 {name}
               </span>
             </div>
