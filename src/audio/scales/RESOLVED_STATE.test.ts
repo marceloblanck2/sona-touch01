@@ -165,3 +165,15 @@ describe('buildResolvedState', () => {
     expect(state.octave).toBe(note.octave);
   });
 });
+
+describe('buildResolvedState: the hue is the note colour', () => {
+  const note = (midi: number) => ({ freq: 432 * Math.pow(2, (midi - 69) / 12), midi, noteName: 'x', role: 'anchor', scaleDegree: 1, octave: 4 }) as never;
+  const base = { velocity: 0.5, yEnergy: 0.5, restingDuration: 0, scaleDegreeNormalized: 0.3, hueStart: 10, hueEnd: 300 };
+
+  it('does not depend on the field arc or on the octave', () => {
+    const a = buildResolvedState({ ...base, note: note(69) });
+    const b = buildResolvedState({ ...base, note: note(81), hueStart: 200, hueEnd: 40, scaleDegreeNormalized: 0.9 });
+    expect(a.hue).toBeCloseTo(240);
+    expect(b.hue).toBeCloseTo(240);
+  });
+});

@@ -10,6 +10,8 @@ import {
   getColorMood,
   frequencyToHue,
   audioToColor,
+  pitchClassHue,
+  frequencyToPitchHue,
 } from './colorUtils';
 import { PHI, BASE_FREQUENCY } from './constants';
 
@@ -193,5 +195,27 @@ describe('audioToColor', () => {
   it('maps amplitude 0 -> 1 to lightness 35 -> 85', () => {
     expect(audioToColor(432, 0, 0).l).toBe(35);
     expect(audioToColor(432, 1, 0).l).toBe(85);
+  });
+});
+
+describe('pitch hue: the colour belongs to the note', () => {
+  it('La is blue, Re is orange, Fa is green, and each semitone steps 30 degrees', () => {
+    expect(pitchClassHue(9)).toBe(240);
+    expect(pitchClassHue(2)).toBe(30);
+    expect(pitchClassHue(5)).toBe(120);
+    expect(pitchClassHue(3) - pitchClassHue(2)).toBe(30);
+  });
+
+  it('the same note has the same colour in every octave', () => {
+    expect(pitchClassHue(9 + 12)).toBe(pitchClassHue(9));
+    expect(frequencyToPitchHue(432)).toBeCloseTo(240); // A4
+    expect(frequencyToPitchHue(216)).toBeCloseTo(240); // A3
+    expect(frequencyToPitchHue(864)).toBeCloseTo(240); // A5
+  });
+
+  it('a glissando passes through the colours in between', () => {
+    const semitoneUp = 432 * Math.pow(2, 1 / 12);
+    expect(frequencyToPitchHue(semitoneUp)).toBeCloseTo(270);
+    expect(frequencyToPitchHue(Math.sqrt(432 * semitoneUp))).toBeCloseTo(255);
   });
 });

@@ -12,7 +12,7 @@ import {
   LOCK,
   ECHO
 } from '../utils/constants';
-import { SynestheticParams, audioToColor, HSLColor } from '../utils/colorUtils';
+import { SynestheticParams, audioToColor, frequencyToPitchHue, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
 import { LoopManager } from './LoopManager';
 import { SCALES } from './scales/SCALES';
@@ -1703,14 +1703,22 @@ export class AudioEngine {
 
     // Fallback to legacy frequency-based color
     const [hs, he] = this.getHueRange();
-    return audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs, he);
+    return {
+      ...audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs, he),
+      h: frequencyToPitchHue(voice.currentFrequency),
+    };
   }
 
   getAverageColor(): HSLColor | null {
     const ids = VoiceManager.getAllVoiceIds();
     if (ids.length === 0) return null;
 
-    let hueSum = 0, satSum = 0, lightSum = 0;
+    // hue is an angle: average it on the circle (350 and 10 give 0, not 180)
+    let hueSin = 0, hueCos = 0, satSum = 0, lightSum = 0;
+    const addHue = (h: number) => {
+      hueSin += Math.sin((h * Math.PI) / 180);
+      hueCos += Math.cos((h * Math.PI) / 180);
+    };
     let count = 0;
 
     ids.forEach(id => {
@@ -1718,13 +1726,13 @@ export class AudioEngine {
       if (voice && voice.isActive) {
         const resolved = this.resolvedStates.get(id);
         if (resolved) {
-          hueSum += resolved.hue;
+          addHue(resolved.hue);
           satSum += resolved.saturation;
           lightSum += resolved.lightness;
         } else {
           const [hs2, he2] = this.getHueRange();
           const c = audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs2, he2);
-          hueSum += c.h;
+          addHue(frequencyToPitchHue(voice.currentFrequency));
           satSum += c.s;
           lightSum += c.l;
         }
@@ -1733,7 +1741,8 @@ export class AudioEngine {
     });
 
     if (count === 0) return null;
-    return { h: Math.round(hueSum / count), s: Math.round(satSum / count), l: Math.round(lightSum / count) };
+    const hue = ((Math.atan2(hueSin, hueCos) * 180) / Math.PI + 360) % 360;
+    return { h: Math.round(hue), s: Math.round(satSum / count), l: Math.round(lightSum / count) };
   }
 
   get initialized(): boolean {

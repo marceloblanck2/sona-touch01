@@ -4,6 +4,7 @@
 
 import { NoteRole } from './SCALES';
 import { ScaleNote } from './TUNING';
+import { pitchClassHue } from '../../utils/colorUtils';
 
 // ============================================================================
 // CONSTANTS — todas concentradas aqui para facilitar tuning
@@ -123,6 +124,7 @@ export interface VisualDerivationInput {
   role: NoteRole;
   hueStart: number;
   hueEnd: number;
+  hueOverride?: number; // when given, the colour is this hue (the note's own colour)
 }
 
 export interface VisualOutput {
@@ -142,10 +144,11 @@ export function deriveVisualState(input: VisualDerivationInput): VisualOutput {
     role,
     hueStart,
     hueEnd,
+    hueOverride,
   } = input;
 
   // --- Hue: position in field arc ---
-  const hue = lerp(hueStart, hueEnd, scaleDegreeNormalized);
+  const hue = hueOverride ?? lerp(hueStart, hueEnd, scaleDegreeNormalized);
 
   // --- Base saturation from velocity ---
   let saturation = lerp(SATURATION.min, SATURATION.max, velocity);
@@ -205,6 +208,8 @@ export function buildResolvedState(input: ResolvedStateInput): ResolvedState {
     role: note.role,
     hueStart,
     hueEnd,
+    // the colour belongs to the note (same note, same colour, in every field and octave)
+    hueOverride: pitchClassHue(note.midi),
   });
 
   return {

@@ -205,6 +205,22 @@ export function frequencyToHue(
 // freq: current frequency in Hz
 // amplitude: 0-1 output level → lightness
 // intensity: 0-1 vowel morphing intensity → saturation
+/**
+ * Hue of a pitch on the colour wheel: one step of 30 degrees per semitone, and the same note
+ * has the same colour in every octave. La (A) is blue (240), Re is orange (30), Fa is green (120).
+ * `pitchClass` may be fractional (a glissando passes through every colour in between).
+ */
+export function pitchClassHue(pitchClass: number): number {
+  const pc = ((pitchClass % 12) + 12) % 12;
+  return (pc * 30 + 330) % 360;
+}
+
+/** The same wheel for a frequency in Hz (432 tuning, A4 = 432), for the free mode. */
+export function frequencyToPitchHue(freq: number): number {
+  const midi = 69 + 12 * Math.log2(Math.max(freq, 1) / BASE_FREQUENCY);
+  return pitchClassHue(midi);
+}
+
 export function audioToColor(
   freq: number,
   amplitude: number,
