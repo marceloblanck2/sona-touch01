@@ -9,6 +9,8 @@ import { PresetPanel } from './PresetPanel';
 const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
+import { StopButton } from './StopButton';
+import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { TonalField, buildTonalField, SCALE_CHOICES } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
@@ -265,13 +267,7 @@ export const SonaPad: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         <DebugOverlay />
 
-        <Header
-          lockedNote={lockedNote}
-          onToggleLock={toggleNoteLock}
-          activeVoices={activeVoices}
-          color={color}
-          onStop={stopAllSound}
-        />
+        <Header color={color} />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
@@ -314,6 +310,17 @@ export const SonaPad: React.FC = () => {
                 onAdjustTrail={handleAdjustTrail}
                 onAdjustVolume={handleAdjustVolume}
               />
+            </div>
+
+            {/* Hold, Stop and the voice counter sit right under the pad */}
+            <div className="flex items-center justify-between gap-4 px-1">
+              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
+              <StopButton
+                onStop={stopAllSound}
+                color={color}
+                activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
+              />
+              <VoiceIndicator activeVoices={activeVoices} color={color} />
             </div>
           </div>
 

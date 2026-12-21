@@ -187,8 +187,41 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     if (next.length > 0) onTimbresChange(next);
   };
 
-  return (
-    <div className="space-y-4">
+  // Panel order: mode, timbres, the colour (under the timbres in Free, under the levels in
+  // Tonal, where it only tints the background), the levels, and the mapping at the end.
+  const modeBlock = (
+    <>
+      <div className="space-y-2">
+        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          Mode
+        </label>
+        <div className="flex gap-2">
+          <PillButton
+            active={isTonal}
+            label="Tonal"
+            color={color}
+            onClick={() => onModeChange('tonal')}
+          />
+          <PillButton
+            active={!isTonal}
+            label="Free"
+            color={color}
+            onClick={() => onModeChange('free')}
+          />
+        </div>
+        <p className="text-[10px] text-muted-foreground/70">
+          {isTonal
+            ? 'Notes snap to the scale, so you can play melodies.'
+            : 'Free glissando, no scale.'}
+        </p>
+        {isTonal && fieldSelector}
+      </div>
+
+    </>
+  );
+
+  const timbreBlock = (
+    <>
       <div className="space-y-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           Timbre
@@ -225,32 +258,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Mode
-        </label>
-        <div className="flex gap-2">
-          <PillButton
-            active={isTonal}
-            label="Tonal"
-            color={color}
-            onClick={() => onModeChange('tonal')}
-          />
-          <PillButton
-            active={!isTonal}
-            label="Free"
-            color={color}
-            onClick={() => onModeChange('free')}
-          />
-        </div>
-        <p className="text-[10px] text-muted-foreground/70">
-          {isTonal
-            ? 'Notes snap to the scale, so you can play melodies.'
-            : 'Free glissando, no scale.'}
-        </p>
-        {isTonal && fieldSelector}
-      </div>
+    </>
+  );
 
+  const levelsBlock = (
+    <>
       <div className="space-y-2 pt-1">
         <InlineStepper
           label="Volume"
@@ -258,6 +270,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           color={color}
           onMinus={() => onVolumeChange(clamp(volume - 0.08, 0, 1))}
           onPlus={() => onVolumeChange(clamp(volume + 0.08, 0, 1))}
+        />
+
+        <InlineStepper
+          label="Size"
+          value={`${Math.round(glowSize * 100)}%`}
+          color={color}
+          onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
+          onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
         />
 
         <InlineStepper
@@ -273,14 +293,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
 
         <InlineStepper
-          label="Size"
-          value={`${Math.round(glowSize * 100)}%`}
-          color={color}
-          onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
-          onPlus={() => onGlowSizeChange(clamp(glowSize + 0.15, 0.3, 3))}
-        />
-
-        <InlineStepper
           label="Echo"
           value={echoTime && !onlyPerc ? `${echoTime.toFixed(1)}s` : 'Off'}
           color={color}
@@ -290,12 +302,27 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
       </div>
 
+    </>
+  );
+
+  const colorBlock = (
+    <>
       <div className="space-y-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           Color
         </label>
         <ColorPicker color={color} onChange={onColorChange} />
       </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      {modeBlock}
+      {timbreBlock}
+      {!isTonal && colorBlock}
+      {levelsBlock}
+      {isTonal && colorBlock}
       <div className="pt-2 border-t border-border/30">
         <div className="space-y-4">
 {zoned ? (
