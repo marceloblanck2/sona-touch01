@@ -130,15 +130,22 @@ export const SCALE_ZONE_SETS = {
 
 export type ScaleZoneSet = keyof typeof SCALE_ZONE_SETS;
 
+/** Zones from an explicit list of scale keys (2 to 4), all on the same tonic. */
+export function buildScaleZoneFieldsFromKeys(rootPc: number, keys: readonly string[]): TonalField[] {
+  return keys.map((key) => buildTonalField(rootPc, key));
+}
+
 export function buildScaleZoneFields(rootPc: number, set: ScaleZoneSet): TonalField[] {
   return SCALE_ZONE_SETS[set].map((key) => buildTonalField(rootPc, key));
 }
 
 /** Which set the zones belong to, or null when they are not one of the two sets. */
 export function scaleZoneSetOf(fields: TonalField[]): ScaleZoneSet | null {
+  // A set still counts when only its first zones are in use (for example a scene with three zones).
   const keys = fields.map((f) => f.scaleKey).join(',');
-  if (keys === SCALE_ZONE_SETS.major.join(',')) return 'major';
-  if (keys === SCALE_ZONE_SETS.minor.join(',')) return 'minor';
+  for (const name of ['major', 'minor'] as const) {
+    if (fields.length >= 2 && SCALE_ZONE_SETS[name].join(',').startsWith(keys)) return name;
+  }
   return null;
 }
 

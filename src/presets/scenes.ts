@@ -17,7 +17,10 @@ export interface Scene {
   scaleKey?: string;
   /** Four scale zones, major or minor. Tonal only; used instead of scaleKey. */
   zones?: ScaleZoneSet;
-  timbre: Timbre;
+  /** Or a custom list of 2 to 4 scale zones. Tonal only; used instead of scaleKey. */
+  zoneScales?: string[];
+  /** One timbre for the whole pad, or two or more to split the pad into timbre zones. */
+  timbres: Timbre[];
   color: HSLColor;
   glowSize: number;
   trailDuration: number;
@@ -31,7 +34,7 @@ export const SCENES: Scene[] = [
     name: 'Glide',
     blurb: 'Free pitch, like a string',
     mode: 'free',
-    timbre: 'light',
+    timbres: ['light'],
     color: { h: 210, s: 60, l: 55 },
     glowSize: 0.75,
     trailDuration: 3,
@@ -44,7 +47,7 @@ export const SCENES: Scene[] = [
     mode: 'tonal',
     rootPc: 9,
     scaleKey: 'minor_pentatonic',
-    timbre: 'light',
+    timbres: ['light'],
     color: { h: 190, s: 70, l: 55 },
     glowSize: 0.8,
     trailDuration: 5,
@@ -57,7 +60,7 @@ export const SCENES: Scene[] = [
     mode: 'tonal',
     rootPc: 0,
     scaleKey: 'whole_tone',
-    timbre: 'pure',
+    timbres: ['pure'],
     color: { h: 300, s: 50, l: 60 },
     glowSize: 1,
     trailDuration: 6,
@@ -68,20 +71,31 @@ export const SCENES: Scene[] = [
     name: 'Pulse',
     blurb: 'Percussive, free play',
     mode: 'free',
-    timbre: 'perc',
+    timbres: ['perc'],
     color: { h: 320, s: 80, l: 58 },
     glowSize: 0.6,
     trailDuration: 1,
     echoTime: 0.4,
   },
   {
+    id: 'two-hands',
+    name: 'Two Hands',
+    blurb: 'Percussive on the left, light on the right',
+    mode: 'free',
+    timbres: ['perc', 'light'],
+    color: { h: 150, s: 60, l: 52 },
+    glowSize: 0.7,
+    trailDuration: 2,
+    echoTime: 0.4,
+  },
+  {
     id: 'bright-day',
     name: 'Bright Day',
-    blurb: 'Four major scales side by side',
+    blurb: 'Three major scales side by side',
     mode: 'tonal',
     rootPc: 2,
-    zones: 'major',
-    timbre: 'light',
+    zoneScales: ['major', 'major_pentatonic', 'whole_tone'],
+    timbres: ['light'],
     color: { h: 35, s: 75, l: 58 },
     glowSize: 0.9,
     trailDuration: 2,
@@ -94,7 +108,7 @@ export const SCENES: Scene[] = [
     mode: 'tonal',
     rootPc: 2,
     zones: 'minor',
-    timbre: 'heavy',
+    timbres: ['heavy'],
     color: { h: 270, s: 55, l: 50 },
     glowSize: 0.9,
     trailDuration: 2.6,

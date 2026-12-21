@@ -14,7 +14,7 @@ import { ScenePanel } from './ScenePanel';
 import type { Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
-import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields } from '../../audio/scales/MUSICAL_PRESETS';
+import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields, buildScaleZoneFieldsFromKeys } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
@@ -164,9 +164,11 @@ export const SonaPad: React.FC = () => {
   const handleLoadScene = useCallback(
     (scene: Scene) => {
       applySettings({ mappingX: 'pan', mappingY: 'frequency', color: scene.color });
-      updateTimbres([scene.timbre]);
+      updateTimbres(scene.timbres);
       if (scene.mode === 'free') {
         updateTonalField(null);
+      } else if (scene.zoneScales) {
+        updateScaleZones(buildScaleZoneFieldsFromKeys(scene.rootPc ?? 2, scene.zoneScales));
       } else if (scene.zones) {
         updateScaleZones(buildScaleZoneFields(scene.rootPc ?? 2, scene.zones));
       } else {

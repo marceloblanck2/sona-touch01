@@ -13,7 +13,12 @@ describe('scenes', () => {
     for (const scene of SCENES.filter((s) => s.mode === 'tonal')) {
       expect(scene.rootPc).toBeGreaterThanOrEqual(0);
       expect(scene.rootPc).toBeLessThan(12);
-      expect(!!scene.scaleKey).not.toBe(!!scene.zones);
+      expect([scene.scaleKey, scene.zones, scene.zoneScales].filter(Boolean)).toHaveLength(1);
+      if (scene.zoneScales) {
+        expect(scene.zoneScales.length).toBeGreaterThanOrEqual(2);
+        expect(scene.zoneScales.length).toBeLessThanOrEqual(4);
+        for (const k of scene.zoneScales) expect(SCALE_CHOICES.some((c) => c.key === k)).toBe(true);
+      }
       if (scene.scaleKey) expect(SCALE_CHOICES.some((c) => c.key === scene.scaleKey)).toBe(true);
     }
   });
@@ -22,6 +27,7 @@ describe('scenes', () => {
     for (const scene of SCENES.filter((s) => s.mode === 'free')) {
       expect(scene.scaleKey).toBeUndefined();
       expect(scene.zones).toBeUndefined();
+      expect(scene.zoneScales).toBeUndefined();
     }
   });
 
@@ -32,13 +38,18 @@ describe('scenes', () => {
       expect(s.trailDuration).toBeGreaterThanOrEqual(0.5);
       expect(s.trailDuration).toBeLessThanOrEqual(8);
       expect(s.echoTime === 0 || (s.echoTime >= ECHO.TIME_MIN && s.echoTime <= ECHO.TIME_MAX)).toBe(true);
-      expect(['pure', 'light', 'heavy', 'perc']).toContain(s.timbre);
+      expect(s.timbres.length).toBeGreaterThanOrEqual(1);
+      expect(s.timbres.length).toBeLessThanOrEqual(4);
+      for (const t of s.timbres) expect(['pure', 'light', 'heavy', 'perc']).toContain(t);
+      // timbre zones and scale zones are exclusive
+      if (s.timbres.length > 1) expect(s.mode).toBe('free');
     }
   });
 
   it('show a mix: free and tonal, with and without zones', () => {
     expect(SCENES.some((s) => s.mode === 'free')).toBe(true);
-    expect(SCENES.some((s) => s.zones === 'major')).toBe(true);
+    expect(SCENES.some((s) => s.zoneScales?.length === 3)).toBe(true);
+    expect(SCENES.some((s) => s.timbres.length > 1)).toBe(true);
     expect(SCENES.some((s) => s.zones === 'minor')).toBe(true);
     expect(SCENES.some((s) => s.scaleKey)).toBe(true);
   });
