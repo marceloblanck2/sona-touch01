@@ -13,7 +13,7 @@ interface HeaderProps {
   onToggleLock: () => void;
 }
 
-const BUILD_TAG = 'build zones 18 (english UI)';
+const BUILD_TAG = 'build zones 19 (light volume)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
