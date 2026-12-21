@@ -11,7 +11,8 @@ import {
   frequencyToHue,
   audioToColor,
   pitchLightnessOffset,
-  PITCH_LIGHTNESS_RANGE,
+  PITCH_LIGHTNESS_LOW,
+  PITCH_LIGHTNESS_HIGH,
   pitchClassHue,
   frequencyToPitchHue,
 } from './colorUtils';
@@ -230,8 +231,11 @@ describe('pitch lightness', () => {
     expect(pitchLightnessOffset(0.5)).toBeCloseTo(0, 5);
   });
   it('stays inside its range', () => {
-    expect(pitchLightnessOffset(-3)).toBe(-PITCH_LIGHTNESS_RANGE);
-    expect(pitchLightnessOffset(9)).toBe(PITCH_LIGHTNESS_RANGE);
+    expect(pitchLightnessOffset(-3)).toBe(-PITCH_LIGHTNESS_LOW);
+    expect(pitchLightnessOffset(9)).toBe(PITCH_LIGHTNESS_HIGH);
+  });
+  it('the bass goes darker than the treble goes lighter', () => {
+    expect(-pitchLightnessOffset(0)).toBeGreaterThan(pitchLightnessOffset(1));
   });
   it('Livre: the same level is lighter at 880 Hz than at 110 Hz', () => {
     expect(audioToColor(880, 0.5, 0.5).l).toBeGreaterThan(audioToColor(110, 0.5, 0.5).l);

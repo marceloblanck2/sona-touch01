@@ -223,11 +223,15 @@ export function frequencyToPitchHue(freq: number): number {
 
 // Low notes are darker and high notes lighter. norm is 0 (lowest) to 1 (highest);
 // the offset adds to the lightness the other rules already give (expression, role).
-export const PITCH_LIGHTNESS_RANGE = 10;
+// The low end goes much darker than the high end goes lighter, so the bass reads as deep.
+export const PITCH_LIGHTNESS_LOW = 25;
+export const PITCH_LIGHTNESS_HIGH = 10;
 
 export function pitchLightnessOffset(norm: number): number {
   const n = Math.min(Math.max(norm, 0), 1);
-  return (n - 0.5) * 2 * PITCH_LIGHTNESS_RANGE;
+  return n < 0.5
+    ? -PITCH_LIGHTNESS_LOW * (1 - n * 2)
+    : PITCH_LIGHTNESS_HIGH * (n * 2 - 1);
 }
 
 // Livre: the pad spans about 110 Hz to 880 Hz, three octaves

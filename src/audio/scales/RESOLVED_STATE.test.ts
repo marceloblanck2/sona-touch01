@@ -81,8 +81,8 @@ describe('deriveVisualState — saturation/lightness base + role modifiers', () 
       hueStart: 0,
       hueEnd: 1,
     });
-    // base lerp(25,75,1)=75, + pitch offset at the lowest note (-10), + motion.lightness (+5) = 70
-    expect(lightness).toBeCloseTo(70, 10);
+    // base lerp(25,75,1)=75, + pitch offset at the lowest note (-25), + motion.lightness (+5) = 55
+    expect(lightness).toBeCloseTo(55, 10);
   });
 });
 
@@ -120,8 +120,8 @@ describe('deriveVisualState — clamping under extreme input', () => {
     expect(result.saturation).toBeCloseTo(SATURATION.clampMax, 10);
     // glow: 0.3 + 1*0.3 + 1*0.2 = 0.8, +tension.glow(0.25)=1.05, +restingBoost(0.25)=1.30 -> clamps to 1
     expect(result.glow).toBeCloseTo(GLOW.clampMax, 10);
-    // lightness: lerp(25,75,1)=75, pitch offset at the lowest note (-10), +tension.lightness(+8)=73 -> below clampMax (85), NOT clamped
-    expect(result.lightness).toBeCloseTo(73, 10);
+    // lightness: lerp(25,75,1)=75, pitch offset at the lowest note (-25), +tension.lightness(+8)=58 -> below clampMax (85), NOT clamped
+    expect(result.lightness).toBeCloseTo(58, 10);
     expect(result.lightness).toBeLessThan(LIGHTNESS.clampMax);
     // scale: 1.0 + tension.scale(0.18) + restingBoost(0.20) = 1.38 -> below clampMax (1.5), NOT clamped
     expect(result.scale).toBeCloseTo(1.38, 10);
