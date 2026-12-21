@@ -4,7 +4,7 @@
 
 import { NoteRole } from './SCALES';
 import { ScaleNote } from './TUNING';
-import { pitchClassHue } from '../../utils/colorUtils';
+import { pitchClassHue, pitchLightnessOffset } from '../../utils/colorUtils';
 
 // ============================================================================
 // CONSTANTS — todas concentradas aqui para facilitar tuning
@@ -155,6 +155,8 @@ export function deriveVisualState(input: VisualDerivationInput): VisualOutput {
 
   // --- Base lightness from yEnergy ---
   let lightness = lerp(LIGHTNESS.min, LIGHTNESS.max, yEnergy);
+  // Low notes darker, high notes lighter
+  lightness += pitchLightnessOffset(scaleDegreeNormalized);
 
   // --- Base scale and glow ---
   let scale = SCALE.base;

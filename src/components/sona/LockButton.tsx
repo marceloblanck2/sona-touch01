@@ -1,7 +1,7 @@
 // Holds the current note in the background, like a sustain pedal.
 
 import React from 'react';
-import { Lock, LockOpen } from 'lucide-react';
+import { Pin, PinOff } from 'lucide-react';
 import { HSLColor } from '../../utils/colorUtils';
 
 interface LockButtonProps {
@@ -11,7 +11,7 @@ interface LockButtonProps {
 }
 
 export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, color }) => {
-  const Icon = lockedNote ? Lock : LockOpen;
+  const Icon = lockedNote ? Pin : PinOff;
 
   return (
     <button
@@ -38,10 +38,10 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, co
           ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
           : '1px solid hsl(220 15% 18%)',
       }}
-      title="Lock or release the note (space bar)"
+      title="Hold the note after you lift your finger, press again to release (space bar)"
     >
       <Icon size={14} />
-      <span>{lockedNote ? `Locked ${lockedNote}` : 'Lock'}</span>
+      <span>{lockedNote ? `Holding ${lockedNote}` : 'Hold'}</span>
     </button>
   );
 };

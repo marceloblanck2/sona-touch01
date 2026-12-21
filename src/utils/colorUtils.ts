@@ -221,6 +221,20 @@ export function frequencyToPitchHue(freq: number): number {
   return pitchClassHue(midi);
 }
 
+// Low notes are darker and high notes lighter. norm is 0 (lowest) to 1 (highest);
+// the offset adds to the lightness the other rules already give (expression, role).
+export const PITCH_LIGHTNESS_RANGE = 10;
+
+export function pitchLightnessOffset(norm: number): number {
+  const n = Math.min(Math.max(norm, 0), 1);
+  return (n - 0.5) * 2 * PITCH_LIGHTNESS_RANGE;
+}
+
+// Livre: the pad spans about 110 Hz to 880 Hz, three octaves
+export function frequencyToPitchNorm(freq: number): number {
+  return Math.log2(Math.max(freq, 1) / 110) / 3;
+}
+
 export function audioToColor(
   freq: number,
   amplitude: number,
@@ -231,6 +245,6 @@ export function audioToColor(
   return {
     h: frequencyToHue(freq, hueStart, hueEnd),
     s: Math.round(40 + intensity * 60),  // 40-100% saturation
-    l: Math.round(35 + amplitude * 50),  // 35-85% lightness
+    l: Math.round(Math.min(Math.max(35 + amplitude * 50 + pitchLightnessOffset(frequencyToPitchNorm(freq)), 15), 90)),  // 35-85% from level, then darker low and lighter high
   };
 }

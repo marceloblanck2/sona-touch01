@@ -10,6 +10,8 @@ import {
   getColorMood,
   frequencyToHue,
   audioToColor,
+  pitchLightnessOffset,
+  PITCH_LIGHTNESS_RANGE,
   pitchClassHue,
   frequencyToPitchHue,
 } from './colorUtils';
@@ -192,9 +194,10 @@ describe('audioToColor', () => {
     expect(audioToColor(432, 0, 1).s).toBe(100);
   });
 
-  it('maps amplitude 0 -> 1 to lightness 35 -> 85', () => {
-    expect(audioToColor(432, 0, 0).l).toBe(35);
-    expect(audioToColor(432, 1, 0).l).toBe(85);
+  it('maps amplitude 0 -> 1 to lightness 35 -> 85 at the middle of the pitch range', () => {
+    // 311.13 Hz is 1.5 octaves above 110 Hz, where the pitch lightness offset is 0
+    expect(audioToColor(311.127, 0, 0).l).toBe(35);
+    expect(audioToColor(311.127, 1, 0).l).toBe(85);
   });
 });
 
@@ -217,5 +220,20 @@ describe('pitch hue: the colour belongs to the note', () => {
     const semitoneUp = 432 * Math.pow(2, 1 / 12);
     expect(frequencyToPitchHue(semitoneUp)).toBeCloseTo(270);
     expect(frequencyToPitchHue(Math.sqrt(432 * semitoneUp))).toBeCloseTo(255);
+  });
+});
+
+describe('pitch lightness', () => {
+  it('is darker for low notes and lighter for high notes', () => {
+    expect(pitchLightnessOffset(0)).toBeLessThan(0);
+    expect(pitchLightnessOffset(1)).toBeGreaterThan(0);
+    expect(pitchLightnessOffset(0.5)).toBeCloseTo(0, 5);
+  });
+  it('stays inside its range', () => {
+    expect(pitchLightnessOffset(-3)).toBe(-PITCH_LIGHTNESS_RANGE);
+    expect(pitchLightnessOffset(9)).toBe(PITCH_LIGHTNESS_RANGE);
+  });
+  it('Livre: the same level is lighter at 880 Hz than at 110 Hz', () => {
+    expect(audioToColor(880, 0.5, 0.5).l).toBeGreaterThan(audioToColor(110, 0.5, 0.5).l);
   });
 });
