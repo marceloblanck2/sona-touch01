@@ -139,6 +139,13 @@ export class AudioEngine {
   // One shared reverb on the master bus (never one per voice): its size follows the trail length.
   // Built only from delays, gains and filters (the same node types the echo uses), because the
   // ConvolverNode can stay silent on iOS Safari. Four feedback combs per side plus two allpass stages.
+  private pitchUpdateAt = new Map<number, number>();
+
+  /** Glide time that follows the gap between position updates (never shorter than the base glide). */
+  static adaptiveGlide(baseGlide: number, gapSeconds: number): number {
+    return Math.min(0.09, Math.max(baseGlide, gapSeconds * 0.7));
+  }
+
   private reverbSend: GainNode | null = null;
   private reverbCombFeedback: GainNode[] = [];
   private reverbCombInput: GainNode[] = [];
@@ -1574,7 +1581,13 @@ export class AudioEngine {
             freq = baseFreq * (0.5 + value * 1.5);
           }
 
-          const glideTime = this.tonalField?.glideTime ?? RHYTHM.FAST;
+          // On a slow machine the position arrives in rare, large steps. A fixed short glide would then
+          // reach each target and wait for the next (a staircase you can hear), so the glide stretches
+          // to the time between updates and the pitch keeps moving until the next one lands.
+          const nowMs = performance.now();
+          const gapSeconds = (nowMs - (this.pitchUpdateAt.get(voice.id) ?? nowMs)) / 1000;
+          this.pitchUpdateAt.set(voice.id, nowMs);
+          const glideTime = AudioEngine.adaptiveGlide(this.tonalField?.glideTime ?? RHYTHM.FAST, gapSeconds);
           voice.currentFrequency = freq;
           this.lastPlayedFrequency = freq;
 

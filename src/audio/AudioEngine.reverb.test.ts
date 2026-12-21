@@ -108,3 +108,20 @@ describe('the reverb exists on every way of starting the sound', () => {
     expect((engine as unknown as Inner).reverbCombFeedback.length).toBe(8);
   });
 });
+
+describe('pitch glide follows the gap between updates', () => {
+  it('keeps the base glide when updates are frequent', () => {
+    expect(AudioEngine.adaptiveGlide(0.03, 0.016)).toBe(0.03);
+    expect(AudioEngine.adaptiveGlide(0.03, 0.033)).toBe(0.03);
+  });
+
+  it('stretches it when updates arrive slowly, up to a cap', () => {
+    expect(AudioEngine.adaptiveGlide(0.03, 0.1)).toBeCloseTo(0.07);
+    expect(AudioEngine.adaptiveGlide(0.03, 0.06)).toBeCloseTo(0.042);
+    expect(AudioEngine.adaptiveGlide(0.03, 0.5)).toBe(0.09);
+  });
+
+  it('never goes below a longer glide the field asks for', () => {
+    expect(AudioEngine.adaptiveGlide(0.08, 0.02)).toBe(0.08);
+  });
+});

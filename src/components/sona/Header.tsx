@@ -13,7 +13,7 @@ interface HeaderProps {
   onToggleLock: () => void;
 }
 
-const BUILD_TAG = 'build 35 (reverb em todos os caminhos)';
+const BUILD_TAG = 'build 36 (maquina lenta: glide e rabo)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

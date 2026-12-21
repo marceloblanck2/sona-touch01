@@ -33,7 +33,8 @@ const TRAIL_MAX_DPR = 1;
 const TRAIL_SATURATION_SCALE = 0.8;
 const TRAIL_PEAK_ALPHA = 0.3;
 const TRAIL_END_SIZE = 0.03; // fraction of the full size left at the very end of the tail (comet)
-const TRAIL_SIZE_POWER = 3; // above 1 = the tail thins faster along its length, so the end is finer
+const TRAIL_SIZE_POWER = 3;
+const TRAIL_GAP_FRACTION = 0.018; // distance between trail dots, as a fraction of the pad width (same as the pad's spacing) // above 1 = the tail thins faster along its length, so the end is finer
 const TRAIL_FADE_POWER = 1.25; // lower = the tail stays visible longer while it thins
 
 // Pre-rendered glow sprites, cached by quantized colour.
@@ -181,6 +182,15 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
       ctx.clearRect(0, 0, rect.width, rect.height);
       dirty = true;
 
+      // The fine end of the tail would turn into separate dots on a big pad (the dots are about 2% of the
+      // pad apart, in pixels), so between two dots that no longer touch we draw the ones in between.
+      const maxGap = TRAIL_GAP_FRACTION * rect.width;
+      let prevPx = 0;
+      let prevPy = 0;
+      let prevSize = 0;
+      let prevAlpha = 0;
+      let hasPrev = false;
+
       // Draw each trail point
       trailBuffer.forEach((point) => {
         const age = now - point.timestamp;
@@ -198,8 +208,36 @@ export const TrailCanvas: React.FC<TrailCanvasProps> = ({
 
         // Draw glow sprite (one drawImage per dot)
         const sprite = getGlowSprite(point.hue, point.saturation, point.lightness);
+
+        // Fill the gap to the previous dot of the same stroke (only where the tail is thin)
+        if (hasPrev) {
+          const dist = Math.hypot(px - prevPx, py - prevPy);
+          const reach = Math.max(size, 1) * 1.3;
+          if (dist > reach && dist < maxGap * 3) {
+            const steps = Math.min(8, Math.ceil(dist / reach));
+            for (let k = 1; k < steps; k++) {
+              const t = k / steps;
+              const s = prevSize + (size - prevSize) * t;
+              ctx.globalAlpha = prevAlpha + (easedLife - prevAlpha) * t;
+              ctx.drawImage(
+                sprite,
+                prevPx + (px - prevPx) * t - s,
+                prevPy + (py - prevPy) * t - s,
+                s * 2,
+                s * 2
+              );
+            }
+          }
+        }
+
         ctx.globalAlpha = easedLife;
         ctx.drawImage(sprite, px - size, py - size, size * 2, size * 2);
+
+        prevPx = px;
+        prevPy = py;
+        prevSize = size;
+        prevAlpha = easedLife;
+        hasPrev = true;
       });
       ctx.globalAlpha = 1;
 
