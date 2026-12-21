@@ -69,7 +69,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         </button>
         
         <div className="flex-1">
-          <p className="text-sm text-muted-foreground mb-1">Synesthetic Color</p>
+          <p className="text-sm text-muted-foreground mb-1">Color code</p>
           <input
             type="text"
             value={hexColor.toUpperCase()}

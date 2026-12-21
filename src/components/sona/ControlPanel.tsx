@@ -273,7 +273,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
 
         <InlineStepper
-          label="Size"
+          label="Brush Size"
           value={`${Math.round(glowSize * 100)}%`}
           color={color}
           onMinus={() => onGlowSizeChange(clamp(glowSize - 0.15, 0.3, 3))}
@@ -293,7 +293,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
 
         <InlineStepper
-          label="Echo"
+          label="Echo Time"
           value={echoTime && !onlyPerc ? `${echoTime.toFixed(1)}s` : 'Off'}
           color={color}
           disabled={onlyPerc}
@@ -309,7 +309,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     <>
       <div className="space-y-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Color
+          {/* In Tonal the notes have their own colours: this one only tints the background */}
+          {isTonal ? 'Background' : 'Brush Color'}
         </label>
         <ColorPicker color={color} onChange={onColorChange} />
       </div>

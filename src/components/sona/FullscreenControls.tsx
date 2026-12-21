@@ -93,7 +93,7 @@ export const FullscreenControls: React.FC<FullscreenControlsProps> = ({
           {icon}
         </span>
 
-        <span className="w-10 text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
+        <span className="w-[5.2rem] text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
           {label}
         </span>
 
@@ -234,7 +234,7 @@ export const FullscreenControls: React.FC<FullscreenControlsProps> = ({
 
         {renderStepControl({
           icon: <Circle size={15} />,
-          label: 'Size',
+          label: 'Brush Size',
           value: glowSize,
           steps: SIZE_STEPS,
           onChange: onSizeChange,

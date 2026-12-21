@@ -5,7 +5,7 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 44 (area da nota acesa, grade corrigida)';
+const BUILD_TAG = 'build 45 (nomes novos)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
