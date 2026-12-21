@@ -24,10 +24,10 @@ export const SATURATION = {
   clampMax: 100,
 } as const;
 
-// --- Lightness range (controlled by yEnergy) ---
+// --- Lightness: base level only. The note's height and role move it from there;
+// the expression axis (X) does not, so a note keeps its color wherever the finger is in X.
 export const LIGHTNESS = {
-  min: 25,
-  max: 75,
+  base: 55,
   clampMin: 15,
   clampMax: 85,
 } as const;
@@ -154,7 +154,7 @@ export function deriveVisualState(input: VisualDerivationInput): VisualOutput {
   let saturation = lerp(SATURATION.min, SATURATION.max, velocity);
 
   // --- Base lightness from yEnergy ---
-  let lightness = lerp(LIGHTNESS.min, LIGHTNESS.max, yEnergy);
+  let lightness: number = LIGHTNESS.base;
   // Low notes darker, high notes lighter
   lightness += pitchLightnessOffset(scaleDegreeNormalized);
 

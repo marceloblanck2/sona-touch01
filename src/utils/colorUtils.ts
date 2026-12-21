@@ -224,6 +224,8 @@ export function frequencyToPitchHue(freq: number): number {
 // Low notes are darker and high notes lighter. norm is 0 (lowest) to 1 (highest);
 // the offset adds to the lightness the other rules already give (expression, role).
 // The low end goes much darker than the high end goes lighter, so the bass reads as deep.
+// Same base level as the Tonal color (RESOLVED_STATE LIGHTNESS.base)
+export const LIGHTNESS_BASE = 55;
 export const PITCH_LIGHTNESS_LOW = 25;
 export const PITCH_LIGHTNESS_HIGH = 10;
 
@@ -249,6 +251,6 @@ export function audioToColor(
   return {
     h: frequencyToHue(freq, hueStart, hueEnd),
     s: Math.round(40 + intensity * 60),  // 40-100% saturation
-    l: Math.round(Math.min(Math.max(35 + amplitude * 50 + pitchLightnessOffset(frequencyToPitchNorm(freq)), 15), 90)),  // 35-85% from level, then darker low and lighter high
+    l: Math.round(Math.min(Math.max(LIGHTNESS_BASE + pitchLightnessOffset(frequencyToPitchNorm(freq)), 15), 90)),  // base level, darker low and lighter high; loudness does not change it
   };
 }

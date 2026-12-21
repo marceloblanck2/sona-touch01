@@ -71,7 +71,7 @@ describe('deriveVisualState — saturation/lightness base + role modifiers', () 
     expect(saturation).toBeCloseTo(52, 10);
   });
 
-  it('applies yEnergy-driven lightness and the "motion" role additive modifier', () => {
+  it('lightness is the base plus the pitch offset and the "motion" role modifier', () => {
     const { lightness } = deriveVisualState({
       scaleDegreeNormalized: 0,
       velocity: 0,
@@ -81,8 +81,25 @@ describe('deriveVisualState — saturation/lightness base + role modifiers', () 
       hueStart: 0,
       hueEnd: 1,
     });
-    // base lerp(25,75,1)=75, + pitch offset at the lowest note (-25), + motion.lightness (+5) = 55
-    expect(lightness).toBeCloseTo(55, 10);
+    // base 55, + pitch offset at the lowest note (-25), + motion.lightness (+5) = 35
+    expect(lightness).toBeCloseTo(35, 10);
+  });
+});
+
+describe('deriveVisualState — lightness ignores the expression axis', () => {
+  it('the same note has the same lightness at any yEnergy (the X position)', () => {
+    const at = (yEnergy: number) =>
+      deriveVisualState({
+        scaleDegreeNormalized: 0.5,
+        velocity: 0.3,
+        yEnergy,
+        restingDuration: 0,
+        role: 'anchor',
+        hueStart: 0,
+        hueEnd: 1,
+      }).lightness;
+    expect(at(0)).toBeCloseTo(at(1), 10);
+    expect(at(0.3)).toBeCloseTo(at(0.9), 10);
   });
 });
 
@@ -120,8 +137,8 @@ describe('deriveVisualState — clamping under extreme input', () => {
     expect(result.saturation).toBeCloseTo(SATURATION.clampMax, 10);
     // glow: 0.3 + 1*0.3 + 1*0.2 = 0.8, +tension.glow(0.25)=1.05, +restingBoost(0.25)=1.30 -> clamps to 1
     expect(result.glow).toBeCloseTo(GLOW.clampMax, 10);
-    // lightness: lerp(25,75,1)=75, pitch offset at the lowest note (-25), +tension.lightness(+8)=58 -> below clampMax (85), NOT clamped
-    expect(result.lightness).toBeCloseTo(58, 10);
+    // lightness: base 55, pitch offset at the lowest note (-25), +tension.lightness(+8)=38 -> below clampMax (85), NOT clamped
+    expect(result.lightness).toBeCloseTo(38, 10);
     expect(result.lightness).toBeLessThan(LIGHTNESS.clampMax);
     // scale: 1.0 + tension.scale(0.18) + restingBoost(0.20) = 1.38 -> below clampMax (1.5), NOT clamped
     expect(result.scale).toBeCloseTo(1.38, 10);

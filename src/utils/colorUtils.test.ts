@@ -195,10 +195,10 @@ describe('audioToColor', () => {
     expect(audioToColor(432, 0, 1).s).toBe(100);
   });
 
-  it('maps amplitude 0 -> 1 to lightness 35 -> 85 at the middle of the pitch range', () => {
+  it('lightness is the base level at the middle of the pitch range, whatever the loudness', () => {
     // 311.13 Hz is 1.5 octaves above 110 Hz, where the pitch lightness offset is 0
-    expect(audioToColor(311.127, 0, 0).l).toBe(35);
-    expect(audioToColor(311.127, 1, 0).l).toBe(85);
+    expect(audioToColor(311.127, 0, 0).l).toBe(55);
+    expect(audioToColor(311.127, 1, 0).l).toBe(55);
   });
 });
 
