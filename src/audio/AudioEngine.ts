@@ -90,7 +90,7 @@ const TONE_SPECS: Partial<Record<Timbre, ToneSpec>> = {
   light: {
     harmonics: [0.5, 1, 0, 0, 0, 0.22, 0, 0, 0, 0.05],
     octave: 0.5,
-    level: 1.2,
+    level: 0.85,
     cutoff: { MIN_RATIO: 1.4, MAX_RATIO: 3.2, Q: 0.5 },
     timing: { ATTACK: 0.004, ATTACK_WINDOW_MS: 80, RELEASE: 0.3 },
   },

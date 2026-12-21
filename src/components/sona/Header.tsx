@@ -7,20 +7,19 @@ import { LockButton } from './LockButton';
 interface HeaderProps {
   activeVoices: number;
   color: HSLColor;
-  isInitialized: boolean;
+  isInitialized?: boolean;
   onStop: () => void;
   lockedNote: string | null;
   onToggleLock: () => void;
 }
 
-const BUILD_TAG = 'build zones 18 (english UI)';
+const BUILD_TAG = 'build 26 (cores do main)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
 export const Header: React.FC<HeaderProps> = ({
   activeVoices,
   color,
-  isInitialized,
   onStop,
   lockedNote,
   onToggleLock,
@@ -64,23 +63,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
-          <div
-            className="w-2 h-2 rounded-full"
-            style={{
-              background: isInitialized
-                ? `hsl(${color.h} ${color.s}% ${color.l}%)`
-                : 'hsl(220 10% 40%)',
-              boxShadow: isInitialized
-                ? `0 0 10px hsl(${color.h} ${color.s}% ${color.l}% / 0.5)`
-                : 'none',
-            }}
-          />
-          <span className="text-xs text-muted-foreground">
-            {isInitialized ? '432 Hz' : 'Ready'}
-          </span>
-        </div>
-
         <LockButton lockedNote={lockedNote} onToggle={onToggleLock} color={color} />
 
         <StopButton

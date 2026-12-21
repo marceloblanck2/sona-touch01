@@ -2,10 +2,8 @@ import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
 import { XYPad } from './XYPad';
-import { Waveform } from './Waveform';
 import { ControlPanel, TIMBRE_LABELS } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
-import { VoiceIndicator } from './VoiceIndicator';
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
@@ -45,7 +43,6 @@ export const SonaPad: React.FC = () => {
     expressionMode,
     color,
     masterVolume,
-    getWaveformData,
     initialize,
     updateMapping,
     updateTonalAxis,
@@ -256,7 +253,6 @@ export const SonaPad: React.FC = () => {
           onToggleLock={toggleNoteLock}
           activeVoices={activeVoices}
           color={color}
-          isInitialized={isInitialized}
           onStop={stopAllSound}
         />
 
@@ -301,25 +297,6 @@ export const SonaPad: React.FC = () => {
                 onAdjustTrail={handleAdjustTrail}
                 onAdjustVolume={handleAdjustVolume}
               />
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="flex-1">
-                <Waveform getData={getWaveformData} color={color} height={80} />
-              </div>
-
-              <div
-                className="sona-panel px-4 py-3"
-                style={{
-                  borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
-                }}
-              >
-                <VoiceIndicator
-                  activeVoices={activeVoices}
-                  color={color}
-                  showText={true}
-                />
-              </div>
             </div>
           </div>
 
