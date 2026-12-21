@@ -78,6 +78,12 @@ const VOWEL_FORMANTS = {
 const FORMANT_GAIN_BASE_DB = 2;
 const FORMANT_GAIN_RANGE_DB = 4;
 const VOICE_PEAK_GAIN = 0.22;
+// Tonal voices follow the touch intensity; this lifts the floor so Tonal sits near the Free level.
+const TONAL_GAIN_FLOOR = 0.7;
+const TONAL_GAIN_SLOPE = 0.5;
+const TONAL_GAIN_MAX = 1.1;
+const tonalGainScale = (intensity: number) =>
+  Math.min(TONAL_GAIN_MAX, TONAL_GAIN_FLOOR + TONAL_GAIN_SLOPE * intensity);
 const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
 // Tone timbres ('light', 'heavy'): one PeriodicWave oscillator + one low-pass.
 // The oscillator runs BELOW the note (octave), so the harmonics of the wave map to the note
@@ -1746,7 +1752,7 @@ export class AudioEngine {
         );
       } else {
         voice.masterGain.gain.setTargetAtTime(
-          voice.intensity * VOICE_PEAK_GAIN,
+          tonalGainScale(voice.intensity) * VOICE_PEAK_GAIN,
           this.audioContext.currentTime,
           gainTc
         );

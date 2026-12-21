@@ -4,6 +4,9 @@ import { Header } from './Header';
 import { XYPad } from './XYPad';
 import { ControlPanel, TIMBRE_LABELS } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
+
+// The Visual presets only change color, size and trail now. Hidden until they become scenes.
+const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
@@ -347,6 +350,7 @@ export const SonaPad: React.FC = () => {
               />
             </div>
 
+            {SHOW_VISUAL_PRESETS && (
             <div
               className="sona-panel p-5"
               style={{
@@ -363,6 +367,7 @@ export const SonaPad: React.FC = () => {
                 accentColor={color}
               />
             </div>
+            )}
           </div>
         </div>
 
