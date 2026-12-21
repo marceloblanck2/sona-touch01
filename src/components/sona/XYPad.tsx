@@ -259,10 +259,14 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     const controlledHue = remapHueToControlledSpectrum(audioColor.h);
 
+    // Livre follows the same rule as Tonal: hue from the frequency, lightness from the
+    // note's height only, saturation from the gesture speed only. The old blend with a
+    // position-based color and the voice intensity is gone: both lagged behind the finger.
+    const normalizedSpeed = clamp(speed * 8, 0, 1);
     return {
       hue: controlledHue,
-      saturation: clamp(audioColor.s * 0.75 + fallback.saturation * 0.25, 40, 98),
-      lightness: clamp(audioColor.l * 0.7 + fallback.lightness * 0.3, 10, 88),
+      saturation: clamp(55 + normalizedSpeed * 40, 40, 98),
+      lightness: clamp(audioColor.l, 10, 88),
     };
   }, [getFallbackVisualColor, getVoiceColor, getResolvedState]);
 
