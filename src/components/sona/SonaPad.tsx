@@ -10,7 +10,7 @@ import { TonalFieldSelector } from './TonalFieldSelector';
 import { TonalField, buildTonalField } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
-import { audioEngine } from '../../audio/AudioEngine';
+import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
 
 const clamp = (value: number, min: number, max: number) =>
@@ -81,6 +81,11 @@ export const SonaPad: React.FC = () => {
   useEffect(() => {
     audioEngine.setEchoTime(echoTime);
   }, [echoTime]);
+
+  // The reverb is as long as the trail: short trail, short room; long trail, long room
+  useEffect(() => {
+    audioEngine.setReverbSize(AudioEngine.reverbSizeForTrail(trailDuration));
+  }, [trailDuration]);
 
   // Space bar locks and releases the note
   useEffect(() => {

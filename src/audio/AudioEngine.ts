@@ -135,6 +135,71 @@ export class AudioEngine {
   private masterGain: GainNode | null = null;
   private masterLimiter: DynamicsCompressorNode | null = null;
   private analyser: AnalyserNode | null = null;
+
+  // One shared reverb on the master bus (never one per voice): its size follows the trail length.
+  private reverbConvolver: ConvolverNode | null = null;
+  private reverbSend: GainNode | null = null;
+  private reverbSizeSeconds = 1.5;
+  private reverbTimer: ReturnType<typeof setTimeout> | null = null;
+  private static readonly REVERB_WET = 0.2;
+  private static readonly REVERB_MIN_SIZE = 0.5;
+  private static readonly REVERB_MAX_SIZE = 4;
+  private static readonly REVERB_STEP = 0.5; // sizes are quantized: fewer impulse responses to build
+
+  /** Trail length in seconds -> reverb size. A short trail gives a short room, a long trail a long one. */
+  static reverbSizeForTrail(trailSeconds: number): number {
+    const raw = 0.3 + trailSeconds * 0.55;
+    const clamped = Math.min(AudioEngine.REVERB_MAX_SIZE, Math.max(AudioEngine.REVERB_MIN_SIZE, raw));
+    return Math.round(clamped / AudioEngine.REVERB_STEP) * AudioEngine.REVERB_STEP;
+  }
+
+  setReverbSize(seconds: number): void {
+    this.reverbSizeSeconds = seconds;
+    if (!this.audioContext || !this.reverbConvolver || !this.reverbSend) return;
+    if (this.reverbTimer) clearTimeout(this.reverbTimer);
+    // Wait until the player stops pressing +/-, then swap the impulse response under a short fade
+    this.reverbTimer = setTimeout(() => this.applyReverbSize(), 160);
+  }
+
+  private applyReverbSize(): void {
+    const ctx = this.audioContext;
+    const send = this.reverbSend;
+    const conv = this.reverbConvolver;
+    if (!ctx || !send || !conv) return;
+    const now = ctx.currentTime;
+    send.gain.cancelScheduledValues(now);
+    send.gain.setValueAtTime(send.gain.value, now);
+    send.gain.linearRampToValueAtTime(0, now + 0.04);
+    setTimeout(() => {
+      if (!this.audioContext || this.reverbConvolver !== conv) return;
+      conv.buffer = this.buildReverbImpulse(this.reverbSizeSeconds);
+      const t = this.audioContext.currentTime;
+      send.gain.cancelScheduledValues(t);
+      send.gain.setValueAtTime(0, t);
+      send.gain.linearRampToValueAtTime(AudioEngine.REVERB_WET, t + 0.08);
+    }, 60);
+  }
+
+  /** Stereo noise with an exponential decay and a short pre-delay: a smooth, dark room. */
+  private buildReverbImpulse(seconds: number): AudioBuffer {
+    const ctx = this.audioContext!;
+    const rate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(rate * seconds));
+    const preDelay = Math.floor(rate * 0.012);
+    const buffer = ctx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let lp = 0;
+      for (let i = preDelay; i < length; i++) {
+        const t = (i - preDelay) / (length - preDelay);
+        const decay = Math.pow(1 - t, 3);            // reaches silence at the end, no click
+        const noise = Math.random() * 2 - 1;
+        lp += (noise - lp) * (0.55 - 0.4 * t);        // gets darker as it decays
+        data[i] = lp * decay;
+      }
+    }
+    return buffer;
+  }
   private synestheticParams: SynestheticParams = {
     frequency: BASE_FREQUENCY,
     harmonicDensity: 0.5,
@@ -235,6 +300,16 @@ export class AudioEngine {
     this.analyser.smoothingTimeConstant = 0.8;
 
     this.masterGain.connect(this.masterLimiter);
+
+    // Reverb send: master -> send -> convolver -> limiter (the dry path above stays untouched)
+    this.reverbConvolver = this.audioContext.createConvolver();
+    this.reverbConvolver.buffer = this.buildReverbImpulse(this.reverbSizeSeconds);
+    this.reverbSend = this.audioContext.createGain();
+    this.reverbSend.gain.setValueAtTime(AudioEngine.REVERB_WET, this.audioContext.currentTime);
+    this.masterGain.connect(this.reverbSend);
+    this.reverbSend.connect(this.reverbConvolver);
+    this.reverbConvolver.connect(this.masterLimiter);
+
     this.masterLimiter.connect(this.analyser);
     this.analyser.connect(this.audioContext.destination);
 

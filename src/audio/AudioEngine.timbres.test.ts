@@ -54,6 +54,7 @@ class FakeAudioContext {
   createOscillator = makeNode('oscillator');
   createGain = makeNode('gain');
   createDynamicsCompressor = makeNode('compressor');
+  createConvolver = makeNode('convolver');
   createAnalyser = makeNode('analyser');
   createBiquadFilter = makeNode('biquad');
   createStereoPanner = makeNode('panner');

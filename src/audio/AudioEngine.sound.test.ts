@@ -49,6 +49,7 @@ class FakeAudioContext {
   createOscillator = node;
   createGain = node;
   createDynamicsCompressor = node;
+  createConvolver = node;
   createAnalyser = node;
   createBiquadFilter = node;
   createStereoPanner = node;
