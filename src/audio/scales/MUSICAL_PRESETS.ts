@@ -28,8 +28,8 @@ export interface TonalField {
 export const MUSICAL_PRESETS: TonalField[] = [
   {
     id: 'tonal-free',
-    name: 'Livre — Cromático',
-    emotionalCharacter: 'exploração livre, sem restrição tonal',
+    name: 'Free — Chromatic',
+    emotionalCharacter: 'free exploration, no tonal restriction',
     rootMidi: 57,
     octaves: 4,
     scaleKey: 'chromatic',
@@ -42,7 +42,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
   // changes, so the difference can be heard.
   {
     id: 'tonal-d-major',
-    name: 'Ré maior — Clareza Aberta',
+    name: 'D major — Open Clarity',
     emotionalCharacter: 'clareza, leveza, abertura',
     rootMidi: 62,
     octaves: 4,
@@ -54,8 +54,8 @@ export const MUSICAL_PRESETS: TonalField[] = [
   },
   {
     id: 'tonal-d-minor',
-    name: 'Ré menor — Melancolia Difusa',
-    emotionalCharacter: 'melancolia difusa, introspecção',
+    name: 'D minor — Diffuse Melancholy',
+    emotionalCharacter: 'diffuse melancholy, introspection',
     rootMidi: 62,
     octaves: 4,
     scaleKey: 'natural_minor',
@@ -66,8 +66,8 @@ export const MUSICAL_PRESETS: TonalField[] = [
   },
   {
     id: 'tonal-d-harmonic',
-    name: 'Ré menor harmônica — Tensão Ritual',
-    emotionalCharacter: 'tensão ritual, dramaticidade, C# como sensível',
+    name: 'D harmonic minor — Ritual Tension',
+    emotionalCharacter: 'ritual tension, drama, C# as the leading tone',
     rootMidi: 62,    // D4 = 288 Hz — alinhado ao range do engine
     octaves: 4,
     scaleKey: 'harmonic_minor',
@@ -81,7 +81,7 @@ export const MUSICAL_PRESETS: TonalField[] = [
 // ── Field built from a note (the 12) and a scale ─────────────────────────────
 // What the two boxes in the interface choose. The fields above stay as they were.
 
-export const NOTE_NAMES = ['Dó', 'Dó#', 'Ré', 'Ré#', 'Mi', 'Fá', 'Fá#', 'Sol', 'Sol#', 'Lá', 'Lá#', 'Si'];
+export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 export interface ScaleChoice {
   key: string;
@@ -92,13 +92,13 @@ export interface ScaleChoice {
 }
 
 export const SCALE_CHOICES: ScaleChoice[] = [
-  { key: 'major', label: 'Maior', character: 'clareza, leveza, abertura', hueStart: 30, hueEnd: 140 },
-  { key: 'natural_minor', label: 'Menor', character: 'melancolia difusa, introspecção', hueStart: 260, hueEnd: 180 },
-  { key: 'harmonic_minor', label: 'Menor harmônica', character: 'tensão ritual, dramaticidade', hueStart: 0, hueEnd: 300 },
-  { key: 'major_pentatonic', label: 'Pentatônica maior', character: 'aberta, simples, sem dissonância', hueStart: 40, hueEnd: 150 },
-  { key: 'minor_pentatonic', label: 'Pentatônica menor', character: 'blues, introspecção sem atrito', hueStart: 250, hueEnd: 190 },
-  { key: 'whole_tone', label: 'Tons inteiros', character: 'flutuante, sem resolução', hueStart: 170, hueEnd: 300 },
-  { key: 'chromatic_steps', label: 'Cromática', character: 'todos os semitons, em degraus', hueStart: 0, hueEnd: 260 },
+  { key: 'major', label: 'Major', character: 'clarity, lightness, openness', hueStart: 30, hueEnd: 140 },
+  { key: 'natural_minor', label: 'Minor', character: 'diffuse melancholy, introspection', hueStart: 260, hueEnd: 180 },
+  { key: 'harmonic_minor', label: 'Harmonic minor', character: 'ritual tension, drama', hueStart: 0, hueEnd: 300 },
+  { key: 'major_pentatonic', label: 'Major pentatonic', character: 'open, simple, no dissonance', hueStart: 40, hueEnd: 150 },
+  { key: 'minor_pentatonic', label: 'Minor pentatonic', character: 'bluesy, introspective without friction', hueStart: 250, hueEnd: 190 },
+  { key: 'whole_tone', label: 'Whole tone', character: 'floating, unresolved', hueStart: 170, hueEnd: 300 },
+  { key: 'chromatic_steps', label: 'Chromatic', character: 'every semitone, in steps', hueStart: 0, hueEnd: 260 },
 ];
 
 /** Notes run from Dó4 (MIDI 60) to Si4 (71), like the fields above that start at Ré4. */

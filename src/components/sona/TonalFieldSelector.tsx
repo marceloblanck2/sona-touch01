@@ -1,6 +1,6 @@
 // SØNA Touch 01 — Tonal Field Selector
 // Two boxes: which of the 12 notes, and which scale.
-// "Glissando fluido" is the free mode (no scale), the same as the Livre switch.
+// "Fluid glissando" is the free mode (no scale), the same as the Livre switch.
 
 import React from 'react';
 import {
@@ -47,7 +47,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Nota
+            Note
           </span>
           <select
             className={selectClass}
@@ -65,7 +65,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
 
         <label className="space-y-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Escala
+            Scale
           </span>
           <select
             className={selectClass}
@@ -78,7 +78,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
                 {scale.label}
               </option>
             ))}
-            <option value={GLISSANDO}>Glissando fluido</option>
+            <option value={GLISSANDO}>Fluid glissando</option>
           </select>
         </label>
       </div>

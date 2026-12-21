@@ -15,8 +15,8 @@ describe('field built from a note and a scale', () => {
     const midis = NOTE_NAMES.map((_, pc) => buildTonalField(pc, 'major').rootMidi);
     expect(new Set(midis).size).toBe(12);
     midis.slice(1).forEach((m, i) => expect(m - midis[i]).toBe(1));
-    expect(buildTonalField(2, 'major').name).toBe('Ré maior');
-    expect(buildTonalField(2, 'major').rootMidi).toBe(62); // same tonic as the old Ré fields
+    expect(buildTonalField(2, 'major').name).toBe('D major');
+    expect(buildTonalField(2, 'major').rootMidi).toBe(62); // same tonic as the old D fields
   });
 
   it('each field has playable notes and keeps its tonic (432 Hz tuning)', () => {

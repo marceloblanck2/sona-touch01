@@ -225,7 +225,7 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
                 background: 'hsl(220 15% 12% / 0.9)',
               }}
-              title="Sair do fullscreen"
+              title="Exit fullscreen"
             >
               <Minimize2 size={14} />
               <span>Exit</span>

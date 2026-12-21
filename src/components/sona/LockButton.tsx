@@ -38,10 +38,10 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, co
           ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
           : '1px solid hsl(220 15% 18%)',
       }}
-      title="Travar ou soltar a nota (barra de espaço)"
+      title="Lock or release the note (space bar)"
     >
       <Icon size={14} />
-      <span>{lockedNote ? `Travada ${lockedNote}` : 'Travar'}</span>
+      <span>{lockedNote ? `Locked ${lockedNote}` : 'Lock'}</span>
     </button>
   );
 };

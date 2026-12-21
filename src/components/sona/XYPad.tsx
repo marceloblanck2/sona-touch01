@@ -861,7 +861,7 @@ export const XYPad: React.FC<XYPadProps> = ({
               className="mt-2 text-[10px] sm:text-[11px] tracking-[0.35em] uppercase"
               style={{ opacity: 0.81, color: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
             >
-              imagem sonora
+              sound image
             </div>
 
             <div

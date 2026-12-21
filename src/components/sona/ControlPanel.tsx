@@ -35,7 +35,7 @@ interface ControlPanelProps {
 
 // 'current' (Atual) is still in the engine but not offered for now
 export const TIMBRE_ORDER = ['pure', 'light', 'heavy', 'perc'] as const;
-export const TIMBRE_LABELS = { pure: 'Puro', light: 'Leve', heavy: 'Pesado', perc: 'Percussivo' } as const;
+export const TIMBRE_LABELS = { pure: 'Pure', light: 'Light', heavy: 'Heavy', perc: 'Percussive' } as const;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -211,14 +211,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </div>
         <p className="text-[10px] text-muted-foreground/70">
           {zoned
-            ? `${timbres.length} zonas, da esquerda para a direita. Pan travado por zona, intensidade igual, nota no eixo Y.`
-            : 'Toque em mais de um timbre para dividir o pad em zonas.'}
+            ? `${timbres.length} zones, left to right. Pan is locked per zone, intensity is the same, pitch is on the Y axis.`
+            : 'Select more than one timbre to split the pad into zones.'}
         </p>
       </div>
 
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Modo
+          Mode
         </label>
         <div className="flex gap-2">
           <PillButton
@@ -229,15 +229,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           />
           <PillButton
             active={!isTonal}
-            label="Livre"
+            label="Free"
             color={color}
             onClick={() => onModeChange('free')}
           />
         </div>
         <p className="text-[10px] text-muted-foreground/70">
           {isTonal
-            ? 'A nota é forçada para a escala. Dá para tocar melodias.'
-            : 'Glissando livre, sem escala.'}
+            ? 'Notes snap to the scale, so you can play melodies.'
+            : 'Free glissando, no scale.'}
         </p>
         {isTonal && fieldSelector}
       </div>
@@ -268,7 +268,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
 
         <InlineStepper
-          label="Eco"
+          label="Echo"
           value={echoTime && !onlyPerc ? `${echoTime.toFixed(1)}s` : 'Off'}
           color={color}
           disabled={onlyPerc}
@@ -287,14 +287,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <div className="space-y-4">
 {zoned ? (
             <p className="text-[10px] text-muted-foreground/70">
-              Em zonas, o pan e a intensidade ficam travados e a nota fica no eixo Y. Eixo, expressão e
-              mapeamento voltam com um timbre só.
+              With zones, pan and intensity are locked and pitch is on the Y axis. Axis, expression and
+              mapping return with a single timbre.
             </p>
           ) : isTonal ? (
 <>
       <div className="space-y-2 pt-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Eixo tonal e expressão
+          Tonal axis and expression
         </label>
 
         <div className="space-y-1">
@@ -354,7 +354,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 <>
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Mapeamento livre
+          Free mapping
         </label>
 
         <MappingSelector
