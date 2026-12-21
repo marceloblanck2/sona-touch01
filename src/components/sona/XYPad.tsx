@@ -10,6 +10,7 @@ interface TouchPoint {
 }
 
 interface ResolvedVisualState {
+  midi?: number;
   hue?: number;
   saturation?: number;
   lightness?: number;
@@ -24,6 +25,8 @@ interface XYPadProps {
   hueRange?: [number, number];
   getVoiceColor?: (touchId: number) => { h: number; s: number; l: number } | null;
   getResolvedState?: (touchId: number) => ResolvedVisualState | null;
+  /** The band of the note under a touch, in the tonal axis (0 = lowest note, 1 = highest). */
+  getTouchBand?: (touchId: number) => { start: number; end: number } | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
   /** Returns the echo pulses when the touch was a tap. */
@@ -76,6 +79,13 @@ interface TouchVisualState {
 // Zone glow: the light of a zone, by how recent its touch is. The numbers are shares of the full
 // light (50% for the newest touch, 40% for the one before, 30%, 20%, never below 10%).
 // OPACITY_PER_LEVEL turns that share into the real opacity of the wash over the zone.
+// Note area: the band of the note under a finger is lit while it sounds.
+const NOTE_AREA = {
+  OPACITY: 0.2,
+  FADE_MS: 160,
+  DOT_PX: 30,
+} as const;
+
 const ZONE_GLOW = {
   TOP: 0.5,
   STEP: 0.1,
@@ -123,6 +133,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   hueRange = [0, 270],
   getVoiceColor,
   getResolvedState,
+  getTouchBand,
   onTouchStart,
   onTouchMove,
   onTouchEnd,
@@ -171,6 +182,102 @@ export const XYPad: React.FC<XYPadProps> = ({
       if (el) el.style.opacity = String(levels[i] * ZONE_GLOW.OPACITY_PER_LEVEL);
     });
   }, []);
+
+  // Note area: while a finger is down, the whole band of its note is lit (in the colour of the note)
+  // and the note's dot glows. Written straight to the elements every frame, no re-render.
+  const bandLayerRef = useRef<HTMLDivElement | null>(null);
+  const bandEls = useRef<Map<number, { box: HTMLDivElement; dot: HTMLDivElement }>>(new Map());
+  const bandRaf = useRef<number | null>(null);
+  const liveRef = useRef({ markers: noteMarkers, axis: frequencyAxis, band: getTouchBand, state: getResolvedState });
+  liveRef.current = { markers: noteMarkers, axis: frequencyAxis, band: getTouchBand, state: getResolvedState };
+
+  const stepNoteAreas = useCallback(() => {
+    bandRaf.current = null;
+    const layer = bandLayerRef.current;
+    if (!layer) return;
+    const { markers, axis, band, state } = liveRef.current;
+    const n = zoneCountRef.current;
+    const live = new Set<number>();
+
+    activePointers.current.forEach((id) => {
+      const b = band ? band(id) : null;
+      const st = state ? state(id) : null;
+      if (!b || !st) return;
+      live.add(id);
+      let els = bandEls.current.get(id);
+      if (!els) {
+        const box = document.createElement('div');
+        const dot = document.createElement('div');
+        box.style.cssText = `position:absolute;opacity:0;transition:opacity ${NOTE_AREA.FADE_MS}ms ease-out,top 70ms linear,height 70ms linear,left 70ms linear,width 70ms linear;`;
+        dot.style.cssText = `position:absolute;width:${NOTE_AREA.DOT_PX}px;height:${NOTE_AREA.DOT_PX}px;margin:-${NOTE_AREA.DOT_PX / 2}px 0 0 -${NOTE_AREA.DOT_PX / 2}px;border-radius:50%;opacity:0;transition:opacity ${NOTE_AREA.FADE_MS}ms ease-out;`;
+        layer.appendChild(box);
+        layer.appendChild(dot);
+        els = { box, dot };
+        bandEls.current.set(id, els);
+      }
+      const zone = zoneTouches.current.find((t) => t.id === id)?.zone ?? 0;
+      const z0 = n > 1 ? (zone / n) * 100 : 0;
+      const zw = n > 1 ? 100 / n : 100;
+      const hue = st.hue ?? 200;
+      if (axis === 'x') {
+        els.box.style.left = `${b.start * 100}%`;
+        els.box.style.width = `${(b.end - b.start) * 100}%`;
+        els.box.style.top = '0%';
+        els.box.style.height = '100%';
+      } else {
+        // the top of the pad is the high note
+        els.box.style.left = `${z0}%`;
+        els.box.style.width = `${zw}%`;
+        els.box.style.top = `${(1 - b.end) * 100}%`;
+        els.box.style.height = `${(b.end - b.start) * 100}%`;
+      }
+      els.box.style.background = `linear-gradient(180deg, hsl(${hue} 75% 68% / 0.55), hsl(${hue} 75% 60% / 0.35))`;
+      els.box.style.opacity = String(NOTE_AREA.OPACITY);
+
+      // the dot of this note (same zone), glowing
+      const m = markers.find((k) => k.midi === st.midi && (k.zone ?? 0) === (n > 1 ? zone : 0));
+      if (m) {
+        const centre = (z0 + zw / 2);
+        if (axis === 'x') {
+          els.dot.style.left = `${m.position * 100}%`;
+          els.dot.style.top = '50%';
+        } else {
+          els.dot.style.left = `${n > 1 ? centre : 50}%`;
+          els.dot.style.top = `${(1 - m.position) * 100}%`;
+        }
+        els.dot.style.background = `radial-gradient(circle, hsl(${hue} 90% 85% / 0.95) 0%, hsl(${hue} 85% 65% / 0.5) 45%, transparent 72%)`;
+        els.dot.style.opacity = '1';
+      } else {
+        els.dot.style.opacity = '0';
+      }
+    });
+
+    // fingers that left: fade out and clear
+    bandEls.current.forEach((els, id) => {
+      if (live.has(id)) return;
+      els.box.style.opacity = '0';
+      els.dot.style.opacity = '0';
+      const { box, dot } = els;
+      bandEls.current.delete(id);
+      setTimeout(() => {
+        box.remove();
+        dot.remove();
+      }, NOTE_AREA.FADE_MS + 40);
+    });
+
+    if (activePointers.current.size > 0) bandRaf.current = requestAnimationFrame(stepNoteAreas);
+  }, []);
+
+  const startNoteAreas = useCallback(() => {
+    if (bandRaf.current === null) bandRaf.current = requestAnimationFrame(stepNoteAreas);
+  }, [stepNoteAreas]);
+
+  useEffect(
+    () => () => {
+      if (bandRaf.current !== null) cancelAnimationFrame(bandRaf.current);
+    },
+    []
+  );
 
   // The zones changed (or went away): no touch belongs to the old ones
   useEffect(() => {
@@ -534,6 +641,7 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     setIsActive(true);
     onTouchStart(id, x, y);
+    startNoteAreas();
 
     // After the sound starts, so the whole touch (point, glow, first dot, ring) has the note colour
     updateGestureColor(x, y, id);
@@ -610,7 +718,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     }
 
     scheduleFlush();
-  }, [getNormalizedCoords, scheduleFlush, onTouchMove, refreshZoneGlow]);
+  }, [getNormalizedCoords, scheduleFlush, onTouchMove, refreshZoneGlow, startNoteAreas]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const id = e.pointerId;
@@ -623,6 +731,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     const rippleColor = getVisualColorForPointer(id, last.x, last.y, 0);
 
     activePointers.current.delete(id);
+    startNoteAreas(); // one more pass, to fade this touch's area out
     if (zoneTouches.current.some((t) => t.id === id)) {
       zoneTouches.current = zoneTouches.current.filter((t) => t.id !== id);
       refreshZoneGlow();
@@ -659,7 +768,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
-  }, [onTouchEnd, getNormalizedCoords, getVisualColorForPointer]);
+  }, [onTouchEnd, getNormalizedCoords, getVisualColorForPointer, startNoteAreas]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -673,6 +782,8 @@ export const XYPad: React.FC<XYPadProps> = ({
       <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 5 }}>
         {noteMarkers.map((note, i) => {
           const pct = note.position * 100;
+          // On the Y axis the top of the pad is the high note, and position grows with pitch
+          const pctY = 100 - pct;
 
           const roleOpacity: Record<string, number> = {
             anchor: 0.55,
@@ -716,15 +827,15 @@ export const XYPad: React.FC<XYPadProps> = ({
             return (
               <g key={i}>
                 <line
-                  x1={`${zoneStart}%`} y1={`${pct}%`}
-                  x2={`${zoneEnd}%`} y2={`${pct}%`}
+                  x1={`${zoneStart}%`} y1={`${pctY}%`}
+                  x2={`${zoneEnd}%`} y2={`${pctY}%`}
                   stroke={`hsl(${hue} 70% 65%)`}
                   strokeWidth="0.5"
                   strokeDasharray={note.role === 'anchor' ? 'none' : '3 6'}
                   opacity={opacity * 0.6}
                 />
                 <circle
-                  cx={`${(zoneStart + zoneEnd) / 2}%`} cy={`${pct}%`}
+                  cx={`${(zoneStart + zoneEnd) / 2}%`} cy={`${pctY}%`}
                   r={r}
                   fill={`hsl(${hue} 80% 70%)`}
                   opacity={opacity}
@@ -884,6 +995,7 @@ export const XYPad: React.FC<XYPadProps> = ({
           ))}
         </div>
       )}
+      <div ref={bandLayerRef} className="absolute inset-0 pointer-events-none" style={{ zIndex: 4 }} aria-hidden />
       <TrailCanvas trailDuration={trailDuration} glowSize={glowSize} color={color} />
       {renderNoteMarkers()}
       {renderTouchPoints()}

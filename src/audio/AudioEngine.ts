@@ -44,6 +44,7 @@ export interface NoteMarker {
   weight: number;
   hue?: number;
   isTonic?: boolean;
+  midi?: number;
   /** With scale zones: which zone this note belongs to, and how many zones there are. */
   zone?: number;
   zones?: number;
@@ -735,7 +736,8 @@ export class AudioEngine {
 
   private markersOf(notes: ScaleNote[], field: TonalField | null, zone?: number, zones?: number): NoteMarker[] {
     if (notes.length === 0) return [];
-    const bands = noteBands(notes, 0.5);
+    // With zones the expression axis is fixed, so the bands drawn are the bands that sound
+    const bands = noteBands(notes, this.isZoned() ? ZONES.EXPRESSION : 0.5);
     const root = field?.rootMidi;
     return notes.map((note, i) => ({
       position: (bands[i].start + bands[i].end) / 2,
@@ -745,9 +747,26 @@ export class AudioEngine {
       hue: root === undefined ? undefined : paletteHue(note.midi, root, tonicHue(root)),
       // the tonic, and the tonic again in every octave above it
       isTonic: note.scaleDegree === 1,
+      midi: note.midi,
       zone,
       zones,
     }));
+  }
+
+  /**
+   * The band of the note a touch is on, in the space of the tonal axis (0 = lowest note, 1 = highest),
+   * as it is at this moment (the bands move with the expression axis). Null if there is none.
+   */
+  getTouchBand(touchId: number): { start: number; end: number } | null {
+    const voice = VoiceManager.getVoice(touchId);
+    const state = this.resolvedStates.get(touchId);
+    if (!voice || !state) return null;
+    this.activateScaleOf(touchId);
+    if (this.scaleNotes.length === 0) return null;
+    const { expressionValue } = this.getTonalAndExpressionValues(voice.x, voice.y);
+    const bands = noteBands(this.scaleNotes, expressionValue);
+    const index = this.scaleNotes.findIndex((note) => note.midi === state.midi);
+    return index === -1 ? null : bands[index];
   }
 
   getNoteMarkers(): NoteMarker[] {

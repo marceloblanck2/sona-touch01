@@ -389,6 +389,7 @@ export function useAudioEngine() {
     updateTonalField,
     scaleZones,
     updateScaleZones,
+    getTouchBand: (id: number) => audioEngine.getTouchBand(id),
     hueRange,
     noteMarkers,
     // ResolvedState exposure

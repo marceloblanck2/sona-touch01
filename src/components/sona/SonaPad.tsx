@@ -68,6 +68,7 @@ export const SonaPad: React.FC = () => {
     updateTonalField,
     scaleZones,
     updateScaleZones,
+    getTouchBand,
     hueRange,
     noteMarkers,
     getResolvedState,
@@ -209,6 +210,7 @@ export const SonaPad: React.FC = () => {
             glowSize={glowSize}
             getVoiceColor={getVoiceColor}
             getResolvedState={getResolvedState}
+            getTouchBand={getTouchBand}
             hueRange={hueRange}
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
@@ -298,6 +300,7 @@ export const SonaPad: React.FC = () => {
                 glowSize={glowSize}
                 getVoiceColor={getVoiceColor}
                 getResolvedState={getResolvedState}
+                getTouchBand={getTouchBand}
                 hueRange={hueRange}
                 noteMarkers={noteMarkers}
                 frequencyAxis={frequencyAxis}
