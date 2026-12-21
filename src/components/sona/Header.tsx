@@ -13,7 +13,7 @@ interface HeaderProps {
   onToggleLock: () => void;
 }
 
-const BUILD_TAG = 'build 30 (saturacao Tonal, rabo afina cedo)';
+const BUILD_TAG = 'build 31 (aureola com a cor da nota)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

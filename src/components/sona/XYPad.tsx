@@ -487,20 +487,26 @@ export const XYPad: React.FC<XYPadProps> = ({
       return next;
     });
 
+    setIsActive(true);
+    onTouchStart(id, x, y);
+
+    // After the sound starts, so the whole touch (point, glow, first dot, ring) has the note colour
     updateGestureColor(x, y, id);
+
+    // Now the voice exists: its note colour replaces the X-only fallback used before the sound started
+    const startColor = getVisualColorForPointer(id, x, y, 0);
+    const startVisual = touchVisualsRef.current.get(id);
+    if (startVisual) startVisual.color = startColor;
 
     if ((window as any).__sonaTrailAdd) {
       (window as any).__sonaTrailAdd(
         x,
         y,
-        initialColor.hue,
-        initialColor.saturation,
-        initialColor.lightness
+        startColor.hue,
+        startColor.saturation,
+        startColor.lightness
       );
     }
-
-    setIsActive(true);
-    onTouchStart(id, x, y);
 
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -568,7 +574,8 @@ export const XYPad: React.FC<XYPadProps> = ({
     e.preventDefault();
 
     const last = getNormalizedCoords(e.clientX, e.clientY);
-    const rippleColor = touchVisualsRef.current.get(id)?.color ?? gestureColorRef.current;
+    // The ring takes the colour of the note that is sounding (voice still alive here), never the X-only fallback
+    const rippleColor = getVisualColorForPointer(id, last.x, last.y, 0);
 
     activePointers.current.delete(id);
     pendingMoves.current.delete(id);
@@ -603,7 +610,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     try {
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
-  }, [onTouchEnd, getNormalizedCoords]);
+  }, [onTouchEnd, getNormalizedCoords, getVisualColorForPointer]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
