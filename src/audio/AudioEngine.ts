@@ -137,14 +137,20 @@ export class AudioEngine {
   private analyser: AnalyserNode | null = null;
 
   // One shared reverb on the master bus (never one per voice): its size follows the trail length.
-  private reverbConvolver: ConvolverNode | null = null;
+  // Built only from delays, gains and filters (the same node types the echo uses), because the
+  // ConvolverNode can stay silent on iOS Safari. Four feedback combs per side plus two allpass stages.
   private reverbSend: GainNode | null = null;
+  private reverbCombFeedback: GainNode[] = [];
+  private reverbCombInput: GainNode[] = [];
+  private reverbCombDelays: number[] = [];
   private reverbSizeSeconds = 1.5;
-  private reverbTimer: ReturnType<typeof setTimeout> | null = null;
-  private static readonly REVERB_WET = 0.7;
+  private static readonly REVERB_WET = 1.3;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
-  private static readonly REVERB_STEP = 0.5; // sizes are quantized: fewer impulse responses to build
+  private static readonly REVERB_STEP = 0.5;
+  // Delay times (s) of the combs; the right side is a little longer so the two sides differ
+  private static readonly REVERB_COMBS_L = [0.0297, 0.0371, 0.0411, 0.0437];
+  private static readonly REVERB_COMBS_R = [0.0313, 0.0389, 0.0429, 0.0457];
 
   /** Trail length in seconds -> reverb size. A short trail gives a short room, a long trail a long one. */
   static reverbSizeForTrail(trailSeconds: number): number {
@@ -153,52 +159,84 @@ export class AudioEngine {
     return Math.round(clamped / AudioEngine.REVERB_STEP) * AudioEngine.REVERB_STEP;
   }
 
+  /** Feedback that makes a comb of `delay` seconds fall by 60 dB in `size` seconds. */
+  static reverbFeedbackFor(delay: number, size: number): number {
+    return Math.pow(10, (-3 * delay) / Math.max(size, 0.1));
+  }
+
   setReverbSize(seconds: number): void {
     this.reverbSizeSeconds = seconds;
-    if (!this.audioContext || !this.reverbConvolver || !this.reverbSend) return;
-    if (this.reverbTimer) clearTimeout(this.reverbTimer);
-    // Wait until the player stops pressing +/-, then swap the impulse response under a short fade
-    this.reverbTimer = setTimeout(() => this.applyReverbSize(), 160);
-  }
-
-  private applyReverbSize(): void {
     const ctx = this.audioContext;
-    const send = this.reverbSend;
-    const conv = this.reverbConvolver;
-    if (!ctx || !send || !conv) return;
-    const now = ctx.currentTime;
-    send.gain.cancelScheduledValues(now);
-    send.gain.setValueAtTime(send.gain.value, now);
-    send.gain.linearRampToValueAtTime(0, now + 0.04);
-    setTimeout(() => {
-      if (!this.audioContext || this.reverbConvolver !== conv) return;
-      conv.buffer = this.buildReverbImpulse(this.reverbSizeSeconds);
-      const t = this.audioContext.currentTime;
-      send.gain.cancelScheduledValues(t);
-      send.gain.setValueAtTime(0, t);
-      send.gain.linearRampToValueAtTime(AudioEngine.REVERB_WET, t + 0.08);
-    }, 60);
+    if (!ctx || this.reverbCombFeedback.length === 0) return;
+    // Only a gain changes: no new buffer, no click. It glides to the new value.
+    this.reverbCombFeedback.forEach((fb, i) => {
+      const g = AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], seconds);
+      fb.gain.setTargetAtTime(g, ctx.currentTime, 0.12);
+      // A comb boosts a note that lands on its peak by 1/(1-g): scale the input so the peak stays at 1
+      this.reverbCombInput[i].gain.setTargetAtTime(1 - g, ctx.currentTime, 0.12);
+    });
   }
 
-  /** Stereo noise with an exponential decay and a short pre-delay: a smooth, dark room. */
-  private buildReverbImpulse(seconds: number): AudioBuffer {
+  private buildReverb(): void {
     const ctx = this.audioContext!;
-    const rate = ctx.sampleRate;
-    const length = Math.max(1, Math.floor(rate * seconds));
-    const preDelay = Math.floor(rate * 0.012);
-    const buffer = ctx.createBuffer(2, length, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
-      let lp = 0;
-      for (let i = preDelay; i < length; i++) {
-        const t = (i - preDelay) / (length - preDelay);
-        const decay = Math.pow(1 - t, 2);            // reaches silence at the end, no click
-        const noise = Math.random() * 2 - 1;
-        lp += (noise - lp) * (0.55 - 0.4 * t);        // gets darker as it decays
-        data[i] = lp * decay;
-      }
-    }
-    return buffer;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(1, ctx.currentTime);
+    out.connect(this.masterLimiter!);
+
+    this.reverbSend = ctx.createGain();
+    this.reverbSend.gain.setValueAtTime(AudioEngine.REVERB_WET, ctx.currentTime);
+    this.masterGain!.connect(this.reverbSend);
+
+    this.reverbCombFeedback = [];
+    this.reverbCombInput = [];
+    this.reverbCombDelays = [];
+
+    const buildSide = (delays: number[], pan: number, allpassHz: [number, number]) => {
+      const sideSum = ctx.createGain();
+      sideSum.gain.setValueAtTime(1, ctx.currentTime);
+      delays.forEach((d) => {
+        const delay = ctx.createDelay(0.2);
+        delay.delayTime.setValueAtTime(d, ctx.currentTime);
+        delay.channelCount = 1;                       // each comb listens to the mono sum
+        delay.channelCountMode = 'explicit';
+        const damp = ctx.createBiquadFilter();        // highs die first, like a real room
+        damp.type = 'lowpass';
+        damp.frequency.setValueAtTime(3500, ctx.currentTime);
+        // Q of a lowpass is in dB: 0 dB still has a +1.2 dB peak, which pushes the loop gain above 1.
+        // -6 dB is over-damped: no peak at all, so the loop can only fade.
+        damp.Q.setValueAtTime(-6, ctx.currentTime);
+        const g0 = AudioEngine.reverbFeedbackFor(d, this.reverbSizeSeconds);
+        const fb = ctx.createGain();
+        fb.gain.setValueAtTime(g0, ctx.currentTime);
+        const cin = ctx.createGain();
+        cin.gain.setValueAtTime(1 - g0, ctx.currentTime);
+        this.reverbSend!.connect(cin);
+        cin.connect(delay);
+        delay.connect(damp);
+        damp.connect(fb);
+        fb.connect(delay);                            // the loop
+        delay.connect(sideSum);
+        this.reverbCombFeedback.push(fb);
+        this.reverbCombInput.push(cin);
+        this.reverbCombDelays.push(d);
+      });
+      // Two allpass stages smear the comb pattern so it does not ring
+      const ap1 = ctx.createBiquadFilter();
+      ap1.type = 'allpass';
+      ap1.frequency.setValueAtTime(allpassHz[0], ctx.currentTime);
+      const ap2 = ctx.createBiquadFilter();
+      ap2.type = 'allpass';
+      ap2.frequency.setValueAtTime(allpassHz[1], ctx.currentTime);
+      sideSum.connect(ap1);
+      ap1.connect(ap2);
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, ctx.currentTime);
+      ap2.connect(panner);
+      panner.connect(out);
+    };
+
+    buildSide(AudioEngine.REVERB_COMBS_L, -1, [560, 1900]);
+    buildSide(AudioEngine.REVERB_COMBS_R, 1, [610, 2100]);
   }
   private synestheticParams: SynestheticParams = {
     frequency: BASE_FREQUENCY,
@@ -301,14 +339,8 @@ export class AudioEngine {
 
     this.masterGain.connect(this.masterLimiter);
 
-    // Reverb send: master -> send -> convolver -> limiter (the dry path above stays untouched)
-    this.reverbConvolver = this.audioContext.createConvolver();
-    this.reverbConvolver.buffer = this.buildReverbImpulse(this.reverbSizeSeconds);
-    this.reverbSend = this.audioContext.createGain();
-    this.reverbSend.gain.setValueAtTime(AudioEngine.REVERB_WET, this.audioContext.currentTime);
-    this.masterGain.connect(this.reverbSend);
-    this.reverbSend.connect(this.reverbConvolver);
-    this.reverbConvolver.connect(this.masterLimiter);
+    // Reverb send: master -> send -> combs and allpass -> limiter (the dry path above stays untouched)
+    this.buildReverb();
 
     this.masterLimiter.connect(this.analyser);
     this.analyser.connect(this.audioContext.destination);
