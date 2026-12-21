@@ -27,3 +27,84 @@ describe('reverb size follows the trail', () => {
     expect(AudioEngine.reverbSizeForTrail(3)).toBe(2);
   });
 });
+
+// Both ways of starting the sound must end with the reverb in place. forceRecreateContext (used by the
+// pad whenever the browser starts the audio suspended, which is the normal case on iOS and Firefox)
+// once built its own chain without it.
+import { beforeEach } from 'vitest';
+
+const param = () => ({
+  value: 0,
+  setValueAtTime() {},
+  setTargetAtTime() {},
+  linearRampToValueAtTime() {},
+  cancelScheduledValues() {},
+});
+const node = () => ({
+  connect() {},
+  disconnect() {},
+  start() {},
+  stop() {},
+  gain: param(),
+  delayTime: param(),
+  frequency: param(),
+  Q: param(),
+  pan: param(),
+  threshold: param(),
+  knee: param(),
+  ratio: param(),
+  attack: param(),
+  release: param(),
+  getFloatTimeDomainData() {},
+});
+
+class FakeAudioContext {
+  state = 'suspended';
+  currentTime = 0;
+  sampleRate = 44100;
+  destination = {};
+  createOscillator = node;
+  createGain = node;
+  createDynamicsCompressor = node;
+  createAnalyser = node;
+  createBiquadFilter = node;
+  createStereoPanner = node;
+  createBufferSource = node;
+  createDelay = node;
+  createBuffer(_c: number, length: number) {
+    return { getChannelData: () => new Float32Array(length) };
+  }
+  resume() { return Promise.resolve(); }
+  close() { return Promise.resolve(); }
+}
+
+describe('the reverb exists on every way of starting the sound', () => {
+  type Inner = { reverbSend: unknown; reverbCombFeedback: unknown[]; analyser: unknown };
+  let engine: AudioEngine;
+
+  beforeEach(() => {
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+    engine = new AudioEngine();
+  });
+
+  it('initialize() builds it', () => {
+    engine.initialize();
+    const e = engine as unknown as Inner;
+    expect(e.reverbSend).toBeTruthy();
+    expect(e.reverbCombFeedback.length).toBe(8);
+  });
+
+  it('forceRecreateContext() builds it too, and keeps the analyser', () => {
+    engine.forceRecreateContext();
+    const e = engine as unknown as Inner;
+    expect(e.reverbSend).toBeTruthy();
+    expect(e.reverbCombFeedback.length).toBe(8);
+    expect(e.analyser).toBeTruthy();
+  });
+
+  it('recreating the context twice does not pile up combs', () => {
+    engine.forceRecreateContext();
+    engine.forceRecreateContext();
+    expect((engine as unknown as Inner).reverbCombFeedback.length).toBe(8);
+  });
+});

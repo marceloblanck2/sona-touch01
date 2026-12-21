@@ -284,6 +284,34 @@ export class AudioEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private noiseBufferContext: AudioContext | null = null;
 
+  /**
+   * The one place where the output chain is built: master -> limiter -> analyser -> speakers, with the
+   * reverb send beside it. Both initialize() and forceRecreateContext() use it, so no path can end up
+   * without the reverb (forceRecreateContext once built its own chain and left it out).
+   */
+  private buildMasterChain(): void {
+    const ctx = this.audioContext!;
+
+    this.masterGain = ctx.createGain();
+    this.masterGain.gain.setValueAtTime(this.masterVolume, ctx.currentTime);
+
+    this.masterLimiter = ctx.createDynamicsCompressor();
+    this.masterLimiter.threshold.setValueAtTime(-6, ctx.currentTime);
+    this.masterLimiter.knee.setValueAtTime(6, ctx.currentTime);
+    this.masterLimiter.ratio.setValueAtTime(20, ctx.currentTime);
+    this.masterLimiter.attack.setValueAtTime(0.003, ctx.currentTime);
+    this.masterLimiter.release.setValueAtTime(0.1, ctx.currentTime);
+
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.8;
+
+    this.masterGain.connect(this.masterLimiter);
+    this.buildReverb();
+    this.masterLimiter.connect(this.analyser);
+    this.analyser.connect(ctx.destination);
+  }
+
   initialize(): void {
     if (this.isInitialized) {
       if (
@@ -323,27 +351,7 @@ export class AudioEngine {
 
     VoiceManager.setAudioContext(this.audioContext);
 
-    this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
-
-    this.masterLimiter = this.audioContext.createDynamicsCompressor();
-    this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
-    this.masterLimiter.knee.setValueAtTime(6, this.audioContext.currentTime);
-    this.masterLimiter.ratio.setValueAtTime(20, this.audioContext.currentTime);
-    this.masterLimiter.attack.setValueAtTime(0.003, this.audioContext.currentTime);
-    this.masterLimiter.release.setValueAtTime(0.1, this.audioContext.currentTime);
-
-    this.analyser = this.audioContext.createAnalyser();
-    this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.8;
-
-    this.masterGain.connect(this.masterLimiter);
-
-    // Reverb send: master -> send -> combs and allpass -> limiter (the dry path above stays untouched)
-    this.buildReverb();
-
-    this.masterLimiter.connect(this.analyser);
-    this.analyser.connect(this.audioContext.destination);
+    this.buildMasterChain();
 
     if (
       this.audioContext.state === 'suspended' ||
@@ -1996,18 +2004,7 @@ export class AudioEngine {
       source.start(0);
     } catch (e) {}
 
-    this.masterGain = this.audioContext.createGain();
-    this.masterGain.gain.setValueAtTime(this.masterVolume, this.audioContext.currentTime);
-
-    this.masterLimiter = this.audioContext.createDynamicsCompressor();
-    this.masterLimiter.threshold.setValueAtTime(-6, this.audioContext.currentTime);
-    this.masterLimiter.knee.setValueAtTime(6, this.audioContext.currentTime);
-    this.masterLimiter.ratio.setValueAtTime(20, this.audioContext.currentTime);
-    this.masterLimiter.attack.setValueAtTime(0.003, this.audioContext.currentTime);
-    this.masterLimiter.release.setValueAtTime(0.1, this.audioContext.currentTime);
-
-    this.masterGain.connect(this.masterLimiter);
-    this.masterLimiter.connect(this.audioContext.destination);
+    this.buildMasterChain();
 
     VoiceManager.setAudioContext(this.audioContext);
 
