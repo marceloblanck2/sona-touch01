@@ -13,7 +13,7 @@ interface HeaderProps {
   onToggleLock: () => void;
 }
 
-const BUILD_TAG = 'build 27 (cor 2 oitavas, 80 graus)';
+const BUILD_TAG = 'build 28 (paleta centrada na tonica e na cor escolhida)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

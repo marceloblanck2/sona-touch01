@@ -155,6 +155,7 @@ describe('buildResolvedState', () => {
       scaleDegreeNormalized: 0,
       hueStart: 0,
       hueEnd: 1,
+      rootMidi: 69,
     });
 
     expect(state.note).toBe(note.noteName);
@@ -166,15 +167,15 @@ describe('buildResolvedState', () => {
   });
 });
 
-describe('buildResolvedState: the hue is the note colour', () => {
+describe('buildResolvedState: the hue follows the tonality', () => {
   const note = (midi: number) => ({ freq: 432 * Math.pow(2, (midi - 69) / 12), midi, noteName: 'x', role: 'anchor', scaleDegree: 1, octave: 4 }) as never;
-  const base = { velocity: 0.5, yEnergy: 0.5, restingDuration: 0, scaleDegreeNormalized: 0.3, hueStart: 10, hueEnd: 300 };
+  const base = { velocity: 0.5, yEnergy: 0.5, restingDuration: 0, scaleDegreeNormalized: 0.3, hueStart: 10, hueEnd: 300, rootMidi: 60 };
 
-  it('does not depend on the field arc, and repeats every two octaves', () => {
-    const a = buildResolvedState({ ...base, note: note(57) });
-    const b = buildResolvedState({ ...base, note: note(81), hueStart: 200, hueEnd: 40, scaleDegreeNormalized: 0.9 });
-    const c = buildResolvedState({ ...base, note: note(69) });
-    expect(b.hue).toBeCloseTo(a.hue);      // two octaves apart: same colour
-    expect(c.hue).not.toBeCloseTo(a.hue);  // one octave apart: close, not equal
+  it('follows the tonic: the tonic is the centre colour, the same in any octave', () => {
+    const root = (midi: number, rootMidi: number) => buildResolvedState({ ...base, note: note(midi), rootMidi });
+    expect(root(62, 62).hue).toBeCloseTo(30);        // D tonic: orange
+    expect(root(74, 62).hue).toBeCloseTo(30);        // one octave up is the centre again
+    expect(root(69, 69).hue).toBeCloseTo(240);       // A tonic: blue
+    expect(root(64, 62).hue).not.toBeCloseTo(30);    // other notes drift away from it
   });
 });

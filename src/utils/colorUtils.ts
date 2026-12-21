@@ -206,25 +206,36 @@ export function frequencyToHue(
 // amplitude: 0-1 output level → lightness
 // intensity: 0-1 vowel morphing intensity → saturation
 /**
- * Hue of a pitch: a short stretch of the colour wheel that covers TWO octaves and then repeats.
- * The stretch starts at red-pink (330) on every C whose number is even (C1, C3, C5 ...) and
- * climbs PITCH_HUE_ARC degrees over 24 semitones, so a note and the same note one octave up are
- * close in colour but not identical, and the same colour returns every two octaves.
+ * Colour of a note: a short stretch of the wheel (PALETTE_ARC degrees) centred on a base colour.
+ * The colour goes out and back across 24 semitones (two octaves), so it repeats every two octaves
+ * without any jump. The note `referenceMidi` (the tonic) sits exactly on `centerHue`; the colour
+ * drifts up to half the arc above it and half the arc below it.
  * `midi` may be fractional (a glissando passes through every colour in between).
  */
-export const PITCH_HUE_START = 330;
-export const PITCH_HUE_ARC = 80;
-export const PITCH_HUE_SPAN_SEMITONES = 24;
+export const PALETTE_ARC = 80;
+export const PALETTE_SPAN_SEMITONES = 24;
 
-export function pitchClassHue(midi: number): number {
-  const pos = ((midi % PITCH_HUE_SPAN_SEMITONES) + PITCH_HUE_SPAN_SEMITONES) % PITCH_HUE_SPAN_SEMITONES;
-  return (PITCH_HUE_START + (pos / PITCH_HUE_SPAN_SEMITONES) * PITCH_HUE_ARC) % 360;
+export function paletteHue(midi: number, referenceMidi: number, centerHue: number, arc: number = PALETTE_ARC): number {
+  const span = PALETTE_SPAN_SEMITONES;
+  const pos = (((midi - referenceMidi) % span) + span) % span;
+  const u = (pos / span + 0.25) % 1;           // shifted so the tonic is the middle of the stretch
+  const outAndBack = 1 - Math.abs(2 * u - 1);  // 0..1..0, 0.5 at the tonic
+  const hue = centerHue - arc / 2 + outAndBack * arc;
+  return ((hue % 360) + 360) % 360;
 }
 
-/** The same wheel for a frequency in Hz (432 tuning, A4 = 432), for the free mode. */
-export function frequencyToPitchHue(freq: number): number {
+/** Base colour of each tonic: C red, D orange, E yellow, F green, G cyan, A blue, B violet; sharps in between. */
+const TONIC_HUES = [0, 15, 30, 45, 60, 120, 150, 180, 210, 240, 260, 280];
+
+export function tonicHue(rootMidi: number): number {
+  const pc = ((Math.round(rootMidi) % 12) + 12) % 12;
+  return TONIC_HUES[pc];
+}
+
+/** Free mode: the same stretch for a frequency (432 tuning, A4 = 432), centred on the picked colour. */
+export function frequencyToPitchHue(freq: number, centerHue: number = 38): number {
   const midi = 69 + 12 * Math.log2(Math.max(freq, 1) / BASE_FREQUENCY);
-  return pitchClassHue(midi);
+  return paletteHue(midi, 60, centerHue);
 }
 
 export function audioToColor(

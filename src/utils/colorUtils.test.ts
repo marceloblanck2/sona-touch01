@@ -10,9 +10,9 @@ import {
   getColorMood,
   frequencyToHue,
   audioToColor,
-  pitchClassHue,
-  PITCH_HUE_START,
-  PITCH_HUE_ARC,
+  paletteHue,
+  tonicHue,
+  PALETTE_ARC,
   frequencyToPitchHue,
 } from './colorUtils';
 import { PHI, BASE_FREQUENCY } from './constants';
@@ -200,35 +200,49 @@ describe('audioToColor', () => {
   });
 });
 
-describe('pitch hue: a short stretch of colour over two octaves', () => {
-  const circ = (d: number) => ((d % 360) + 360) % 360;
+describe('palette: a short stretch centred on a base colour', () => {
+  const circ = (d: number) => {
+    const x = ((d % 360) + 360) % 360;
+    return Math.min(x, 360 - x);
+  };
 
-  it('starts at red-pink on an even C and climbs the arc over 24 semitones', () => {
-    expect(pitchClassHue(48)).toBe(PITCH_HUE_START); // C3
-    expect(pitchClassHue(49) - pitchClassHue(48)).toBeCloseTo(PITCH_HUE_ARC / 24);
-    expect(circ(pitchClassHue(71) - PITCH_HUE_START)).toBeLessThan(PITCH_HUE_ARC); // B4, last note of the cycle
+  it('the tonic sits exactly on the centre colour', () => {
+    expect(paletteHue(60, 60, 120)).toBeCloseTo(120);
+    expect(paletteHue(62, 62, 200)).toBeCloseTo(200);
   });
 
-  it('the colour returns after two octaves, not after one', () => {
-    expect(pitchClassHue(48 + 24)).toBeCloseTo(pitchClassHue(48));
-    expect(pitchClassHue(57 + 24)).toBeCloseTo(pitchClassHue(57));
-    expect(pitchClassHue(57 + 12)).not.toBeCloseTo(pitchClassHue(57));
-    expect(frequencyToPitchHue(216)).toBeCloseTo(frequencyToPitchHue(864)); // A3 and A5
-    expect(frequencyToPitchHue(432)).not.toBeCloseTo(frequencyToPitchHue(216)); // A4 and A3
-  });
-
-  it('never leaves the arc', () => {
+  it('never leaves half the arc on either side of the centre', () => {
     for (let m = 36; m < 96; m += 0.25) {
-      expect(circ(pitchClassHue(m) - PITCH_HUE_START)).toBeLessThan(PITCH_HUE_ARC + 1e-9);
+      expect(circ(paletteHue(m, 62, 30) - 30)).toBeLessThanOrEqual(PALETTE_ARC / 2 + 1e-9);
     }
   });
 
-  it('a glissando passes through the colours in between', () => {
-    const semitoneUp = 432 * Math.pow(2, 1 / 12);
-    const a = frequencyToPitchHue(432);
-    const b = frequencyToPitchHue(semitoneUp);
-    const mid = frequencyToPitchHue(Math.sqrt(432 * semitoneUp));
-    expect(b - a).toBeCloseTo(PITCH_HUE_ARC / 24);
-    expect(mid).toBeCloseTo((a + b) / 2);
+  it('repeats after two octaves and has no jump anywhere', () => {
+    expect(paletteHue(60 + 24, 60, 120)).toBeCloseTo(paletteHue(60, 60, 120));
+    expect(paletteHue(65 + 24, 60, 120)).toBeCloseTo(paletteHue(65, 60, 120));
+    let biggest = 0;
+    for (let m = 40; m < 100; m += 0.1) {
+      biggest = Math.max(biggest, circ(paletteHue(m + 0.1, 60, 120) - paletteHue(m, 60, 120)));
+    }
+    expect(biggest).toBeLessThan(2); // a smooth drift, 80 degrees over 12 semitones is about 0.7 per tenth
+  });
+
+  it('tonics: C red, D orange, E yellow, F green, G cyan, A blue, B violet', () => {
+    expect(tonicHue(60)).toBe(0);
+    expect(tonicHue(62)).toBe(30);
+    expect(tonicHue(64)).toBe(60);
+    expect(tonicHue(65)).toBe(120);
+    expect(tonicHue(67)).toBe(180);
+    expect(tonicHue(69)).toBe(240);
+    expect(tonicHue(71)).toBe(280);
+    expect(tonicHue(72)).toBe(tonicHue(60)); // same pitch class in any octave
+  });
+
+  it('Free follows the picked colour as its centre', () => {
+    expect(frequencyToPitchHue(261.6 * (432 / 440), 200)).toBeCloseTo(200, 0); // C4 in 432 tuning
+    const hues = [];
+    for (let f = 110; f <= 880; f *= 1.01) hues.push(frequencyToPitchHue(f, 200));
+    expect(Math.max(...hues.map((h) => circ(h - 200)))).toBeLessThanOrEqual(PALETTE_ARC / 2 + 1e-6);
+    expect(Math.max(...hues.map((h) => circ(h - 90)))).toBeGreaterThan(40); // moves with the centre
   });
 });

@@ -157,6 +157,13 @@ export class AudioEngine {
 
   // Tonal field
   private tonalField: TonalField | null = null;
+  // Free mode: the colour the player picked is the centre of the palette
+  private paletteCenter = 38;
+
+  setPaletteCenter(hue: number): void {
+    this.paletteCenter = hue;
+  }
+
   private scaleNotes: ScaleNote[] = [];
 
   // ResolvedState — single source of truth per touch
@@ -587,6 +594,7 @@ export class AudioEngine {
       scaleDegreeNormalized,
       hueStart: this.tonalField.hueStart,
       hueEnd: this.tonalField.hueEnd,
+      rootMidi: this.tonalField.rootMidi,
     });
 
     this.resolvedStates.set(touchId, state);
@@ -1784,7 +1792,7 @@ export class AudioEngine {
     const [hs, he] = this.getHueRange();
     return {
       ...audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs, he),
-      h: frequencyToPitchHue(voice.currentFrequency),
+      h: frequencyToPitchHue(voice.currentFrequency, this.paletteCenter),
     };
   }
 
@@ -1811,7 +1819,7 @@ export class AudioEngine {
         } else {
           const [hs2, he2] = this.getHueRange();
           const c = audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs2, he2);
-          addHue(frequencyToPitchHue(voice.currentFrequency));
+          addHue(frequencyToPitchHue(voice.currentFrequency, this.paletteCenter));
           satSum += c.s;
           lightSum += c.l;
         }
