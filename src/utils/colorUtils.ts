@@ -212,7 +212,7 @@ export function frequencyToHue(
  * drifts up to half the arc above it and half the arc below it.
  * `midi` may be fractional (a glissando passes through every colour in between).
  */
-export const PALETTE_ARC = 80;
+export const PALETTE_ARC = 90;
 export const PALETTE_SPAN_SEMITONES = 24;
 
 export function paletteHue(midi: number, referenceMidi: number, centerHue: number, arc: number = PALETTE_ARC): number {
