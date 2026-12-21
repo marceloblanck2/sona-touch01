@@ -225,7 +225,7 @@ export const FullscreenControls: React.FC<FullscreenControlsProps> = ({
 
         {renderStepControl({
           icon: <Brush size={15} />,
-          label: 'Trail',
+          label: 'Trail/Reverb',
           value: trailDuration,
           steps: TRAIL_STEPS,
           onChange: onTrailChange,

@@ -59,7 +59,7 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
 }) => {
   return (
     <div
-      className="grid grid-cols-[72px_32px_52px_32px] items-center gap-2 justify-start"
+      className="grid grid-cols-[104px_32px_52px_32px] items-center gap-2 justify-start"
       style={disabled ? { opacity: 0.35, pointerEvents: 'none' } : undefined}
     >
       <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground text-left">
@@ -252,7 +252,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
 
         <InlineStepper
-          label="Trail"
+          label="Trail/Reverb"
           value={trailDuration > 0 ? `${trailDuration.toFixed(1)}s` : 'Off'}
           color={color}
           onMinus={() => {
