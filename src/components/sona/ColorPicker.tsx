@@ -83,12 +83,12 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       </div>
 
       {/* Color presets */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {presets.map((preset, i) => (
           <button
             key={i}
             onClick={() => onChange(preset)}
-            className="w-6 h-6 rounded-full transition-transform duration-200 hover:scale-110"
+            className="w-7 h-7 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full transition-transform duration-200 hover:scale-110"
             style={{
               background: `hsl(${preset.h} ${preset.s}% ${preset.l}%)`,
               boxShadow: color.h === preset.h 

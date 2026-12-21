@@ -1055,6 +1055,12 @@ export const XYPad: React.FC<XYPadProps> = ({
               Marcelo Blanck
             </div>
           </div>
+          <div
+            className="absolute bottom-6 left-0 right-0 text-center text-xs sm:text-sm text-muted-foreground/60 select-none"
+            aria-hidden
+          >
+            Touch and drag to play
+          </div>
         </div>
       )}
     </div>

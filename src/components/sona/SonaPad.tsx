@@ -10,9 +10,11 @@ const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
+import { ScenePanel } from './ScenePanel';
+import type { Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
-import { TonalField, buildTonalField, SCALE_CHOICES } from '../../audio/scales/MUSICAL_PRESETS';
+import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
@@ -24,6 +26,17 @@ const clamp = (value: number, min: number, max: number) =>
 const glowToVolume = (size: number) => {
   const normalized = (size - 0.3) / (3 - 0.3);
   return Math.max(0.15, Math.min(1, 0.2 + normalized * 0.8));
+};
+
+// Short names so four zone labels fit side by side on a phone.
+const SHORT_SCALE_LABELS: Record<string, string> = {
+  major: 'Major',
+  natural_minor: 'Minor',
+  harmonic_minor: 'Harm. minor',
+  major_pentatonic: 'Penta',
+  minor_pentatonic: 'Penta',
+  whole_tone: 'Whole',
+  chromatic_steps: 'Chromatic',
 };
 
 export const SonaPad: React.FC = () => {
@@ -147,6 +160,25 @@ export const SonaPad: React.FC = () => {
     [updateTonalField]
   );
 
+  // A scene sets everything that gives a sound its character. The volume stays as the player set it.
+  const handleLoadScene = useCallback(
+    (scene: Scene) => {
+      applySettings({ mappingX: 'pan', mappingY: 'frequency', color: scene.color });
+      updateTimbres([scene.timbre]);
+      if (scene.mode === 'free') {
+        updateTonalField(null);
+      } else if (scene.zones) {
+        updateScaleZones(buildScaleZoneFields(scene.rootPc ?? 2, scene.zones));
+      } else {
+        updateTonalField(buildTonalField(scene.rootPc ?? 2, scene.scaleKey ?? 'major'));
+      }
+      setGlowSize(scene.glowSize);
+      setTrailDuration(scene.trailDuration);
+      setEchoTime(scene.echoTime);
+    },
+    [applySettings, updateTimbres, updateTonalField, updateScaleZones]
+  );
+
   const handleAdjustGlow = useCallback((delta: number) => {
     setGlowSize((prev) => {
       const next = clamp(prev + delta * 0.15, 0.3, 3);
@@ -167,7 +199,7 @@ export const SonaPad: React.FC = () => {
   const scaleZoned = scaleZones.length > 1;
   const zoned = timbres.length > 1 || scaleZoned;
   const zoneLabels = scaleZoned
-    ? scaleZones.map((f) => SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey)
+    ? scaleZones.map((f) => SHORT_SCALE_LABELS[f.scaleKey] ?? SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey)
     : zoned
     ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
     : undefined;
@@ -286,7 +318,8 @@ export const SonaPad: React.FC = () => {
                   e.stopPropagation();
                   setIsFullscreen(true);
                 }}
-                className="absolute top-2 right-2 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation"
+                aria-label="Enter fullscreen"
+                className="absolute top-2 right-2 z-20 flex min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation"
                 style={{ color: `hsl(${color.h} ${color.s}% ${color.l}%)` }}
                 title="Enter Fullscreen"
               >
@@ -334,6 +367,8 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
+              <ScenePanel onLoad={handleLoadScene} color={color} />
+              <div className="my-5 h-px bg-border/30" />
               <ControlPanel
                 timbres={timbres}
                 onTimbresChange={updateTimbres}

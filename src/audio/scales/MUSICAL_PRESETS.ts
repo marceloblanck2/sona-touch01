@@ -141,3 +141,10 @@ export function scaleZoneSetOf(fields: TonalField[]): ScaleZoneSet | null {
   if (keys === SCALE_ZONE_SETS.minor.join(',')) return 'minor';
   return null;
 }
+
+/** Whether a scale feels major or minor. Whole tone and chromatic are neither, so they give null. */
+export function scaleMoodOf(key: string): ScaleZoneSet | null {
+  if (['major', 'major_pentatonic'].includes(key)) return 'major';
+  if (['natural_minor', 'harmonic_minor', 'minor_pentatonic'].includes(key)) return 'minor';
+  return null;
+}

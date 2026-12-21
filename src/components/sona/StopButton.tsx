@@ -20,7 +20,7 @@ export const StopButton: React.FC<StopButtonProps> = ({
   return (
     <button
       onClick={onStop}
-      className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200"
+      className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg text-sm font-medium transition-all duration-200"
       style={{
         background: hasActiveAudio 
           ? 'hsl(0 70% 50% / 0.2)' 

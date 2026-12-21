@@ -71,7 +71,7 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
       <button
         type="button"
         onClick={onMinus}
-        className="h-8 w-8 rounded-md border text-sm leading-none active:scale-95 transition"
+        className="h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 rounded-md border text-base leading-none active:scale-95 transition"
         style={{
           borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
           color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
@@ -89,7 +89,7 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
       <button
         type="button"
         onClick={onPlus}
-        className="h-8 w-8 rounded-md border text-sm leading-none active:scale-95 transition"
+        className="h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 rounded-md border text-base leading-none active:scale-95 transition"
         style={{
           borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
           color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
@@ -120,7 +120,7 @@ const PillButton: React.FC<PillButtonProps> = ({
     <button
       type="button"
       onClick={onClick}
-      className="px-3 py-1.5 rounded-md border text-[11px] uppercase tracking-[0.12em] transition active:scale-95"
+      className="min-h-9 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 rounded-md border text-[11px] uppercase tracking-[0.12em] transition active:scale-95"
       style={{
         borderColor: active
           ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.65)`
@@ -211,8 +211,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         </div>
         <p className="text-[10px] text-muted-foreground/70">
           {isTonal
-            ? 'Notes snap to the scale, so you can play melodies.'
-            : 'Free glissando, no scale.'}
+            ? 'Notes snap to a scale, so every touch sounds musical.'
+            : 'The pitch glides with your finger, like a string or a theremin.'}
         </p>
         {isTonal && fieldSelector}
       </div>
@@ -233,7 +233,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               type="button"
               onClick={() => toggleTimbre(option)}
               aria-pressed={timbres.includes(option)}
-              className="h-9 rounded-lg text-xs font-medium transition-all"
+              className="h-9 [@media(pointer:coarse)]:h-11 rounded-lg text-xs font-medium transition-all"
               style={{
                 background:
                   timbres.includes(option)
@@ -300,8 +300,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onMinus={() => stepEcho(-1)}
           onPlus={() => stepEcho(1)}
         />
+        <p className="pt-1 text-[10px] leading-snug text-muted-foreground/70">
+          Trail/Reverb: how long the light trail and the room reverb last. Echo Time: how a quick tap
+          repeats.
+        </p>
       </div>
-
     </>
   );
 
@@ -324,8 +327,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       {!isTonal && colorBlock}
       {levelsBlock}
       {isTonal && colorBlock}
-      <div className="pt-2 border-t border-border/30">
-        <div className="space-y-4">
+      <details className="pt-2 border-t border-border/30">
+        <summary className="cursor-pointer select-none py-1 [@media(pointer:coarse)]:py-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground hover:text-foreground">
+          Advanced: axes and mapping
+        </summary>
+        <div className="space-y-4 pt-3">
 {zoned ? (
             <p className="text-[10px] text-muted-foreground/70">
               With zones, pan and intensity are locked and pitch is on the Y axis. Axis, expression and
@@ -416,7 +422,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 </>
 )}
         </div>
-      </div>
+      </details>
     </div>
   );
 };

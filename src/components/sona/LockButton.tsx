@@ -26,7 +26,7 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, co
         if (e.key === 'Enter') onToggle();
       }}
       aria-pressed={!!lockedNote}
-      className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 touch-manipulation"
+      className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg text-sm font-medium transition-all duration-200 touch-manipulation"
       style={{
         background: lockedNote
           ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`

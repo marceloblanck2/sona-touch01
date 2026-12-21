@@ -1,17 +1,18 @@
 import React from 'react';
 import { HSLColor } from '../../utils/colorUtils';
+import { HelpDialog } from './HelpDialog';
 
 interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 45 (nomes novos)';
+const BUILD_TAG = 'build 46 (interface amigavel)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
 export const Header: React.FC<HeaderProps> = ({ color }) => {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 py-4 bg-transparent">
+    <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
         <div className="flex flex-wrap items-baseline gap-x-3">
         <h1
@@ -50,6 +51,7 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
         )}
       </div>
 
+      <HelpDialog color={color} />
     </header>
   );
 };
