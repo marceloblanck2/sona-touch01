@@ -44,7 +44,7 @@ export const SonaPad: React.FC = () => {
   const [trailDuration, setTrailDuration] = useState(3);
   const [glowSize, setGlowSize] = useState(0.75);
   const [isLandscape, setIsLandscape] = useState(false);
-  const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_MIN);
+  const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_DEFAULT);
 
   useEffect(() => {
     const check = () => setIsLandscape(window.innerWidth > window.innerHeight);

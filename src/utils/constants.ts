@@ -80,6 +80,7 @@ export const ECHO = {
   // seconds between repeats; 0 turns the echo off. MIN is not below TAP_MS.
   TIME_MIN: 0.3,
   TIME_MAX: 0.9,
+  TIME_DEFAULT: 0.4,
   TIME_STEP: 0.1,
   // level steps follow 1/phi, 1/phi^2, 1/phi^3; the last repeat is very short
   REPEATS: [

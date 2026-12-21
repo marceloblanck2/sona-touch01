@@ -167,7 +167,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
     const next = echoTime === 0
-      ? (direction > 0 ? ECHO.TIME_MIN : 0)
+      ? (direction > 0 ? ECHO.TIME_DEFAULT : 0)
       : Math.round((echoTime + direction * ECHO.TIME_STEP) * 10) / 10;
     onEchoTimeChange(next < ECHO.TIME_MIN ? 0 : Math.min(next, ECHO.TIME_MAX));
   };

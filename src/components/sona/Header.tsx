@@ -6,7 +6,7 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 46 (interface amigavel)';
+const BUILD_TAG = 'build 47 (eco 0.4, cenas)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

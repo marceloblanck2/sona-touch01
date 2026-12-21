@@ -350,7 +350,7 @@ export class AudioEngine {
   // Filling 2 s of samples on every touch blocked the main thread on weak devices.
   private delayFed = new WeakSet<AudioNode>();
   private tapStarts: Map<number, { x: number; y: number; time: number; audioTime: number }> = new Map();
-  private echoTime: number = ECHO.TIME_MIN;
+  private echoTime: number = ECHO.TIME_DEFAULT;
   private ringing: Set<Echo> = new Set(); // repeats scheduled or sounding
   private toneWaves: Map<Timbre, PeriodicWave> = new Map();
   private toneWaveContext: AudioContext | null = null;
