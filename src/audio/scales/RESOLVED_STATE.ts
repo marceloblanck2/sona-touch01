@@ -18,9 +18,9 @@ export const FIELD_DEFAULTS = {
 
 // --- Saturation range (controlled by velocity) ---
 export const SATURATION = {
-  min: 40,
-  max: 95,
-  clampMin: 25,
+  min: 65,
+  max: 100,
+  clampMin: 45,
   clampMax: 100,
 } as const;
 

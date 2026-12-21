@@ -33,7 +33,7 @@ const TRAIL_MAX_DPR = 1;
 const TRAIL_SATURATION_SCALE = 0.8;
 const TRAIL_PEAK_ALPHA = 0.3;
 const TRAIL_END_SIZE = 0.03; // fraction of the full size left at the very end of the tail (comet)
-const TRAIL_SIZE_POWER = 1.7; // above 1 = the tail thins faster along its length, so the end is finer
+const TRAIL_SIZE_POWER = 3; // above 1 = the tail thins faster along its length, so the end is finer
 const TRAIL_FADE_POWER = 1.25; // lower = the tail stays visible longer while it thins
 
 // Pre-rendered glow sprites, cached by quantized colour.

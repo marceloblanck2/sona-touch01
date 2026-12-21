@@ -67,8 +67,8 @@ describe('deriveVisualState — saturation/lightness base + role modifiers', () 
       hueStart: 0,
       hueEnd: 1,
     });
-    // base lerp(40,95,0)=40, + motion.saturation (+12) = 52
-    expect(saturation).toBeCloseTo(52, 10);
+    // base lerp(65,100,0)=65, + motion.saturation (+12) = 77
+    expect(saturation).toBeCloseTo(77, 10);
   });
 
   it('applies yEnergy-driven lightness and the "motion" role additive modifier', () => {
@@ -98,7 +98,7 @@ describe('deriveVisualState — clamping under extreme input', () => {
       hueEnd: 1,
     });
 
-    // saturation: lerp(40,95,1)=95, +tension(+20)=115, +restingBoost(8)=123 -> clamps to 100
+    // saturation: lerp(65,100,1)=100, +tension(+20)=120, +restingBoost(8)=123 -> clamps to 100
     expect(result.saturation).toBeCloseTo(SATURATION.clampMax, 10);
     // glow: 0.3 + 1*0.3 + 1*0.2 = 0.8, +tension.glow(0.25)=1.05, +restingBoost(0.25)=1.30 -> clamps to 1
     expect(result.glow).toBeCloseTo(GLOW.clampMax, 10);
