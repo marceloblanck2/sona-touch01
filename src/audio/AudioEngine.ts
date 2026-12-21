@@ -141,7 +141,7 @@ export class AudioEngine {
   private reverbSend: GainNode | null = null;
   private reverbSizeSeconds = 1.5;
   private reverbTimer: ReturnType<typeof setTimeout> | null = null;
-  private static readonly REVERB_WET = 0.2;
+  private static readonly REVERB_WET = 0.7;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
   private static readonly REVERB_STEP = 0.5; // sizes are quantized: fewer impulse responses to build
@@ -192,7 +192,7 @@ export class AudioEngine {
       let lp = 0;
       for (let i = preDelay; i < length; i++) {
         const t = (i - preDelay) / (length - preDelay);
-        const decay = Math.pow(1 - t, 3);            // reaches silence at the end, no click
+        const decay = Math.pow(1 - t, 2);            // reaches silence at the end, no click
         const noise = Math.random() * 2 - 1;
         lp += (noise - lp) * (0.55 - 0.4 * t);        // gets darker as it decays
         data[i] = lp * decay;
