@@ -77,6 +77,7 @@ export function useAudioEngine() {
 
         const params = colorToAudioParams(color);
         audioEngine.setSynestheticParams(params);
+        audioEngine.setPaletteCenter(color.h);
         applySynthColor(color);
 
         if (pendingTouch.current) {
@@ -146,6 +147,7 @@ export function useAudioEngine() {
     setColor(newColor);
     const params = colorToAudioParams(newColor);
     audioEngine.setSynestheticParams(params);
+    audioEngine.setPaletteCenter(newColor.h);
     applySynthColor(newColor);
   }, []);
 
@@ -306,11 +308,16 @@ export function useAudioEngine() {
     setColor(settings.color);
     const params = colorToAudioParams(settings.color);
     audioEngine.setSynestheticParams(params);
+    audioEngine.setPaletteCenter(settings.color.h);
     applySynthColor(settings.color);
   }, []);
 
   const getVoiceColor = useCallback((touchId: number) => {
     return audioEngine.getVoiceColor(touchId);
+  }, []);
+
+  const previewColorAt = useCallback((x: number, y: number, speed01: number) => {
+    return audioEngine.previewColorAt(x, y, speed01);
   }, []);
 
   const getAverageColor = useCallback(() => {
@@ -357,6 +364,7 @@ export function useAudioEngine() {
     updateTimbre,
     updateTimbres,
     getVoiceColor,
+    previewColorAt,
     getAverageColor,
     tonalField,
     updateTonalField,

@@ -23,6 +23,8 @@ interface XYPadProps {
   glowSize: number;
   hueRange?: [number, number];
   getVoiceColor?: (touchId: number) => { h: number; s: number; l: number } | null;
+  /** Colour of a position, worked out from the position alone (speed01 is 0-1). */
+  getColorAt?: (x: number, y: number, speed01: number) => { h: number; s: number; l: number };
   getResolvedState?: (touchId: number) => ResolvedVisualState | null;
   onTouchStart: (id: number, x: number, y: number) => void;
   onTouchMove: (id: number, x: number, y: number) => void;
@@ -111,6 +113,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   glowSize,
   hueRange = [0, 270],
   getVoiceColor,
+  getColorAt,
   getResolvedState,
   onTouchStart,
   onTouchMove,
@@ -385,7 +388,8 @@ export const XYPad: React.FC<XYPadProps> = ({
 
     const trailAdd = (window as any).__sonaTrailAdd;
 
-    updates.forEach(({ id, x, y, prevX, prevY, color, path }) => {
+    updates.forEach(({ id, x, y, prevX, prevY, color, speed, path }) => {
+      const speed01 = clamp(speed * 8, 0, 1);
       const clock = audioClock.current.get(id);
       if (clock && clock.stale) {
         clock.stale = false;
@@ -419,7 +423,16 @@ export const XYPad: React.FC<XYPadProps> = ({
           let travelled = st.carry;
           while (travelled <= dist) {
             const f = travelled / dist;
-            trailAdd(ax + dx * f, ay + dy * f, color.hue, color.saturation, color.lightness);
+            const dotX = ax + dx * f;
+            const dotY = ay + dy * f;
+            // Each dot takes the colour of the place it is drawn at, so a fast stroke
+            // does not drag the colour of the finger's latest position along its whole path.
+            if (getColorAt) {
+              const c = getColorAt(dotX, dotY, speed01);
+              trailAdd(dotX, dotY, c.h, clamp(c.s, 40, 98), clamp(c.l, 10, 88));
+            } else {
+              trailAdd(dotX, dotY, color.hue, color.saturation, color.lightness);
+            }
             travelled += TRAIL_DOT_SPACING;
           }
           st.carry = travelled - dist;
@@ -432,7 +445,7 @@ export const XYPad: React.FC<XYPadProps> = ({
         st.py = p.y;
       }
     });
-  }, [getVisualColorForPointer, updateGestureColor, onTouchMove]);
+  }, [getVisualColorForPointer, getColorAt, updateGestureColor, onTouchMove]);
 
   const scheduleFlush = useCallback(() => {
     if (rafId.current === null) {

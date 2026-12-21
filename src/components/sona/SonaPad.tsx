@@ -59,6 +59,7 @@ export const SonaPad: React.FC = () => {
     timbres,
     updateTimbres,
     getVoiceColor,
+    previewColorAt,
     tonalField,
     updateTonalField,
     hueRange,
@@ -189,6 +190,7 @@ export const SonaPad: React.FC = () => {
             trailDuration={trailDuration}
             glowSize={glowSize}
             getVoiceColor={getVoiceColor}
+            getColorAt={previewColorAt}
             getResolvedState={getResolvedState}
             hueRange={hueRange}
             noteMarkers={noteMarkers}
@@ -284,6 +286,7 @@ export const SonaPad: React.FC = () => {
                 trailDuration={trailDuration}
                 glowSize={glowSize}
                 getVoiceColor={getVoiceColor}
+            getColorAt={previewColorAt}
                 getResolvedState={getResolvedState}
                 hueRange={hueRange}
                 noteMarkers={noteMarkers}

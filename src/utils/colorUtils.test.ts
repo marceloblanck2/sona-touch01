@@ -15,6 +15,9 @@ import {
   PITCH_LIGHTNESS_HIGH,
   pitchClassHue,
   frequencyToPitchHue,
+  tonalPaletteHue,
+  TONAL_HUE_ARC,
+  FREE_HUE_ARC,
 } from './colorUtils';
 import { PHI, BASE_FREQUENCY } from './constants';
 
@@ -212,15 +215,16 @@ describe('pitch hue: the colour belongs to the note', () => {
 
   it('the same note has the same colour in every octave', () => {
     expect(pitchClassHue(9 + 12)).toBe(pitchClassHue(9));
-    expect(frequencyToPitchHue(432)).toBeCloseTo(240); // A4
-    expect(frequencyToPitchHue(216)).toBeCloseTo(240); // A3
-    expect(frequencyToPitchHue(864)).toBeCloseTo(240); // A5
+    expect(frequencyToPitchHue(216)).toBeCloseTo(frequencyToPitchHue(432)); // A3 = A4
+    expect(frequencyToPitchHue(864)).toBeCloseTo(frequencyToPitchHue(432)); // A5 = A4
   });
 
   it('a glissando passes through the colours in between', () => {
     const semitoneUp = 432 * Math.pow(2, 1 / 12);
-    expect(frequencyToPitchHue(semitoneUp)).toBeCloseTo(270);
-    expect(frequencyToPitchHue(Math.sqrt(432 * semitoneUp))).toBeCloseTo(255);
+    // default centre 38: A4 is 0.5 of the way out (38), A#4 a third (8), and halfway between is 23
+    expect(frequencyToPitchHue(432)).toBeCloseTo(38);
+    expect(frequencyToPitchHue(semitoneUp)).toBeCloseTo(8);
+    expect(frequencyToPitchHue(Math.sqrt(432 * semitoneUp))).toBeCloseTo(23);
   });
 });
 
@@ -239,5 +243,60 @@ describe('pitch lightness', () => {
   });
   it('Livre: the same level is lighter at 880 Hz than at 110 Hz', () => {
     expect(audioToColor(880, 0.5, 0.5).l).toBeGreaterThan(audioToColor(110, 0.5, 0.5).l);
+  });
+});
+
+describe('palettes: Tonal keeps to a narrow stretch, Free to a wider one', () => {
+  it('the tonic has the colour of its own pitch class', () => {
+    expect(tonalPaletteHue(62, 62)).toBe(pitchClassHue(2)); // D in D
+    expect(tonalPaletteHue(74, 62)).toBe(pitchClassHue(2)); // D an octave up
+  });
+  it('a tonality covers less than TONAL_HUE_ARC degrees from its tonic', () => {
+    for (const root of [60, 62, 69]) {
+      for (let midi = root; midi < root + 12; midi++) {
+        const d = (tonalPaletteHue(midi, root) - pitchClassHue(root) + 360) % 360;
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThan(TONAL_HUE_ARC);
+      }
+    }
+  });
+  it('a note climbs the stretch: higher above the tonic, further along the wheel', () => {
+    const d = (m: number) => (tonalPaletteHue(m, 62) - pitchClassHue(2) + 360) % 360;
+    expect(d(64)).toBeGreaterThan(d(63));
+    expect(d(69)).toBeGreaterThan(d(64));
+  });
+  it('the same note has the same colour in every octave of a tonality', () => {
+    expect(tonalPaletteHue(69, 62)).toBe(tonalPaletteHue(81, 62));
+    expect(tonalPaletteHue(57, 62)).toBe(tonalPaletteHue(69, 62));
+  });
+  it('another tonality starts at its own colour', () => {
+    expect(tonalPaletteHue(64, 64)).toBe(pitchClassHue(4)); // E in E
+    expect(tonalPaletteHue(64, 64)).not.toBe(tonalPaletteHue(62, 62));
+  });
+  it('Free stays inside FREE_HUE_ARC and never jumps across an octave seam', () => {
+    const center = 200;
+    let prev = frequencyToPitchHue(100, center);
+    let max = 0;
+    for (let f = 100; f < 1800; f *= 1.002) {
+      const h = frequencyToPitchHue(f, center);
+      const d = (h - (center - FREE_HUE_ARC / 2) + 720) % 360;
+      expect(d).toBeLessThanOrEqual(FREE_HUE_ARC + 1e-6);
+      max = Math.max(max, Math.abs(h - prev));
+      prev = h;
+    }
+    expect(max).toBeLessThan(5);
+  });
+  it('Free is centred on the colour the player picked', () => {
+    // the palette goes from center-90 to center+90, so its middle is the picked colour
+    const hues = [];
+    for (let f = 100; f < 1800; f *= 1.01) hues.push(frequencyToPitchHue(f, 120));
+    const dist = (a: number, b: number) => {
+      const d = Math.abs(a - b) % 360;
+      return Math.min(d, 360 - d);
+    };
+    expect(Math.min(...hues.map((h) => dist(h, 30)))).toBeLessThan(3);    // 120-90
+    expect(Math.min(...hues.map((h) => dist(h, 210)))).toBeLessThan(3);   // 120+90
+    // and nothing outside that stretch
+    expect(Math.max(...hues.map((h) => dist(h, 120)))).toBeLessThanOrEqual(90 + 1e-6);
   });
 });

@@ -4,7 +4,7 @@
 
 import { NoteRole } from './SCALES';
 import { ScaleNote } from './TUNING';
-import { pitchClassHue, pitchLightnessOffset } from '../../utils/colorUtils';
+import { pitchClassHue, pitchLightnessOffset, tonalPaletteHue } from '../../utils/colorUtils';
 
 // ============================================================================
 // CONSTANTS — todas concentradas aqui para facilitar tuning
@@ -197,10 +197,11 @@ export interface ResolvedStateInput {
   scaleDegreeNormalized: number;  // 0-1 position in current field
   hueStart: number;
   hueEnd: number;
+  rootMidi?: number;               // the tonic of the field; the palette starts at its colour
 }
 
 export function buildResolvedState(input: ResolvedStateInput): ResolvedState {
-  const { note, velocity, yEnergy, restingDuration, scaleDegreeNormalized, hueStart, hueEnd } = input;
+  const { note, velocity, yEnergy, restingDuration, scaleDegreeNormalized, hueStart, hueEnd, rootMidi } = input;
 
   const visual = deriveVisualState({
     scaleDegreeNormalized,
@@ -210,8 +211,8 @@ export function buildResolvedState(input: ResolvedStateInput): ResolvedState {
     role: note.role,
     hueStart,
     hueEnd,
-    // the colour belongs to the note (same note, same colour, in every field and octave)
-    hueOverride: pitchClassHue(note.midi),
+    // the colour belongs to the note inside its tonality (same note, same colour, in every octave)
+    hueOverride: rootMidi === undefined ? pitchClassHue(note.midi) : tonalPaletteHue(note.midi, rootMidi),
   });
 
   return {

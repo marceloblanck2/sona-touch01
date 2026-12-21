@@ -215,10 +215,32 @@ export function pitchClassHue(pitchClass: number): number {
   return (pc * 30 + 330) % 360;
 }
 
-/** The same wheel for a frequency in Hz (432 tuning, A4 = 432), for the free mode. */
-export function frequencyToPitchHue(freq: number): number {
+// How much of the wheel a palette covers. Tonal: each tonality keeps to a narrow stretch,
+// starting at its tonic's colour. Free: a wider stretch, so it can have more colours.
+export const TONAL_HUE_ARC = 60;
+export const FREE_HUE_ARC = 180;
+
+/**
+ * Colour of a note inside its tonality: the tonic has the tonic's own colour and the other
+ * notes climb through TONAL_HUE_ARC degrees until the next tonic, then start again in each
+ * octave. The same note keeps the same colour in every octave of that tonality.
+ */
+export function tonalPaletteHue(midi: number, rootMidi: number, arc: number = TONAL_HUE_ARC): number {
+  const steps = (((midi - rootMidi) % 12) + 12) % 12;
+  return (pitchClassHue(rootMidi) + (steps / 12) * arc) % 360;
+}
+
+/**
+ * Colour for a frequency in Hz (432 tuning, A4 = 432), for the free mode. The palette is
+ * FREE_HUE_ARC wide and centred on `centerHue` (the colour the player picked). It goes out and
+ * back across that stretch once per octave, so a glissando never jumps from one colour to another.
+ */
+export function frequencyToPitchHue(freq: number, centerHue: number = 38): number {
   const midi = 69 + 12 * Math.log2(Math.max(freq, 1) / BASE_FREQUENCY);
-  return pitchClassHue(midi);
+  const t = (((midi % 12) + 12) % 12) / 12;
+  const outAndBack = 1 - Math.abs(2 * t - 1);
+  const hue = centerHue - FREE_HUE_ARC / 2 + outAndBack * FREE_HUE_ARC;
+  return ((hue % 360) + 360) % 360;
 }
 
 // Low notes are darker and high notes lighter. norm is 0 (lowest) to 1 (highest);

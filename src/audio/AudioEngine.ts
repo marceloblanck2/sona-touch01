@@ -485,6 +485,13 @@ export class AudioEngine {
     return this.tonalField;
   }
 
+  // The hue the player picked: the centre of the Free palette
+  private paletteCenter = 38;
+
+  setPaletteCenter(hue: number): void {
+    this.paletteCenter = ((hue % 360) + 360) % 360;
+  }
+
   getHueRange(): [number, number] {
     if (!this.tonalField) return [0, 270];
     return [this.tonalField.hueStart, this.tonalField.hueEnd];
@@ -587,10 +594,45 @@ export class AudioEngine {
       scaleDegreeNormalized,
       hueStart: this.tonalField.hueStart,
       hueEnd: this.tonalField.hueEnd,
+      rootMidi: this.tonalField.rootMidi,
     });
 
     this.resolvedStates.set(touchId, state);
     return state;
+  }
+
+  /**
+   * The colour a position has, worked out on the spot from the position alone: nothing is
+   * stored and no voice is needed. The trail uses it so every dot gets the colour of the place
+   * it is drawn at, instead of the colour of wherever the finger was at the last audio update.
+   * speed01 (0-1) is the gesture speed, which sets the saturation.
+   */
+  previewColorAt(x: number, y: number, speed01: number): HSLColor {
+    if (this.scaleNotes.length > 0 && this.tonalField) {
+      const { tonalValue, expressionValue } = this.getTonalAndExpressionValues(x, y);
+      const note = resolveStep(tonalValue, this.scaleNotes, expressionValue);
+      if (note) {
+        const span = Math.max(this.scaleNotes.length - 1, 1);
+        const state = buildResolvedState({
+          note,
+          velocity: speed01,
+          yEnergy: expressionValue,
+          restingDuration: 0,
+          scaleDegreeNormalized: this.scaleNotes.indexOf(note) / span,
+          hueStart: this.tonalField.hueStart,
+          hueEnd: this.tonalField.hueEnd,
+          rootMidi: this.tonalField.rootMidi,
+        });
+        return { h: state.hue, s: state.saturation, l: state.lightness };
+      }
+    }
+
+    const freq = this.noteFrequencyAt(-1, x, y);
+    return {
+      h: frequencyToPitchHue(freq, this.paletteCenter),
+      s: 55 + Math.min(Math.max(speed01, 0), 1) * 40,
+      l: audioToColor(freq, 0, 0).l,
+    };
   }
 
   /**
@@ -1784,7 +1826,7 @@ export class AudioEngine {
     const [hs, he] = this.getHueRange();
     return {
       ...audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs, he),
-      h: frequencyToPitchHue(voice.currentFrequency),
+      h: frequencyToPitchHue(voice.currentFrequency, this.paletteCenter),
     };
   }
 
@@ -1811,7 +1853,7 @@ export class AudioEngine {
         } else {
           const [hs2, he2] = this.getHueRange();
           const c = audioToColor(voice.currentFrequency, voice.currentAmplitude, voice.intensity, hs2, he2);
-          addHue(frequencyToPitchHue(voice.currentFrequency));
+          addHue(frequencyToPitchHue(voice.currentFrequency, this.paletteCenter));
           satSum += c.s;
           lightSum += c.l;
         }
