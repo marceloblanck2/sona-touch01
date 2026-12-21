@@ -11,6 +11,8 @@ import {
   frequencyToHue,
   audioToColor,
   pitchClassHue,
+  PITCH_HUE_START,
+  PITCH_HUE_ARC,
   frequencyToPitchHue,
 } from './colorUtils';
 import { PHI, BASE_FREQUENCY } from './constants';
@@ -198,24 +200,35 @@ describe('audioToColor', () => {
   });
 });
 
-describe('pitch hue: the colour belongs to the note', () => {
-  it('La is blue, Re is orange, Fa is green, and each semitone steps 30 degrees', () => {
-    expect(pitchClassHue(9)).toBe(240);
-    expect(pitchClassHue(2)).toBe(30);
-    expect(pitchClassHue(5)).toBe(120);
-    expect(pitchClassHue(3) - pitchClassHue(2)).toBe(30);
+describe('pitch hue: a short stretch of colour over two octaves', () => {
+  const circ = (d: number) => ((d % 360) + 360) % 360;
+
+  it('starts at red-pink on an even C and climbs the arc over 24 semitones', () => {
+    expect(pitchClassHue(48)).toBe(PITCH_HUE_START); // C3
+    expect(pitchClassHue(49) - pitchClassHue(48)).toBeCloseTo(PITCH_HUE_ARC / 24);
+    expect(circ(pitchClassHue(71) - PITCH_HUE_START)).toBeLessThan(PITCH_HUE_ARC); // B4, last note of the cycle
   });
 
-  it('the same note has the same colour in every octave', () => {
-    expect(pitchClassHue(9 + 12)).toBe(pitchClassHue(9));
-    expect(frequencyToPitchHue(432)).toBeCloseTo(240); // A4
-    expect(frequencyToPitchHue(216)).toBeCloseTo(240); // A3
-    expect(frequencyToPitchHue(864)).toBeCloseTo(240); // A5
+  it('the colour returns after two octaves, not after one', () => {
+    expect(pitchClassHue(48 + 24)).toBeCloseTo(pitchClassHue(48));
+    expect(pitchClassHue(57 + 24)).toBeCloseTo(pitchClassHue(57));
+    expect(pitchClassHue(57 + 12)).not.toBeCloseTo(pitchClassHue(57));
+    expect(frequencyToPitchHue(216)).toBeCloseTo(frequencyToPitchHue(864)); // A3 and A5
+    expect(frequencyToPitchHue(432)).not.toBeCloseTo(frequencyToPitchHue(216)); // A4 and A3
+  });
+
+  it('never leaves the arc', () => {
+    for (let m = 36; m < 96; m += 0.25) {
+      expect(circ(pitchClassHue(m) - PITCH_HUE_START)).toBeLessThan(PITCH_HUE_ARC + 1e-9);
+    }
   });
 
   it('a glissando passes through the colours in between', () => {
     const semitoneUp = 432 * Math.pow(2, 1 / 12);
-    expect(frequencyToPitchHue(semitoneUp)).toBeCloseTo(270);
-    expect(frequencyToPitchHue(Math.sqrt(432 * semitoneUp))).toBeCloseTo(255);
+    const a = frequencyToPitchHue(432);
+    const b = frequencyToPitchHue(semitoneUp);
+    const mid = frequencyToPitchHue(Math.sqrt(432 * semitoneUp));
+    expect(b - a).toBeCloseTo(PITCH_HUE_ARC / 24);
+    expect(mid).toBeCloseTo((a + b) / 2);
   });
 });

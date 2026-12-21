@@ -206,13 +206,19 @@ export function frequencyToHue(
 // amplitude: 0-1 output level → lightness
 // intensity: 0-1 vowel morphing intensity → saturation
 /**
- * Hue of a pitch on the colour wheel: one step of 30 degrees per semitone, and the same note
- * has the same colour in every octave. La (A) is blue (240), Re is orange (30), Fa is green (120).
- * `pitchClass` may be fractional (a glissando passes through every colour in between).
+ * Hue of a pitch: a short stretch of the colour wheel that covers TWO octaves and then repeats.
+ * The stretch starts at red-pink (330) on every C whose number is even (C1, C3, C5 ...) and
+ * climbs PITCH_HUE_ARC degrees over 24 semitones, so a note and the same note one octave up are
+ * close in colour but not identical, and the same colour returns every two octaves.
+ * `midi` may be fractional (a glissando passes through every colour in between).
  */
-export function pitchClassHue(pitchClass: number): number {
-  const pc = ((pitchClass % 12) + 12) % 12;
-  return (pc * 30 + 330) % 360;
+export const PITCH_HUE_START = 330;
+export const PITCH_HUE_ARC = 80;
+export const PITCH_HUE_SPAN_SEMITONES = 24;
+
+export function pitchClassHue(midi: number): number {
+  const pos = ((midi % PITCH_HUE_SPAN_SEMITONES) + PITCH_HUE_SPAN_SEMITONES) % PITCH_HUE_SPAN_SEMITONES;
+  return (PITCH_HUE_START + (pos / PITCH_HUE_SPAN_SEMITONES) * PITCH_HUE_ARC) % 360;
 }
 
 /** The same wheel for a frequency in Hz (432 tuning, A4 = 432), for the free mode. */
