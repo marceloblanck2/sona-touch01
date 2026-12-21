@@ -118,3 +118,26 @@ export function buildTonalField(rootPc: number, scaleKey: string): TonalField {
     visualMode: 'hidden',
   };
 }
+
+/**
+ * Scale zones come in two sets of four, so the player picks a colour of mood, not four scales:
+ * major (bright) or minor (dark). From the most consonant to the most open, left to right.
+ */
+export const SCALE_ZONE_SETS = {
+  major: ['major', 'major_pentatonic', 'whole_tone', 'chromatic_steps'],
+  minor: ['natural_minor', 'minor_pentatonic', 'harmonic_minor', 'chromatic_steps'],
+} as const;
+
+export type ScaleZoneSet = keyof typeof SCALE_ZONE_SETS;
+
+export function buildScaleZoneFields(rootPc: number, set: ScaleZoneSet): TonalField[] {
+  return SCALE_ZONE_SETS[set].map((key) => buildTonalField(rootPc, key));
+}
+
+/** Which set the zones belong to, or null when they are not one of the two sets. */
+export function scaleZoneSetOf(fields: TonalField[]): ScaleZoneSet | null {
+  const keys = fields.map((f) => f.scaleKey).join(',');
+  if (keys === SCALE_ZONE_SETS.major.join(',')) return 'major';
+  if (keys === SCALE_ZONE_SETS.minor.join(',')) return 'minor';
+  return null;
+}

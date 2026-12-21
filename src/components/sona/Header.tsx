@@ -5,7 +5,7 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 41 (layout novo)';
+const BUILD_TAG = 'build 42 (zonas Maior e Menor)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

@@ -8,6 +8,9 @@ import {
   NOTE_NAMES,
   SCALE_CHOICES,
   buildTonalField,
+  buildScaleZoneFields,
+  scaleZoneSetOf,
+  ScaleZoneSet,
 } from '../../audio/scales/MUSICAL_PRESETS';
 import { HSLColor } from '../../utils/colorUtils';
 
@@ -30,7 +33,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   accentColor,
 }) => {
   const zoned = scaleZones.length > 1;
-  const zoneCount = zoned ? scaleZones.length : 1;
+  const zoneSet = zoned ? scaleZoneSetOf(scaleZones) : null;
   const rootPc = currentField ? currentField.rootMidi % 12 : 2;
   const scaleKey =
     currentField && currentField.id !== 'tonal-free' ? currentField.scaleKey : GLISSANDO;
@@ -51,27 +54,17 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
     onSelect(buildTonalField(Number(value), scaleKey === GLISSANDO ? 'major' : scaleKey));
   };
 
-  // 1 = one scale for the pad; 2 to 4 = that many zones. Keeps the scales already chosen and fills
-  // the new zones with scales not used yet.
-  const changeZoneCount = (n: number) => {
-    if (n === zoneCount) return;
-    if (n === 1) {
-      onSelect(buildTonalField(rootPc, zoned ? scaleZones[0].scaleKey : 'major'));
+  // Off = one scale for the whole pad (the one of the first zone, if the zones were on).
+  // Major or Minor = four zones, left to right, each with its own scale on the same tonic.
+  const changeZoneSet = (set: ScaleZoneSet | 'off') => {
+    if (set === 'off') {
+      if (zoned) onSelect(buildTonalField(rootPc, scaleZones[0].scaleKey));
       return;
     }
-    if (!onScaleZones) return;
-    const keys = zoned
-      ? scaleZones.map((f) => f.scaleKey)
-      : [scaleKey === GLISSANDO ? 'major' : scaleKey];
-    const spare = SCALE_CHOICES.map((c) => c.key).filter((k) => !keys.includes(k));
-    while (keys.length < n) keys.push(spare.shift() ?? 'major');
-    onScaleZones(keys.slice(0, n).map((k) => buildTonalField(rootPc, k)));
+    if (set === zoneSet || !onScaleZones) return;
+    onScaleZones(buildScaleZoneFields(rootPc, set));
   };
 
-  const changeZoneScale = (zone: number, key: string) => {
-    if (!onScaleZones) return;
-    onScaleZones(scaleZones.map((f, i) => (i === zone ? buildTonalField(rootPc, key) : f)));
-  };
   const changeScale = (value: string) => {
     onSelect(value === GLISSANDO ? null : buildTonalField(rootPc, value));
   };
@@ -124,56 +117,36 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
           <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
             Scale zones
           </span>
-          <div className="grid grid-cols-4 gap-2">
-            {[1, 2, 3, 4].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => changeZoneCount(n)}
-                aria-pressed={zoneCount === n}
-                className="h-9 rounded-lg text-xs font-medium transition-all"
-                style={{
-                  background:
-                    zoneCount === n
+          <div className="grid grid-cols-3 gap-2">
+            {([['off', 'Off'], ['major', 'Major'], ['minor', 'Minor']] as const).map(([key, label]) => {
+              const active = key === 'off' ? !zoned : zoneSet === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => changeZoneSet(key)}
+                  aria-pressed={active}
+                  className="h-9 rounded-lg text-xs font-medium transition-all"
+                  style={{
+                    background: active
                       ? `hsl(${accentColor.h} ${accentColor.s}% ${accentColor.l}% / 0.2)`
                       : 'hsl(220 15% 12%)',
-                  border:
-                    zoneCount === n
+                    border: active
                       ? `1px solid hsl(${accentColor.h} ${accentColor.s}% ${accentColor.l}% / 0.45)`
                       : '1px solid hsl(220 15% 18%)',
-                }}
-              >
-                {n === 1 ? 'Off' : n}
-              </button>
-            ))}
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
-          {zoned && (
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {scaleZones.map((f, i) => (
-                <label key={i} className="space-y-1">
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-                    Zone {i + 1}
-                  </span>
-                  <select
-                    className={selectClass}
-                    style={selectStyle}
-                    value={f.scaleKey}
-                    onChange={(e) => changeZoneScale(i, e.target.value)}
-                  >
-                    {SCALE_CHOICES.map((scale) => (
-                      <option key={scale.key} value={scale.key}>
-                        {scale.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-          )}
           <p className="text-[10px] text-muted-foreground/70">
             {zoned
-              ? 'The first touch picks the scale; you can drag into any zone. One timbre only.'
-              : 'Split the pad into 2 to 4 scales on the same tonic.'}
+              ? zoneSet === 'minor'
+                ? 'Minor, minor pentatonic, harmonic minor, chromatic. The first touch picks the scale; drag freely. One timbre.'
+                : 'Major, major pentatonic, whole tone, chromatic. The first touch picks the scale; drag freely. One timbre.'
+              : 'Or split the pad into four scales on the same tonic.'}
           </p>
         </div>
       )}
