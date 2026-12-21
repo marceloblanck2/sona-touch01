@@ -10,7 +10,7 @@ const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { TonalFieldSelector } from './TonalFieldSelector';
-import { TonalField, buildTonalField } from '../../audio/scales/MUSICAL_PRESETS';
+import { TonalField, buildTonalField, SCALE_CHOICES } from '../../audio/scales/MUSICAL_PRESETS';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
@@ -64,6 +64,8 @@ export const SonaPad: React.FC = () => {
     getVoiceColor,
     tonalField,
     updateTonalField,
+    scaleZones,
+    updateScaleZones,
     hueRange,
     noteMarkers,
     getResolvedState,
@@ -159,8 +161,13 @@ export const SonaPad: React.FC = () => {
     updateVolume(next);
   }, [masterVolume, updateVolume]);
 
-  const zoned = timbres.length > 1;
-  const zoneLabels = zoned ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t) : undefined;
+  const scaleZoned = scaleZones.length > 1;
+  const zoned = timbres.length > 1 || scaleZoned;
+  const zoneLabels = scaleZoned
+    ? scaleZones.map((f) => SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey)
+    : zoned
+    ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
+    : undefined;
 
   const frequencyAxis = zoned
     ? 'y'
@@ -340,10 +347,13 @@ export const SonaPad: React.FC = () => {
                 onEchoTimeChange={setEchoTime}
                 isTonal={isTonal}
                 onModeChange={handleModeChange}
+                scaleZoned={scaleZoned}
                 fieldSelector={
                   <TonalFieldSelector
                     currentField={tonalField}
                     onSelect={updateTonalField}
+                    scaleZones={scaleZones}
+                    onScaleZones={updateScaleZones}
                     accentColor={color}
                   />
                 }

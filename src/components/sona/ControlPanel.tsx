@@ -31,6 +31,8 @@ interface ControlPanelProps {
   isTonal: boolean;
   onModeChange: (mode: 'tonal' | 'free') => void;
   fieldSelector?: React.ReactNode;
+  /** True when the pad is split by scale: timbre zones are off and one timbre is chosen. */
+  scaleZoned?: boolean;
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -160,6 +162,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   isTonal,
   onModeChange,
   fieldSelector,
+  scaleZoned = false,
 }) => {
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
@@ -174,6 +177,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
   // Fixed left to right order; at least one timbre stays selected
   const toggleTimbre = (option: Timbre) => {
+    if (scaleZoned) {
+      onTimbresChange([option]); // scale zones: a single timbre, chosen here
+      return;
+    }
     const next = timbres.includes(option)
       ? timbres.filter((t) => t !== option)
       : TIMBRE_ORDER.filter((t) => t === option || timbres.includes(t));
@@ -210,7 +217,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           ))}
         </div>
         <p className="text-[10px] text-muted-foreground/70">
-          {zoned
+          {scaleZoned
+            ? 'Scale zones are on: one timbre for the whole pad.'
+            : zoned
             ? `${timbres.length} zones, left to right. Pan is locked per zone, intensity is the same, pitch is on the Y axis.`
             : 'Select more than one timbre to split the pad into zones.'}
         </p>

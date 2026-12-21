@@ -661,18 +661,21 @@ export const XYPad: React.FC<XYPadProps> = ({
               </g>
             );
           } else {
+            // with scale zones a note lives in its own zone only
+            const zoneStart = note.zones && note.zones > 1 ? ((note.zone ?? 0) / note.zones) * 100 : 0;
+            const zoneEnd = note.zones && note.zones > 1 ? (((note.zone ?? 0) + 1) / note.zones) * 100 : 100;
             return (
               <g key={i}>
                 <line
-                  x1="0" y1={`${pct}%`}
-                  x2="100%" y2={`${pct}%`}
+                  x1={`${zoneStart}%`} y1={`${pct}%`}
+                  x2={`${zoneEnd}%`} y2={`${pct}%`}
                   stroke={`hsl(${hue} 70% 65%)`}
                   strokeWidth="0.5"
                   strokeDasharray={note.role === 'anchor' ? 'none' : '3 6'}
                   opacity={opacity * 0.6}
                 />
                 <circle
-                  cx="50%" cy={`${pct}%`}
+                  cx={`${(zoneStart + zoneEnd) / 2}%`} cy={`${pct}%`}
                   r={r}
                   fill={`hsl(${hue} 80% 70%)`}
                   opacity={opacity}

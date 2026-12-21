@@ -44,6 +44,9 @@ export interface NoteMarker {
   weight: number;
   hue?: number;
   isTonic?: boolean;
+  /** With scale zones: which zone this note belongs to, and how many zones there are. */
+  zone?: number;
+  zones?: number;
 }
 // 'pure' is a single sine with nothing else in the path: a reference to tell
 // apart problems of the timbre from problems of the audio output.
@@ -333,6 +336,10 @@ export class AudioEngine {
   }
 
   private scaleNotes: ScaleNote[] = [];
+  // Scale zones: the pad is split in vertical rectangles, one scale each, all on the same tonic.
+  // The attack decides the scale of a touch; dragging into another zone does not change it.
+  private scaleSets: { field: TonalField; notes: ScaleNote[] }[] = [];
+  private touchScaleZone: Map<number, number> = new Map();
 
   // ResolvedState — single source of truth per touch
   private resolvedStates: Map<number, ResolvedState> = new Map();
@@ -604,27 +611,61 @@ export class AudioEngine {
     };
   }
 
+  private notesFor(field: TonalField | null): ScaleNote[] {
+    if (!field || field.scaleKey === 'chromatic') return [];
+    const scaleDef = SCALES[field.scaleKey];
+    if (!scaleDef) return [];
+    const minFreq = BASE_FREQUENCY * 0.25;
+    const maxFreq = BASE_FREQUENCY * 4.0;
+    return buildScaleFrequencies(field.rootMidi, scaleDef, field.octaves, minFreq, maxFreq);
+  }
+
   setTonalField(field: TonalField | null): void {
     this.tonalField = field;
+    // one scale for the whole pad: the scale zones are off
+    this.scaleSets = [];
+    this.touchScaleZone.clear();
 
     // Tonal field changed: previous resolved notes/colors are no longer valid.
     this.resolvedStates.clear();
     this.lastMoveTimestamps.clear();
 
-    if (!field || field.scaleKey === 'chromatic') {
-      this.scaleNotes = [];
+    this.scaleNotes = this.notesFor(field);
+  }
+
+  /**
+   * Two to four scales = that many zones, left to right, each with its own scale (same tonic).
+   * Scale zones and timbre zones exclude each other: the pad then has a single timbre.
+   * Fewer than two fields turns the scale zones off.
+   */
+  setScaleZones(fields: TonalField[]): void {
+    const list = fields.slice(0, ZONES.MAX);
+    if (list.length < 2) {
+      this.scaleSets = [];
+      this.touchScaleZone.clear();
       return;
     }
+    this.stopAllSound();
+    this.zones = [this.zones[0] ?? this.timbre];
+    this.timbre = this.zones[0];
+    this.scaleSets = list.map((field) => ({ field, notes: this.notesFor(field) }));
+    this.touchScaleZone.clear();
+    this.resolvedStates.clear();
+    this.lastMoveTimestamps.clear();
+    this.tonalField = this.scaleSets[0].field;
+    this.scaleNotes = this.scaleSets[0].notes;
+  }
 
-    const scaleDef = SCALES[field.scaleKey];
-    if (!scaleDef) {
-      this.scaleNotes = [];
-      return;
-    }
+  getScaleZones(): TonalField[] {
+    return this.scaleSets.map((set) => set.field);
+  }
 
-    const minFreq = BASE_FREQUENCY * 0.25;
-    const maxFreq = BASE_FREQUENCY * 4.0;
-    this.scaleNotes = buildScaleFrequencies(field.rootMidi, scaleDef, field.octaves, minFreq, maxFreq);
+  /** Makes the scale of this touch the current one (only matters with scale zones). */
+  private activateScaleOf(touchId: number): void {
+    if (this.scaleSets.length < 2) return;
+    const set = this.scaleSets[this.touchScaleZone.get(touchId) ?? 0] ?? this.scaleSets[0];
+    this.tonalField = set.field;
+    this.scaleNotes = set.notes;
   }
 
   setTimbre(timbre: Timbre): void {
@@ -636,6 +677,15 @@ export class AudioEngine {
     const unique = timbres.filter((t, i) => timbres.indexOf(t) === i).slice(0, ZONES.MAX);
     if (unique.length === 0) return;
     this.stopAllSound();
+    if (unique.length > 1) {
+      // timbre zones take over: the first scale zone becomes the scale of the whole pad
+      if (this.scaleSets.length > 1) {
+        this.tonalField = this.scaleSets[0].field;
+        this.scaleNotes = this.scaleSets[0].notes;
+      }
+      this.scaleSets = [];
+      this.touchScaleZone.clear();
+    }
     this.zones = unique;
     this.timbre = unique[0];
   }
@@ -644,12 +694,18 @@ export class AudioEngine {
     return [...this.zones];
   }
 
+  // timbre zones and scale zones both split the pad left to right
+  private zoneCount(): number {
+    return Math.max(this.zones.length, this.scaleSets.length);
+  }
+
   private isZoned(): boolean {
-    return this.zones.length > 1;
+    return this.zoneCount() > 1;
   }
 
   private zoneIndexAt(x: number): number {
-    return Math.max(0, Math.min(this.zones.length - 1, Math.floor(x * this.zones.length)));
+    const n = this.zoneCount();
+    return Math.max(0, Math.min(n - 1, Math.floor(x * n)));
   }
 
   /** The timbre of a voice: the one of its zone, or the engine's when it has none. */
@@ -677,11 +733,11 @@ export class AudioEngine {
     return [this.tonalField.hueStart, this.tonalField.hueEnd];
   }
 
-  getNoteMarkers(): NoteMarker[] {
-    if (this.scaleNotes.length === 0) return [];
-    const bands = noteBands(this.scaleNotes, 0.5);
-    const root = this.tonalField?.rootMidi;
-    return this.scaleNotes.map((note, i) => ({
+  private markersOf(notes: ScaleNote[], field: TonalField | null, zone?: number, zones?: number): NoteMarker[] {
+    if (notes.length === 0) return [];
+    const bands = noteBands(notes, 0.5);
+    const root = field?.rootMidi;
+    return notes.map((note, i) => ({
       position: (bands[i].start + bands[i].end) / 2,
       role: note.role,
       weight: note.weight,
@@ -689,7 +745,17 @@ export class AudioEngine {
       hue: root === undefined ? undefined : paletteHue(note.midi, root, tonicHue(root)),
       // the tonic, and the tonic again in every octave above it
       isTonic: note.scaleDegree === 1,
+      zone,
+      zones,
     }));
+  }
+
+  getNoteMarkers(): NoteMarker[] {
+    if (this.scaleSets.length > 1) {
+      const n = this.scaleSets.length;
+      return this.scaleSets.flatMap((set, i) => this.markersOf(set.notes, set.field, i, n));
+    }
+    return this.markersOf(this.scaleNotes, this.tonalField);
   }
 
   // ============================================================================
@@ -721,6 +787,7 @@ export class AudioEngine {
     y: number,
     velocity: number
   ): ResolvedState | null {
+    this.activateScaleOf(touchId);
     if (this.scaleNotes.length === 0 || !this.tonalField) {
       // Chromatic mode — no resolved state for now
       this.resolvedStates.delete(touchId);
@@ -867,10 +934,15 @@ export class AudioEngine {
     });
 
     const zoneIndex = this.zoneIndexAt(x);
-    const timbre = this.zones[zoneIndex];
+    const timbre = this.zones[Math.min(zoneIndex, this.zones.length - 1)];
+    if (this.scaleSets.length > 1) {
+      // the attack picks the scale; the touch keeps it while it is dragged around
+      this.touchScaleZone.set(touchId, zoneIndex);
+      this.activateScaleOf(touchId);
+    }
     this.spawn = {
       timbre,
-      zonePan: this.isZoned() ? ZONES.PANS[this.zones.length][zoneIndex] : undefined,
+      zonePan: this.isZoned() ? ZONES.PANS[this.zoneCount()][zoneIndex] : undefined,
     };
 
     const created = this.startVoiceOf(timbre, touchId, x, y);
@@ -1219,6 +1291,7 @@ export class AudioEngine {
 
   // The note frequency for a position, as the other timbres resolve it.
   private noteFrequencyAt(touchId: number, x: number, y: number): number {
+    this.activateScaleOf(touchId);
     const { tonalValue } = this.getTonalAndExpressionValues(x, y);
     if (this.scaleNotes.length > 0 && this.tonalField) {
       const resolved = this.resolvedStates.get(touchId);
@@ -1551,6 +1624,7 @@ export class AudioEngine {
     this.activePointers.clear();
     this.resolvedStates.clear();
     this.lastMoveTimestamps.clear();
+    this.touchScaleZone.clear();
     LoopManager.clearAllLoops();
     VoiceManager.removeAllVoices();
 
@@ -1591,6 +1665,7 @@ export class AudioEngine {
 
   private shapeVoiceFromXY(voice: Voice, x: number, y: number): void {
     if (!this.audioContext || !voice.isActive) return;
+    this.activateScaleOf(voice.id);
     this.lastPlayedFrequency = voice.currentFrequency;
 
     const tonalModeActive = this.scaleNotes.length > 0 && !!this.tonalField;

@@ -132,11 +132,16 @@ export function useAudioEngine() {
   // One timbre = the whole pad; two to four = that many zones, left to right
   const [timbres, setTimbresState] = useState<Timbre[]>(['light']);
 
+  // Two to four scales = scale zones (same tonic); empty = one scale for the whole pad
+  const [scaleZones, setScaleZonesState] = useState<TonalField[]>([]);
+
   const updateTimbres = useCallback((next: Timbre[]) => {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
     audioEngine.setZones(next);
     setTimbresState(audioEngine.getZones());
+    setScaleZonesState(audioEngine.getScaleZones());
+    requestAnimationFrame(() => setNoteMarkers(audioEngine.getNoteMarkers()));
     setLockedNote(null);
     setActiveVoices(0);
     setResolvedStates(new Map());
@@ -157,9 +162,27 @@ export function useAudioEngine() {
     audioEngine.setMasterVolume(volume);
   }, []);
 
+  const updateScaleZones = useCallback((fields: TonalField[]) => {
+    activeTouches.current.clear();
+    pendingVoiceCreations.current.clear();
+    audioEngine.setScaleZones(fields);
+    const active = audioEngine.getScaleZones();
+    setScaleZonesState(active);
+    setTimbresState(audioEngine.getZones());
+    if (active.length > 1) {
+      setTonalFieldState(active[0]);
+      setHueRange([active[0].hueStart, active[0].hueEnd]);
+    }
+    setLockedNote(null);
+    setActiveVoices(0);
+    setResolvedStates(new Map());
+    requestAnimationFrame(() => setNoteMarkers(audioEngine.getNoteMarkers()));
+  }, []);
+
   const updateTonalField = useCallback((field: TonalField | null) => {
     setTonalFieldState(field);
     audioEngine.setTonalField(field);
+    setScaleZonesState([]);
     const range = field ? [field.hueStart, field.hueEnd] : [0, 270];
     setHueRange(range as [number, number]);
     setResolvedStates(new Map());
@@ -364,6 +387,8 @@ export function useAudioEngine() {
     getAverageColor,
     tonalField,
     updateTonalField,
+    scaleZones,
+    updateScaleZones,
     hueRange,
     noteMarkers,
     // ResolvedState exposure
