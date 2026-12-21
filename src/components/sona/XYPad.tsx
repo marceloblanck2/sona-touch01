@@ -73,6 +73,17 @@ interface TouchVisualState {
   color: GestureColorState;
 }
 
+// Zone glow: the light of a zone, by how recent its touch is. The numbers are shares of the full
+// light (50% for the newest touch, 40% for the one before, 30%, 20%, never below 10%).
+// OPACITY_PER_LEVEL turns that share into the real opacity of the wash over the zone.
+const ZONE_GLOW = {
+  TOP: 0.5,
+  STEP: 0.1,
+  MIN: 0.1,
+  OPACITY_PER_LEVEL: 0.34,
+  FADE_MS: 180,
+} as const;
+
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
 
@@ -139,6 +150,33 @@ export const XYPad: React.FC<XYPadProps> = ({
   const rafId = useRef<number | null>(null);
   const animationRafId = useRef<number | null>(null);
   const touchVisualsRef = useRef<Map<number, TouchVisualState>>(new Map());
+
+  // Zone glow: the zone where a touch was born lights up. The newest touch gets the most light,
+  // the one before a bit less, and so on. Written straight to the elements, no re-render.
+  const zoneTouches = useRef<{ id: number; zone: number }[]>([]); // oldest first
+  const zoneGlowEls = useRef<(HTMLDivElement | null)[]>([]);
+  const zoneCountRef = useRef(0);
+  zoneCountRef.current = zones && zones.length > 1 ? zones.length : 0;
+
+  const refreshZoneGlow = useCallback(() => {
+    const levels: number[] = zoneGlowEls.current.map(() => 0);
+    const list = zoneTouches.current;
+    for (let k = 0; k < list.length; k++) {
+      const rank = list.length - 1 - k; // 0 = the newest touch
+      const level = Math.max(ZONE_GLOW.TOP - ZONE_GLOW.STEP * rank, ZONE_GLOW.MIN);
+      const zone = list[k].zone;
+      if (zone < levels.length && level > levels[zone]) levels[zone] = level;
+    }
+    zoneGlowEls.current.forEach((el, i) => {
+      if (el) el.style.opacity = String(levels[i] * ZONE_GLOW.OPACITY_PER_LEVEL);
+    });
+  }, []);
+
+  // The zones changed (or went away): no touch belongs to the old ones
+  useEffect(() => {
+    zoneTouches.current = [];
+    refreshZoneGlow();
+  }, [zones?.length, refreshZoneGlow]);
 
   const [gestureColor, setGestureColor] = useState<GestureColorState>({
     hue: 220,
@@ -473,6 +511,13 @@ export const XYPad: React.FC<XYPadProps> = ({
     const initialColor = getVisualColorForPointer(id, x, y, 0);
 
     activePointers.current.add(id);
+    if (zoneCountRef.current > 1) {
+      const n = zoneCountRef.current;
+      const zone = Math.max(0, Math.min(n - 1, Math.floor(x * n)));
+      zoneTouches.current = zoneTouches.current.filter((t) => t.id !== id);
+      zoneTouches.current.push({ id, zone });
+      refreshZoneGlow();
+    }
     pendingMoves.current.set(id, { x, y, prevX: x, prevY: y, hasMoved: false, path: [] });
     touchVisualsRef.current.set(id, {
       bornAt: now,
@@ -565,7 +610,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     }
 
     scheduleFlush();
-  }, [getNormalizedCoords, scheduleFlush, onTouchMove]);
+  }, [getNormalizedCoords, scheduleFlush, onTouchMove, refreshZoneGlow]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const id = e.pointerId;
@@ -578,6 +623,10 @@ export const XYPad: React.FC<XYPadProps> = ({
     const rippleColor = getVisualColorForPointer(id, last.x, last.y, 0);
 
     activePointers.current.delete(id);
+    if (zoneTouches.current.some((t) => t.id === id)) {
+      zoneTouches.current = zoneTouches.current.filter((t) => t.id !== id);
+      refreshZoneGlow();
+    }
     pendingMoves.current.delete(id);
     trailState.current.delete(id);
     audioClock.current.delete(id);
@@ -811,13 +860,24 @@ export const XYPad: React.FC<XYPadProps> = ({
           {zones.map((name, i) => (
             <div
               key={`${name}-${i}`}
-              className="flex-1 basis-0 min-w-0 overflow-hidden flex items-end justify-center pb-2"
+              className="relative flex-1 basis-0 min-w-0 overflow-hidden flex items-end justify-center pb-2"
               style={{
                 borderLeft: i === 0 ? 'none' : `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.22)`,
                 background: i % 2 === 0 ? 'hsl(0 0% 100% / 0.012)' : 'transparent',
               }}
             >
-              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/70 truncate px-1">
+              <div
+                ref={(el) => {
+                  zoneGlowEls.current[i] = el;
+                }}
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(180deg, hsl(${color.h} ${Math.min(color.s, 70)}% ${Math.min(color.l + 15, 80)}%) 0%, hsl(${color.h} ${Math.min(color.s, 70)}% ${color.l}%) 100%)`,
+                  opacity: 0,
+                  transition: `opacity ${ZONE_GLOW.FADE_MS}ms ease-out`,
+                }}
+              />
+              <span className="relative text-[10px] uppercase tracking-[0.1em] text-muted-foreground/70 truncate px-1">
                 {name}
               </span>
             </div>
