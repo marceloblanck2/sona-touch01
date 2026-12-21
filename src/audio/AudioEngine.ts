@@ -13,7 +13,7 @@ import {
   ECHO,
   ZONES
 } from '../utils/constants';
-import { SynestheticParams, audioToColor, frequencyToPitchHue, HSLColor } from '../utils/colorUtils';
+import { SynestheticParams, audioToColor, frequencyToPitchHue, paletteHue, tonicHue, HSLColor } from '../utils/colorUtils';
 import { VoiceManager, ManagedVoice } from './VoiceManager';
 import { LoopManager } from './LoopManager';
 import { SCALES } from './scales/SCALES';
@@ -37,6 +37,14 @@ export interface AudioMappings {
 
 export type TonalAxis = 'x' | 'y';
 export type ExpressionMode = 'pan' | 'intensity' | 'delay';
+
+export interface NoteMarker {
+  position: number;
+  role: string;
+  weight: number;
+  hue?: number;
+  isTonic?: boolean;
+}
 // 'pure' is a single sine with nothing else in the path: a reference to tell
 // apart problems of the timbre from problems of the audio output.
 // Low-cost timbres for weak devices, about 5 nodes per voice against about 30 of 'current':
@@ -147,6 +155,9 @@ export class AudioEngine {
   }
 
   private reverbSend: GainNode | null = null;
+  private reverbOut: GainNode | null = null;
+  private reverbEnabled = true;
+  private reverbOffTimer: ReturnType<typeof setTimeout> | null = null;
   private reverbCombFeedback: GainNode[] = [];
   private reverbCombInput: GainNode[] = [];
   private reverbCombDelays: number[] = [];
@@ -171,6 +182,44 @@ export class AudioEngine {
     return Math.pow(10, (-3 * delay) / Math.max(size, 0.1));
   }
 
+  /**
+   * Reverb on or off. Off cuts the tail at once (a short fade on the output) and then unplugs the
+   * whole reverb, so a slow machine does not keep computing it. Trail Off in the panel calls this.
+   */
+  setReverbEnabled(on: boolean): void {
+    this.reverbEnabled = on;
+    const ctx = this.audioContext;
+    if (!ctx || !this.reverbSend || !this.reverbOut || !this.masterGain || !this.masterLimiter) return;
+    if (this.reverbOffTimer) {
+      clearTimeout(this.reverbOffTimer);
+      this.reverbOffTimer = null;
+    }
+    const out = this.reverbOut;
+    if (on) {
+      try {
+        out.connect(this.masterLimiter);
+        this.masterGain.connect(this.reverbSend);
+      } catch { /* already connected */ }
+      out.gain.cancelScheduledValues(ctx.currentTime);
+      out.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
+    } else {
+      try {
+        this.masterGain.disconnect(this.reverbSend);
+      } catch { /* not connected */ }
+      out.gain.cancelScheduledValues(ctx.currentTime);
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      this.reverbOffTimer = setTimeout(() => {
+        try {
+          out.disconnect();
+        } catch { /* already disconnected */ }
+      }, 150);
+    }
+  }
+
+  isReverbEnabled(): boolean {
+    return this.reverbEnabled;
+  }
+
   setReverbSize(seconds: number): void {
     this.reverbSizeSeconds = seconds;
     const ctx = this.audioContext;
@@ -187,12 +236,15 @@ export class AudioEngine {
   private buildReverb(): void {
     const ctx = this.audioContext!;
     const out = ctx.createGain();
-    out.gain.setValueAtTime(1, ctx.currentTime);
-    out.connect(this.masterLimiter!);
+    out.gain.setValueAtTime(this.reverbEnabled ? 1 : 0, ctx.currentTime);
+    this.reverbOut = out;
 
     this.reverbSend = ctx.createGain();
     this.reverbSend.gain.setValueAtTime(AudioEngine.REVERB_WET, ctx.currentTime);
-    this.masterGain!.connect(this.reverbSend);
+    if (this.reverbEnabled) {
+      out.connect(this.masterLimiter!);
+      this.masterGain!.connect(this.reverbSend);
+    }
 
     this.reverbCombFeedback = [];
     this.reverbCombInput = [];
@@ -619,13 +671,18 @@ export class AudioEngine {
     return [this.tonalField.hueStart, this.tonalField.hueEnd];
   }
 
-  getNoteMarkers(): Array<{ position: number; role: string; weight: number }> {
+  getNoteMarkers(): NoteMarker[] {
     if (this.scaleNotes.length === 0) return [];
     const bands = noteBands(this.scaleNotes, 0.5);
+    const root = this.tonalField?.rootMidi;
     return this.scaleNotes.map((note, i) => ({
       position: (bands[i].start + bands[i].end) / 2,
       role: note.role,
       weight: note.weight,
+      // the same colour the note has on the trail: the palette of the tonality
+      hue: root === undefined ? undefined : paletteHue(note.midi, root, tonicHue(root)),
+      // the tonic, and the tonic again in every octave above it
+      isTonic: note.scaleDegree === 1,
     }));
   }
 

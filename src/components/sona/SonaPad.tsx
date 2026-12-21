@@ -83,8 +83,10 @@ export const SonaPad: React.FC = () => {
   }, [echoTime]);
 
   // The reverb is as long as the trail: short trail, short room; long trail, long room
+  // Trail Off turns the reverb off too (no tail at all); any other value sets the room size
   useEffect(() => {
-    audioEngine.setReverbSize(AudioEngine.reverbSizeForTrail(trailDuration));
+    audioEngine.setReverbEnabled(trailDuration > 0);
+    if (trailDuration > 0) audioEngine.setReverbSize(AudioEngine.reverbSizeForTrail(trailDuration));
   }, [trailDuration]);
 
   // Space bar locks and releases the note

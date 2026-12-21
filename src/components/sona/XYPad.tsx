@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react';
 import { HSLColor } from '../../utils/colorUtils';
 import { TrailCanvas } from './TrailCanvas';
-import { audioEngine } from '../../audio/AudioEngine';
+import { audioEngine, NoteMarker } from '../../audio/AudioEngine';
 
 interface TouchPoint {
   id: number;
@@ -30,7 +30,7 @@ interface XYPadProps {
   onTouchEnd: (id: number) => ReadonlyArray<{ delay: number; level: number; length: number }> | null;
   onInteractionStart: () => void;
   isFullscreen?: boolean;
-  noteMarkers?: Array<{ position: number; role: string; weight: number }>;
+  noteMarkers?: NoteMarker[];
   frequencyAxis?: 'x' | 'y';
   /** Names of the zones, left to right, when the pad is split by timbre. */
   zones?: string[];
@@ -635,9 +635,11 @@ export const XYPad: React.FC<XYPadProps> = ({
             resolution: 0.38,
           };
           const opacity = roleOpacity[note.role] ?? 0.2;
-          const r = note.role === 'anchor' ? 3.5 : note.role === 'tension' ? 3 : 2;
+          // The tonic (and the tonic again in each octave) is the biggest dot, then the anchors
+          const r = note.isTonic ? 5.2 : note.role === 'anchor' ? 3.5 : note.role === 'tension' ? 3 : 2;
 
-          const hue = hueRange[0] + note.position * (hueRange[1] - hueRange[0]);
+          // The colour of the note on the trail (palette of the tonality); the old position ramp is the fallback
+          const hue = note.hue ?? hueRange[0] + note.position * (hueRange[1] - hueRange[0]);
 
           if (frequencyAxis === 'x') {
             return (

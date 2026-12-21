@@ -253,10 +253,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <InlineStepper
           label="Trail"
-          value={`${trailDuration.toFixed(1)}s`}
+          value={trailDuration > 0 ? `${trailDuration.toFixed(1)}s` : 'Off'}
           color={color}
-          onMinus={() => onTrailDurationChange(clamp(trailDuration - 0.35, 0.5, 8))}
-          onPlus={() => onTrailDurationChange(clamp(trailDuration + 0.35, 0.5, 8))}
+          onMinus={() => {
+            if (trailDuration <= 0) return;
+            const next = trailDuration - 0.35;
+            onTrailDurationChange(next < 0.5 ? 0 : clamp(next, 0.5, 8));
+          }}
+          onPlus={() => onTrailDurationChange(trailDuration <= 0 ? 0.5 : clamp(trailDuration + 0.35, 0.5, 8))}
         />
 
         <InlineStepper

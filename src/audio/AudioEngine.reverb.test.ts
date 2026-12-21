@@ -125,3 +125,61 @@ describe('pitch glide follows the gap between updates', () => {
     expect(AudioEngine.adaptiveGlide(0.08, 0.02)).toBe(0.08);
   });
 });
+
+describe('reverb on and off (Trail Off)', () => {
+  type Inner = { reverbSend: unknown; reverbOut: unknown; reverbCombFeedback: unknown[] };
+  beforeEach(() => {
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+  });
+
+  it('can be turned off and on again without errors, before or after the sound starts', () => {
+    const engine = new AudioEngine();
+    engine.setReverbEnabled(false); // before the audio exists
+    expect(engine.isReverbEnabled()).toBe(false);
+    engine.initialize();
+    engine.setReverbEnabled(true);
+    engine.setReverbEnabled(false);
+    engine.setReverbEnabled(false); // twice in a row is fine
+    engine.setReverbEnabled(true);
+    expect(engine.isReverbEnabled()).toBe(true);
+    expect((engine as unknown as Inner).reverbCombFeedback.length).toBe(8);
+  });
+
+  it('keeps being off when the context is recreated', () => {
+    const engine = new AudioEngine();
+    engine.initialize();
+    engine.setReverbEnabled(false);
+    engine.forceRecreateContext();
+    expect(engine.isReverbEnabled()).toBe(false);
+    expect((engine as unknown as Inner).reverbOut).toBeTruthy();
+  });
+});
+
+describe('reverb on and off (Trail Off)', () => {
+  type Inner = { reverbSend: unknown; reverbOut: unknown; reverbCombFeedback: unknown[] };
+  beforeEach(() => {
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+  });
+
+  it('can be turned off and on again without errors, before or after the sound starts', () => {
+    const engine = new AudioEngine();
+    engine.setReverbEnabled(false); // before the audio exists
+    expect(engine.isReverbEnabled()).toBe(false);
+    engine.initialize();
+    engine.setReverbEnabled(true);
+    engine.setReverbEnabled(false);
+    engine.setReverbEnabled(false); // twice in a row is fine
+    engine.setReverbEnabled(true);
+    expect(engine.isReverbEnabled()).toBe(true);
+    expect((engine as unknown as Inner).reverbCombFeedback.length).toBe(8);
+  });
+
+  it('keeps being off when the context is recreated', () => {
+    const engine = new AudioEngine();
+    engine.initialize();
+    engine.setReverbEnabled(false);
+    engine.forceRecreateContext();
+    expect(engine.isReverbEnabled()).toBe(false);
+    expect((engine as unknown as Inner).reverbOut).toBeTruthy();
+  });
+});

@@ -9,6 +9,7 @@ import {
   TonalAxis,
   Timbre,
   ExpressionMode,
+  NoteMarker,
 } from '../audio/AudioEngine';
 import { TonalField } from '../audio/scales/MUSICAL_PRESETS';
 import { HSLColor, colorToAudioParams, applySynthColor } from '../utils/colorUtils';
@@ -32,7 +33,7 @@ export function useAudioEngine() {
   const [masterVolume, setMasterVolume] = useState(0.5);
   const [tonalField, setTonalFieldState] = useState<TonalField | null>(null);
   const [hueRange, setHueRange] = useState<[number, number]>([0, 270]);
-  const [noteMarkers, setNoteMarkers] = useState<Array<{ position: number; role: string; weight: number }>>([]);
+  const [noteMarkers, setNoteMarkers] = useState<NoteMarker[]>([]);
 
   // ResolvedState map — single source of truth per touch.
   // Polled from AudioEngine in the unified RAF loop.
