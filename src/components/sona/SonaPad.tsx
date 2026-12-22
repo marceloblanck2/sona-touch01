@@ -11,7 +11,7 @@ import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
 import { ScenePanel } from './ScenePanel';
-import type { Scene } from '../../presets/scenes';
+import { sceneMatches, type Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields, buildScaleZoneFieldsFromKeys } from '../../audio/scales/MUSICAL_PRESETS';
@@ -45,6 +45,8 @@ export const SonaPad: React.FC = () => {
   const [glowSize, setGlowSize] = useState(0.75);
   const [isLandscape, setIsLandscape] = useState(false);
   const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_DEFAULT);
+  const [scenesOpen, setScenesOpen] = useState(true);
+  const [lastScene, setLastScene] = useState<Scene | null>(null);
 
   useEffect(() => {
     const check = () => setIsLandscape(window.innerWidth > window.innerHeight);
@@ -151,6 +153,25 @@ export const SonaPad: React.FC = () => {
 
   // Tonal = a scale field is active; Livre = no field (free glissando, free mapping).
   const isTonal = !!tonalField && tonalField.id !== 'tonal-free';
+
+  // The loaded scene counts as active only while the pad still has exactly its settings.
+  const scaleZonedNow = scaleZones.length > 1;
+  const activeScene =
+    lastScene &&
+    sceneMatches(lastScene, {
+      tonal: isTonal || scaleZonedNow,
+      rootPc: scaleZonedNow ? scaleZones[0].rootMidi % 12 : tonalField ? tonalField.rootMidi % 12 : null,
+      scaleKey: !scaleZonedNow && isTonal && tonalField ? tonalField.scaleKey : null,
+      zoneScales: scaleZonedNow ? scaleZones.map((f) => f.scaleKey) : [],
+      timbres,
+      tonalAxis,
+      glowSize,
+      trailDuration,
+      echoTime,
+      color,
+    })
+      ? lastScene
+      : null;
   const lastTonalField = useRef<TonalField>(buildTonalField(2, 'harmonic_minor')); // Ré menor harmônica
   useEffect(() => {
     if (tonalField && tonalField.id !== 'tonal-free') lastTonalField.current = tonalField;
@@ -163,6 +184,7 @@ export const SonaPad: React.FC = () => {
   // A scene sets everything that gives a sound its character. The volume stays as the player set it.
   const handleLoadScene = useCallback(
     (scene: Scene) => {
+      setLastScene(scene);
       applySettings({ mappingX: 'pan', mappingY: 'frequency', color: scene.color });
       updateTimbres(scene.timbres);
       if (scene.mode === 'free') {
@@ -370,7 +392,14 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
-              <ScenePanel onLoad={handleLoadScene} color={color} />
+              <ScenePanel
+                onLoad={handleLoadScene}
+                color={color}
+                open={scenesOpen}
+                onToggle={() => setScenesOpen((o) => !o)}
+                activeScene={activeScene}
+                lastScene={lastScene}
+              />
               <div className="my-5 h-px bg-border/30" />
               <ControlPanel
                 timbres={timbres}

@@ -3,6 +3,7 @@
 // colour and size, the trail and reverb, and the echo. The volume is left as the player set it.
 
 import type { Timbre } from '../audio/AudioEngine';
+import { NOTE_NAMES, SCALE_CHOICES, SCALE_ZONE_SETS, scaleMoodOf } from '../audio/scales/MUSICAL_PRESETS';
 import type { ScaleZoneSet } from '../audio/scales/MUSICAL_PRESETS';
 import type { HSLColor } from '../utils/colorUtils';
 
@@ -129,3 +130,90 @@ export const SCENES: Scene[] = [
     echoTime: 0.9,
   },
 ];
+
+const TIMBRE_LABELS: Record<Timbre, string> = {
+  pure: 'Pure',
+  current: 'Current',
+  light: 'Light',
+  heavy: 'Heavy',
+  perc: 'Percussive',
+};
+
+const scaleLabel = (key: string) => SCALE_CHOICES.find((c) => c.key === key)?.label ?? key;
+const moodLabel = (mood: 'major' | 'minor') => (mood === 'major' ? 'Major' : 'Minor');
+const fmtSeconds = (v: number) => `${Number.isInteger(v) ? v.toFixed(1) : v}s`;
+
+/**
+ * The settings a scene applies, written with the names the control panel uses,
+ * so the player knows what to change to get the same sound. Built from the scene
+ * data, so it can never drift from what the scene really does.
+ */
+export function sceneRecipe(scene: Scene): string[] {
+  const out: string[] = [`Mode: ${scene.mode === 'tonal' ? 'Tonal' : 'Free'}`];
+
+  if (scene.mode === 'tonal') {
+    out.push(`Key: ${NOTE_NAMES[scene.rootPc ?? 2]}`);
+    if (scene.zones || scene.zoneScales) {
+      const keys = scene.zoneScales ?? [];
+      const mood = scene.zones ?? scaleMoodOf(keys[0] ?? '');
+      out.push('Split the pad in 4 scales: On');
+      if (mood) out.push(`Mood: ${moodLabel(mood)}`);
+      if (scene.zoneScales) {
+        out.push(`This scene uses ${keys.length} zones: ${keys.map(scaleLabel).join(', ')}`);
+      }
+    } else if (scene.scaleKey) {
+      const mood = scaleMoodOf(scene.scaleKey);
+      const isPlainMood = scene.scaleKey === 'major' || scene.scaleKey === 'natural_minor';
+      if (mood && isPlainMood) out.push(`Mood: ${moodLabel(mood)}`);
+      else out.push(`More scales: ${scaleLabel(scene.scaleKey)}`);
+    }
+    if (scene.tonalAxis === 'x') out.push('Tonal Axis: X (in Advanced)');
+  }
+
+  out.push(
+    scene.timbres.length > 1
+      ? `Timbres: ${scene.timbres.map((t) => TIMBRE_LABELS[t]).join(' + ')}`
+      : `Timbre: ${TIMBRE_LABELS[scene.timbres[0]]}`
+  );
+  out.push(`Brush Size: ${Math.round(scene.glowSize * 100)}%`);
+  out.push(`Trail/Reverb: ${fmtSeconds(scene.trailDuration)}`);
+  out.push(`Echo Time: ${scene.echoTime > 0 ? fmtSeconds(scene.echoTime) : 'Off'}`);
+  return out;
+}
+
+/** What the pad is doing right now, in the terms a scene sets. */
+export interface LiveSettings {
+  tonal: boolean;
+  rootPc: number | null;
+  scaleKey: string | null;
+  zoneScales: string[];
+  timbres: Timbre[];
+  tonalAxis: 'x' | 'y';
+  glowSize: number;
+  trailDuration: number;
+  echoTime: number;
+  color: HSLColor;
+}
+
+/** True while the pad still has exactly the settings the scene applied. */
+export function sceneMatches(scene: Scene, live: LiveSettings): boolean {
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.001;
+  if ((scene.mode === 'tonal') !== live.tonal) return false;
+  if (!same(scene.glowSize, live.glowSize)) return false;
+  if (!same(scene.trailDuration, live.trailDuration)) return false;
+  if (!same(scene.echoTime, live.echoTime)) return false;
+  if (scene.timbres.join(',') !== live.timbres.join(',')) return false;
+  if (scene.color.h !== live.color.h || scene.color.s !== live.color.s || scene.color.l !== live.color.l) return false;
+  if (scene.mode === 'tonal') {
+    if (live.rootPc !== (scene.rootPc ?? 2)) return false;
+    if ((scene.tonalAxis ?? 'y') !== live.tonalAxis) return false;
+    const wanted = scene.zoneScales ?? (scene.zones ? zoneKeysOf(scene.zones) : []);
+    if (wanted.join(',') !== live.zoneScales.join(',')) return false;
+    if (!wanted.length && scene.scaleKey !== live.scaleKey) return false;
+  }
+  return true;
+}
+
+function zoneKeysOf(set: ScaleZoneSet): string[] {
+  return [...SCALE_ZONE_SETS[set]];
+}
