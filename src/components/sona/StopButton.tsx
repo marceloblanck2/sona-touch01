@@ -19,8 +19,18 @@ export const StopButton: React.FC<StopButtonProps> = ({
 
   return (
     <button
-      onClick={onStop}
-      className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg text-sm font-medium transition-all duration-200"
+      type="button"
+      // pointerdown so it also answers to a second finger while the first is on the pad
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onStop();
+      }}
+      // keyboard activation only (detail is 0), so a tap does not stop twice
+      onClick={(e) => {
+        if (e.detail === 0) onStop();
+      }}
+      className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg touch-manipulation text-sm font-medium transition-all duration-200"
       style={{
         background: hasActiveAudio 
           ? 'hsl(0 70% 50% / 0.2)' 

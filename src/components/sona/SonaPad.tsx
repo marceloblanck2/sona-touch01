@@ -306,6 +306,11 @@ export const SonaPad: React.FC = () => {
               <span>Exit</span>
             </button>
             <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
+            <StopButton
+              onStop={stopAllSound}
+              color={color}
+              activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
+            />
           </div>
         </div>
       </div>
