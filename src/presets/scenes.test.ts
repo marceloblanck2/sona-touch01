@@ -31,6 +31,15 @@ describe('scenes', () => {
     }
   });
 
+  it('use the X axis for notes only on a single scale', () => {
+    for (const s of SCENES.filter((x) => x.tonalAxis === 'x')) {
+      expect(s.mode).toBe('tonal');
+      expect(s.scaleKey).toBeTruthy();
+      expect(s.timbres).toHaveLength(1);
+    }
+    expect(SCENES.some((s) => s.tonalAxis === 'x')).toBe(true);
+  });
+
   it('keep every value inside what the controls can show', () => {
     for (const s of SCENES) {
       expect(s.glowSize).toBeGreaterThanOrEqual(0.3);

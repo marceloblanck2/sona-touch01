@@ -19,6 +19,8 @@ export interface Scene {
   zones?: ScaleZoneSet;
   /** Or a custom list of 2 to 4 scale zones. Tonal only; used instead of scaleKey. */
   zoneScales?: string[];
+  /** Which axis carries the notes in Tonal. Default 'y'. Not with scale zones, where X picks the zone. */
+  tonalAxis?: 'x' | 'y';
   /** One timbre for the whole pad, or two or more to split the pad into timbre zones. */
   timbres: Timbre[];
   color: HSLColor;
@@ -43,10 +45,11 @@ export const SCENES: Scene[] = [
   {
     id: 'bells',
     name: 'Bells',
-    blurb: 'A minor pentatonic with echoes',
+    blurb: 'Notes run left to right, with echoes',
     mode: 'tonal',
     rootPc: 9,
     scaleKey: 'minor_pentatonic',
+    tonalAxis: 'x',
     timbres: ['light'],
     color: { h: 175, s: 70, l: 55 },
     glowSize: 0.45,

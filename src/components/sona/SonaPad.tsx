@@ -174,11 +174,12 @@ export const SonaPad: React.FC = () => {
       } else {
         updateTonalField(buildTonalField(scene.rootPc ?? 2, scene.scaleKey ?? 'major'));
       }
+      updateTonalAxis(scene.tonalAxis ?? 'y');
       setGlowSize(scene.glowSize);
       setTrailDuration(scene.trailDuration);
       setEchoTime(scene.echoTime);
     },
-    [applySettings, updateTimbres, updateTonalField, updateScaleZones]
+    [applySettings, updateTimbres, updateTonalField, updateScaleZones, updateTonalAxis]
   );
 
   const handleAdjustGlow = useCallback((delta: number) => {
