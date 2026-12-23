@@ -20,6 +20,16 @@ function setup() {
 }
 
 describe('looper', () => {
+  it('takes the tempo from TAP, and a long pause starts a new count', () => {
+    const { looper } = setup();
+    [0, 0.6, 1.2, 1.8].forEach((t) => looper.tap(t));
+    expect(looper.bpm).toBe(100);
+    looper.tap(10);
+    expect(looper.bpm).toBe(100);
+    looper.tap(10.5);
+    expect(looper.bpm).toBe(120);
+  });
+
   it('counts in, closes on the bar after OK and repeats', () => {
     const { looper, log, at } = setup();
     looper.press();

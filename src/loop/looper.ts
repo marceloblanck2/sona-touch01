@@ -6,6 +6,8 @@ export const MAX_BARS = 4;
 export const BPM = { MIN: 50, MAX: 180, DEFAULT: 90, STEP: 5 };
 const EARLY = 0.15; // a touch this close before the first beat still counts
 const LATE_OK = 0.15; // OK pressed just after a bar line closes on that line
+const TAP_RESET = 2; // seconds
+const TAP_KEEP = 5; // taps averaged (4 gaps)
 const VOICE_BASE = 1000; // loop voices never share an id with a finger
 
 export type LoopState = 'empty' | 'countIn' | 'recording' | 'closing' | 'playing' | 'stopped';
@@ -50,6 +52,7 @@ export class Looper {
   private held = new Set<number>(); // fingers being recorded
   private sounding = new Set<number>(); // loop voices now on
   private clicks: Array<() => void> = [];
+  private taps: number[] = []; // times of the last TAP presses, in seconds
 
   constructor(private engine: LoopEngine) {}
 
@@ -62,6 +65,17 @@ export class Looper {
   setBpm(bpm: number): void {
     if (this.state !== 'empty') return; // the tempo is fixed once something is recorded
     this.bpm = Math.max(BPM.MIN, Math.min(BPM.MAX, bpm));
+  }
+
+  /** Tap tempo: the BPM is the average gap of the last taps. A long pause starts a new count. */
+  tap(seconds: number): void {
+    if (this.state !== 'empty') return;
+    const last = this.taps[this.taps.length - 1];
+    if (last !== undefined && seconds - last > TAP_RESET) this.taps = [];
+    this.taps = [...this.taps, seconds].slice(-TAP_KEEP);
+    if (this.taps.length < 2) return;
+    const gap = (seconds - this.taps[0]) / (this.taps.length - 1);
+    this.setBpm(Math.round(60 / gap));
   }
 
   /** The one button: record, OK, stop, play. */

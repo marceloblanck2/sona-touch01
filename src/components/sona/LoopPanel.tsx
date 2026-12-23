@@ -91,6 +91,12 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
           <button type="button" aria-label="Faster" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm + BPM.STEP)}>
             <Plus size={14} />
           </button>
+          <button type="button" className={box} style={plain} disabled={!empty}
+            // pointerdown: the tempo is measured at the moment of the touch
+            onPointerDown={(e) => { e.preventDefault(); if (empty) looper.tap(e.timeStamp / 1000); }}
+            onClick={(e) => { if (e.detail === 0) looper.tap(e.timeStamp / 1000); }}>
+            Tap
+          </button>
         </div>
       </div>
       <svg viewBox="0 0 100 60" preserveAspectRatio="none" className="w-full h-20 rounded-md" style={{ background: 'hsl(220 18% 9%)' }} aria-label="Loop line">
@@ -104,7 +110,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
       <p className="text-xs text-muted-foreground">
-        Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). Space bar works too.
+        Set the tempo with − + or by tapping Tap to the beat. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). Space bar works too.
       </p>
     </div>
   );
