@@ -111,6 +111,7 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           <Check size={14} /> Done
         </button>
       </div>
+      <p className="h-5 text-center text-sm font-medium text-foreground" aria-live="polite">{drag?.note ?? ''}</p>
       <svg ref={area} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Loop editor"
         className="w-full rounded-md touch-none select-none" style={{ height: '55svh', minHeight: 260, background: 'hsl(220 18% 9%)' }}
         onPointerMove={move}
@@ -139,7 +140,6 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           <line x1={position * 100} x2={position * 100} y1="0" y2="100" stroke="white" strokeOpacity="0.6" vectorEffect="non-scaling-stroke" />
         )}
       </svg>
-      <p className="h-5 text-center text-sm font-medium text-foreground" aria-live="polite">{drag?.note ?? ''}</p>
       <p className="text-xs text-muted-foreground">
         Tap a stroke to hear it alone. Drag it: sideways moves it in time, up and down changes the note.
         {looper.grid !== 0 && ' Quantize is on: the start snaps to the grid.'}
