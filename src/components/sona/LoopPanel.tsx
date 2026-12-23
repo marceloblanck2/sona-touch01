@@ -1,6 +1,6 @@
 // Compose mode: the loop button, its controls and the recorded line.
 import React, { useEffect, useState } from 'react';
-import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X } from 'lucide-react';
+import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X, Pencil } from 'lucide-react';
 import { Looper, BPM, METERS, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
 
@@ -104,7 +104,7 @@ function strokes(events: LoopEvent[], length: number): string[] {
   return [...done, ...open.values()];
 }
 
-export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: HSLColor }> = ({ looper, onPress, color }) => {
+export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: () => void; color: HSLColor }> = ({ looper, onPress, onEdit, color }) => {
   useFrame();
   const bars = looper.getBars();
   const { clicks, accents, name } = looper.meter;
@@ -124,6 +124,9 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         <button type="button" className={box} aria-pressed={looper.grid !== 0} onClick={() => looper.cycleGrid()}
           style={looper.grid ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}>
           Quantize {GRID_LABELS[looper.grid]}
+        </button>
+        <button type="button" className={box} style={plain} disabled={!looper.lineCount || looper.dub !== 'off'} onClick={onEdit}>
+          <Pencil size={14} /> Edit
         </button>
         {looper.lineCount === 1 && looper.dub === 'off' && (
           <button type="button" className={box} style={plain} disabled={looper.state !== 'playing' || !!region}

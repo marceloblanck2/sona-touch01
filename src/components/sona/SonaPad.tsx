@@ -11,6 +11,7 @@ import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
+import { LoopEditor } from './LoopEditor';
 import { Looper, BPM } from '../../loop/looper';
 import { ScenePanel } from './ScenePanel';
 import { sceneMatches, type Scene } from '../../presets/scenes';
@@ -96,6 +97,7 @@ export const SonaPad: React.FC = () => {
   const [composing, setComposing] = useState(false);
   const [looper] = useState(() => new Looper(audioEngine));
   looper.onTempo = setTempo;
+  const [editing, setEditing] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => looper.tick(), 15);
     return () => {
@@ -389,6 +391,7 @@ export const SonaPad: React.FC = () => {
                   onClick={() => {
                     if (!value) looper.stop(); // leaving Compose: the loop is kept, but silent
                     setComposing(value);
+                    setEditing(false);
                   }}
                   className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
                 >
@@ -396,50 +399,56 @@ export const SonaPad: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div
-              className="sona-panel p-4 relative"
-              style={{
-                borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
-              }}
-            >
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsFullscreen(true);
+            {composing && editing ? (
+              <div className="sona-panel p-3">
+                <LoopEditor looper={looper} color={color} onPress={pressLoop} onDone={() => setEditing(false)} />
+              </div>
+            ) : (
+              <div
+                className="sona-panel p-4 relative"
+                style={{
+                  borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}
-                aria-label="Enter fullscreen"
-                className="absolute top-2 right-2 z-20 flex min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation"
-                style={{ color: `hsl(${color.h} ${color.s}% ${color.l}%)` }}
-                title="Enter Fullscreen"
               >
-                <Maximize2 className="w-4 h-4" />
-                <span className="text-xs font-medium hidden sm:inline">Fullscreen</span>
-              </button>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsFullscreen(true);
+                  }}
+                  aria-label="Enter fullscreen"
+                  className="absolute top-2 right-2 z-20 flex min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation"
+                  style={{ color: `hsl(${color.h} ${color.s}% ${color.l}%)` }}
+                  title="Enter Fullscreen"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                  <span className="text-xs font-medium hidden sm:inline">Fullscreen</span>
+                </button>
 
-              <XYPad
-                color={color}
-                trailDuration={trailDuration}
-                glowSize={glowSize}
-                getVoiceColor={getVoiceColor}
-                getResolvedState={getResolvedState}
-                getTouchBand={getTouchBand}
-                hueRange={hueRange}
-                noteMarkers={noteMarkers}
-                frequencyAxis={frequencyAxis}
-                zones={zoneLabels}
-                onTouchStart={padTouchStart}
-                onTouchMove={padTouchMove}
-                onTouchEnd={padTouchEnd}
-                onInteractionStart={initialize}
-                onAdjustGlow={handleAdjustGlow}
-                onAdjustTrail={handleAdjustTrail}
-                onAdjustVolume={handleAdjustVolume}
-              />
-            </div>
+                <XYPad
+                  color={color}
+                  trailDuration={trailDuration}
+                  glowSize={glowSize}
+                  getVoiceColor={getVoiceColor}
+                  getResolvedState={getResolvedState}
+                  getTouchBand={getTouchBand}
+                  hueRange={hueRange}
+                  noteMarkers={noteMarkers}
+                  frequencyAxis={frequencyAxis}
+                  zones={zoneLabels}
+                  onTouchStart={padTouchStart}
+                  onTouchMove={padTouchMove}
+                  onTouchEnd={padTouchEnd}
+                  onInteractionStart={initialize}
+                  onAdjustGlow={handleAdjustGlow}
+                  onAdjustTrail={handleAdjustTrail}
+                  onAdjustVolume={handleAdjustVolume}
+                />
+              </div>
+            )}
 
-            {composing && <LoopPanel looper={looper} onPress={pressLoop} color={color} />}
+            {composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => setEditing(true)} color={color} />}
 
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className="flex items-center justify-between gap-4 px-1">

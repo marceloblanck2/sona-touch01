@@ -6,7 +6,7 @@ function setup() {
   const clock = { t: 0 };
   const engine: LoopEngine = {
     now: () => clock.t,
-    captureSound: () => ({}) as never,
+    captureSound: () => ({ zones: [], scaleSets: [], tonalField: null, mappings: { x: 'pan', y: 'frequency' } }) as never,
     pinSound: () => {},
     createVoice: (id) => log.push(`down ${id}`),
     updateVoice: (id) => log.push(`move ${id}`),
@@ -151,7 +151,7 @@ describe('looper', () => {
     expect(looper.getEvents(1).map((e) => e.type)).toEqual(['down', 'up']);
     log.length = 0;
     for (let t = 8.1; t < 10; t += 0.05) at(t);
-    expect(log.filter((l) => l.startsWith('down'))).toEqual(['down 1001', 'down 2003']);
+    expect(log.filter((l) => l.startsWith('down'))).toEqual(['down 1001', 'down 2001']);
     looper.removeLine();
     expect(looper.lineCount).toBe(1);
   });
@@ -163,5 +163,26 @@ describe('looper', () => {
     looper.press(); // stop
     expect(looper.dub).toBe('off');
     expect(looper.lineCount).toBe(1);
+  });
+
+  it('moves and deletes one stroke, and undoes it', () => {
+    const { looper, at } = setup();
+    looper.press();
+    at(2.55); looper.record('down', 1, 0.5, 0.5); at(2.75); looper.record('up', 1);
+    at(3.05); looper.record('down', 1, 0.2, 0.8); at(3.25); looper.record('up', 1); // same finger again
+    at(3.5); looper.press(); at(4.06);
+    looper.moveStroke(0, 2, 0.25, 0.3);
+    const moved = looper.getEvents().filter((e) => e.id === 2);
+    expect(moved[0].t).toBeCloseTo(1.25);
+    expect(moved[1].t - moved[0].t).toBeCloseTo(0.2);
+    expect(moved[0].y).toBeCloseTo(0.5); // up on the screen = higher note
+    expect(looper.getEvents()[0].t).toBeCloseTo(0.5); // the other stroke stayed
+    looper.moveStroke(0, 2, 99, 0);
+    expect(looper.getEvents().filter((e) => e.id === 2)[1].t).toBeCloseTo(2); // not past the end
+    looper.deleteStroke(0, 1);
+    expect(looper.getEvents().every((e) => e.id === 2)).toBe(true);
+    looper.undoEdit(); looper.undoEdit(); looper.undoEdit();
+    expect(looper.getEvents().filter((e) => e.id === 2)[0].t).toBeCloseTo(1);
+    expect(looper.canUndoEdit).toBe(false);
   });
 });

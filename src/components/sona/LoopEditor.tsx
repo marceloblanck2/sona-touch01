@@ -1,0 +1,114 @@
+// The zoomed line: drag a stroke to move it in time or pitch, or delete it. Sits where the pad is.
+import React, { useRef, useState } from 'react';
+import { Trash2, Undo2, Check } from 'lucide-react';
+import { Looper, LoopEvent } from '../../loop/looper';
+import { HSLColor } from '../../utils/colorUtils';
+import { LoopButton, useFrame } from './LoopPanel';
+
+const button = 'flex items-center justify-center gap-2 px-3 min-h-11 rounded-lg border text-sm font-medium touch-manipulation disabled:opacity-40';
+const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)', color: 'hsl(220 10% 70%)' };
+const TAP = 6; // pixels: less than this is a tap, which only selects
+
+interface Drag { id: number; fromX: number; fromY: number; dx: number; dy: number }
+
+export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: () => void; onDone: () => void }> = ({ looper, color, onPress, onDone }) => {
+  useFrame();
+  const [wanted, setLine] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const area = useRef<SVGSVGElement>(null);
+
+  const line = Math.min(wanted, Math.max(0, looper.lineCount - 1));
+  const bars = looper.getBars();
+  const { clicks, accents } = looper.meter;
+  const beats = bars * clicks;
+  const length = beats * looper.click;
+
+  // height on screen, 0 at the top: the top is always the higher note
+  const height = (e: LoopEvent, a: 'x' | 'y') => (a === 'x' ? 1 - e.x : e.y);
+  const paths = (index: number) => {
+    const found = new Map<number, string>();
+    const a = looper.axisOf(index);
+    looper.getEvents(index).forEach((e) => {
+      const point = `${((e.t / length) * 100).toFixed(2)} ${(5 + height(e, a) * 90).toFixed(2)}`;
+      const d = found.get(e.id);
+      found.set(e.id, d ? `${d} L${point}` : `M${point} l0.3 0`);
+    });
+    return [...found];
+  };
+
+  const release = () => {
+    if (!drag) return;
+    const box = area.current!.getBoundingClientRect();
+    if (Math.hypot(drag.dx, drag.dy) > TAP) {
+      looper.moveStroke(line, drag.id, (drag.dx / box.width) * length, -(drag.dy / box.height) / 0.9);
+    }
+    setDrag(null);
+  };
+
+  const stroke = (index: number) => (index ? 'hsl(0 0% 85%)' : `hsl(${color.h} ${color.s}% ${color.l}%)`);
+  const box = area.current?.getBoundingClientRect();
+  const { position } = looper.progress();
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <LoopButton looper={looper} onPress={onPress} />
+        {looper.lineCount > 1 && [0, 1].map((i) => (
+          <button key={i} type="button" className={button} aria-pressed={line === i}
+            style={line === i ? { ...plain, borderColor: stroke(i), color: stroke(i) } : plain}
+            onClick={() => { setLine(i); setSelected(null); }}>
+            Line {i + 1}
+          </button>
+        ))}
+        <button type="button" className={button} style={plain} disabled={selected === null}
+          onClick={() => { looper.deleteStroke(line, selected!); setSelected(null); }}>
+          <Trash2 size={14} /> Delete
+        </button>
+        <button type="button" className={button} style={plain} disabled={!looper.canUndoEdit} onClick={() => looper.undoEdit()}>
+          <Undo2 size={14} /> Undo
+        </button>
+        <button type="button" className={`${button} ml-auto`} style={plain} onClick={onDone}>
+          <Check size={14} /> Done
+        </button>
+      </div>
+      <svg ref={area} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Loop editor"
+        className="w-full rounded-md touch-none select-none" style={{ height: '55svh', minHeight: 260, background: 'hsl(220 18% 9%)' }}
+        onPointerMove={(e) => drag && setDrag({ ...drag, dx: e.clientX - drag.fromX, dy: e.clientY - drag.fromY })}
+        onPointerUp={release}
+        onPointerCancel={() => setDrag(null)}
+        onPointerDown={() => setSelected(null)}>
+        {Array.from({ length: beats - 1 }, (_, i) => (
+          <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="100" vectorEffect="non-scaling-stroke"
+            stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
+        ))}
+        {looper.lineCount > 1 && paths(1 - line).map(([id, d]) => (
+          <path key={`other-${id}`} d={d} fill="none" stroke={stroke(1 - line)} strokeOpacity="0.2" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        ))}
+        {paths(line).map(([id, d]) => {
+          const moving = drag?.id === id && box ? `translate(${(drag.dx / box.width) * 100} ${(drag.dy / box.height) * 100})` : undefined;
+          return (
+            <g key={id} transform={moving} style={{ cursor: 'grab' }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                area.current!.setPointerCapture(e.pointerId);
+                setSelected(id);
+                setDrag({ id, fromX: e.clientX, fromY: e.clientY, dx: 0, dy: 0 });
+              }}>
+              <path d={d} fill="none" stroke="transparent" strokeWidth="32" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              {selected === id && <path d={d} fill="none" stroke="white" strokeWidth="14" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+              <path d={d} fill="none" stroke={stroke(line)} strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </g>
+          );
+        })}
+        {looper.state === 'playing' && (
+          <line x1={position * 100} x2={position * 100} y1="0" y2="100" stroke="white" strokeOpacity="0.6" vectorEffect="non-scaling-stroke" />
+        )}
+      </svg>
+      <p className="text-xs text-muted-foreground">
+        Drag a stroke: sideways moves it in time, up and down changes the note. Tap it, then Delete.
+        {looper.grid !== 0 && ' Quantize is on: the start snaps to the grid.'}
+      </p>
+    </div>
+  );
+};

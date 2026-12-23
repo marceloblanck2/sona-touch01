@@ -54,25 +54,41 @@ export type Grid = (typeof GRIDS)[number];
 
 /**
  * Moves the start of each stroke to the nearest line of the grid. The whole stroke moves with it,
- * so the gesture and its duration stay as played. Each stroke gets its own id.
+ * so the gesture and its duration stay as played.
  */
 export function quantize(events: LoopEvent[], step: number, length: number): LoopEvent[] {
   if (!step) return events;
-  const open = new Map<number, { id: number; shift: number }>();
-  let strokes = 0;
+  const open = new Map<number, number>(); // shift of each stroke being moved
   const moved: LoopEvent[] = [];
   events.forEach((e) => {
     if (e.type === 'down') {
       let start = Math.round(e.t / step) * step;
       if (start >= length - 1e-6) start = 0; // rounded past the end: that is the first beat
-      open.set(e.id, { id: ++strokes, shift: start - e.t });
+      open.set(e.id, start - e.t);
     }
-    const stroke = open.get(e.id);
-    if (!stroke) return;
-    moved.push({ ...e, id: stroke.id, t: Math.max(0, Math.min(length, e.t + stroke.shift)) });
+    const shift = open.get(e.id);
+    if (shift === undefined) return;
+    moved.push({ ...e, t: Math.max(0, Math.min(length, e.t + shift)) });
     if (e.type === 'up') open.delete(e.id);
   });
   return moved.sort((a, b) => a.t - b.t);
+}
+
+/** Gives every stroke its own id (a finger reuses its id), so each one can be found and edited. */
+function numbered(events: LoopEvent[]): LoopEvent[] {
+  const open = new Map<number, number>();
+  let strokes = 0;
+  return events.map((e) => {
+    if (e.type === 'down') open.set(e.id, ++strokes);
+    return { ...e, id: open.get(e.id)! };
+  });
+}
+
+/** Where the notes are on the pad for a line: across it or up and down. */
+export function noteAxis(sound: SoundContext): 'x' | 'y' {
+  if (sound.zones.length > 1 || sound.scaleSets.length > 1) return 'y'; // X chooses the zone
+  if (sound.tonalField && sound.tonalField.id !== 'tonal-free') return sound.tonalAxis;
+  return sound.mappings.x === 'frequency' ? 'x' : 'y';
 }
 
 /** Bars that repeat, first and last included, counted from 0. */
@@ -169,6 +185,69 @@ export class Looper {
     return cached.events;
   }
 
+  private history: Take[] = [];
+
+  get canUndoEdit(): boolean { return this.history.length > 0; }
+
+  /** Where the notes are for a line, so that up and down in the editor means higher and lower. */
+  axisOf(line: number): 'x' | 'y' {
+    const recorded = this.take?.lines[line];
+    return recorded ? noteAxis(recorded.sound) : 'y';
+  }
+
+  /** Moves one stroke later or earlier (seconds) and higher or lower (0 to 1 of the pad). */
+  moveStroke(line: number, id: number, seconds: number, up: number): void {
+    if (!this.take) return;
+    const shown = this.getEvents(line).filter((e) => e.id === id); // where it is heard now
+    if (!shown.length) return;
+    const length = this.take.length;
+    const start = shown[0].t;
+    const end = shown[shown.length - 1].t;
+    const shift = Math.max(-start, Math.min(length - end, seconds));
+    const axis = this.axisOf(line);
+    const clamp = (v: number) => Math.max(0, Math.min(1, v));
+    this.editLine(line, (events) => {
+      const first = events.find((e) => e.id === id)!.t;
+      return events.map((e) => e.id !== id ? e : {
+        ...e,
+        t: Math.max(0, Math.min(length, start + shift + (e.t - first))),
+        x: axis === 'x' ? clamp(e.x + up) : e.x,
+        y: axis === 'y' ? clamp(e.y - up) : e.y,
+      }).sort((a, b) => a.t - b.t);
+    });
+  }
+
+  deleteStroke(line: number, id: number): void {
+    this.editLine(line, (events) => events.filter((e) => e.id !== id));
+  }
+
+  undoEdit(): void {
+    const before = this.history.pop();
+    if (!before || !this.take) return;
+    this.take = before;
+    this.resync();
+  }
+
+  private editLine(line: number, change: (events: LoopEvent[]) => LoopEvent[]): void {
+    const take = this.take;
+    if (!take?.lines[line] || this.dub !== 'off') return;
+    this.history.push(take);
+    this.take = { ...take, lines: take.lines.map((l, i) => (i === line ? { ...l, events: change(l.events) } : l)) };
+    this.resync();
+  }
+
+  // after the notes changed under a running loop: carry on from the same place
+  private resync(): void {
+    if (this.state !== 'playing') return;
+    this.silence();
+    const position = this.engine.now() - this.loopStart;
+    this.take!.lines.forEach((line, i) => {
+      const events = this.segmentEvents(line);
+      const next = events.findIndex((e) => e.t > position);
+      this.cursors[i] = next === -1 ? events.length : next;
+    });
+  }
+
   /** Arms line 2: it records one whole pass of the loop, starting when the loop restarts. */
   addLine(): void {
     if (this.state !== 'playing' || this.dub !== 'off' || this.lineCount >= MAX_LINES || this.getRegion()) return;
@@ -185,6 +264,7 @@ export class Looper {
     else if (this.take.lines.length > 1) {
       this.silence(1);
       this.take = { ...this.take, lines: this.take.lines.slice(0, 1) };
+      this.history = [];
       this.cursors[1] = 0;
     }
   }
@@ -255,14 +335,7 @@ export class Looper {
   cycleGrid(): void {
     const grids = this.grids();
     this.grid = grids[(grids.indexOf(this.grid) + 1) % grids.length];
-    if (this.state !== 'playing') return;
-    this.silence();
-    const position = this.engine.now() - this.loopStart;
-    this.take!.lines.forEach((line, i) => {
-      const events = this.segmentEvents(line);
-      const next = events.findIndex((e) => e.t > position);
-      this.cursors[i] = next === -1 ? events.length : next;
-    });
+    this.resync();
   }
   getBars(): number { return this.take ? this.take.bars : MAX_BARS; }
 
@@ -334,7 +407,7 @@ export class Looper {
     const open = new Map<number, LoopEvent>();
     events.forEach((e) => (e.type === 'up' ? open.delete(e.id) : open.set(e.id, e)));
     open.forEach((e) => events.push({ ...e, t: length, type: 'up' }));
-    return events.some((e) => e.type === 'down') ? events : null;
+    return events.some((e) => e.type === 'down') ? numbered(events) : null;
   }
 
   /** To be called often (every few milliseconds) while the state is not empty or stopped. */
@@ -430,6 +503,7 @@ export class Looper {
     }
     this.cache.clear();
     this.segments.clear();
+    this.history = [];
     this.take = { lines: [{ events, sound: this.sound }], length, bars: this.bars, meter: this.meter, bpm: this.bpm };
     this.cleared = null;
     this.held.clear();
@@ -492,6 +566,7 @@ export class Looper {
       const events = this.closeLine(this.dubEvents, length);
       if (events && this.dubSound) {
         this.take = { ...this.take!, lines: [this.take!.lines[0], { events, sound: this.dubSound }] };
+        this.history = [];
       }
       this.cancelDub();
     }
