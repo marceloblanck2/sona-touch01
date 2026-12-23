@@ -585,15 +585,15 @@ export class AudioEngine {
     return this.audioContext?.currentTime ?? 0;
   }
 
-  /** A metronome tick at `time`. Returns a function that cancels it. */
-  playClick(time: number, accent: boolean): () => void {
+  /** A metronome tick at `time`: 2 = first of the bar, 1 = start of a group, 0 = the others. */
+  playClick(time: number, accent: number): () => void {
     const context = this.audioContext;
     if (!context || !this.masterGain) return () => {};
     const osc = context.createOscillator();
     const gain = context.createGain();
-    osc.frequency.value = accent ? 1600 : 1100;
+    osc.frequency.value = [1100, 1350, 1600][accent] ?? 1100;
     gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.setValueAtTime(accent ? 0.35 : 0.2, time);
+    gain.gain.setValueAtTime([0.2, 0.28, 0.35][accent] ?? 0.2, time);
     gain.gain.setTargetAtTime(0, time + 0.005, 0.012);
     osc.connect(gain);
     gain.connect(this.masterGain);

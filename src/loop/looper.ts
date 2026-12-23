@@ -1,7 +1,25 @@
 // One-line loop station: records gestures (not audio) and plays them back with the sound they had.
 import type { SoundContext } from '../audio/AudioEngine';
 
-export const BEATS_PER_BAR = 4;
+/**
+ * A time signature: clicks in a bar and the clicks that start a group.
+ * `perBeat` is how many clicks one BPM beat holds: in 6/8 the BPM counts the two big pulses.
+ */
+export interface Meter {
+  name: '4/4' | '3/4' | '5/4' | '6/8' | '7/4';
+  clicks: number;
+  accents: number[];
+  perBeat: number;
+  clicksPerQuarter: number;
+}
+
+export const METERS: Meter[] = [
+  { name: '4/4', clicks: 4, accents: [0], perBeat: 1, clicksPerQuarter: 1 },
+  { name: '3/4', clicks: 3, accents: [0], perBeat: 1, clicksPerQuarter: 1 },
+  { name: '5/4', clicks: 5, accents: [0, 3], perBeat: 1, clicksPerQuarter: 1 }, // 3+2
+  { name: '6/8', clicks: 6, accents: [0, 3], perBeat: 3, clicksPerQuarter: 2 }, // 3+3
+  { name: '7/4', clicks: 7, accents: [0, 4], perBeat: 1, clicksPerQuarter: 1 }, // 4+3
+];
 export const MAX_BARS = 4;
 export const BPM = { MIN: 50, MAX: 180, DEFAULT: 90, STEP: 5 };
 const EARLY = 0.15; // a touch this close before the first beat still counts
@@ -27,7 +45,7 @@ export interface LoopEngine {
   createVoice(id: number, x: number, y: number): unknown;
   updateVoice(id: number, x: number, y: number): void;
   releaseVoice(id: number): unknown;
-  playClick(time: number, accent: boolean): () => void;
+  playClick(time: number, accent: number): () => void;
 }
 
 /** Grid choices, in parts of a beat: off, quarter, eighth and sixteenth notes. */
@@ -81,11 +99,14 @@ interface Take {
   length: number;
   bars: number;
   sound: SoundContext;
+  meter: Meter;
+  bpm: number;
 }
 
 export class Looper {
   state: LoopState = 'empty';
   bpm = BPM.DEFAULT;
+  meter: Meter = METERS[0];
   grid: Grid = 0;
   private region: Region | null = null; // null = the whole loop
   private pending: { region: Region | null; at: number } | null = null; // waits for the bar line
@@ -107,8 +128,9 @@ export class Looper {
 
   constructor(private engine: LoopEngine) {}
 
-  get beat(): number { return 60 / this.bpm; }
-  private get bar(): number { return this.beat * BEATS_PER_BAR; }
+  /** Seconds between two clicks. */
+  get click(): number { return 60 / this.bpm / this.meter.perBeat; }
+  private get bar(): number { return this.click * this.meter.clicks; }
   get canUndo(): boolean { return this.state === 'empty' && !!this.cleared; }
   getEvents(): LoopEvent[] { return this.take ? this.playedEvents() : this.events; }
 
@@ -116,7 +138,8 @@ export class Looper {
   private playedEvents(): LoopEvent[] {
     const take = this.take!;
     if (this.cache?.take !== take || this.cache.grid !== this.grid) {
-      const step = this.grid ? take.length / (take.bars * BEATS_PER_BAR) / this.grid : 0;
+      const quarter = (take.length / (take.bars * take.meter.clicks)) * take.meter.clicksPerQuarter;
+      const step = this.grid ? quarter / this.grid : 0;
       this.cache = { take, grid: this.grid, events: quantize(take.events, step, take.length) };
     }
     return this.cache.events;
@@ -171,7 +194,8 @@ export class Looper {
 
   /** Next grid choice. It works while the loop plays, from the next stroke on. */
   cycleGrid(): void {
-    this.grid = GRIDS[(GRIDS.indexOf(this.grid) + 1) % GRIDS.length];
+    const grids = this.grids();
+    this.grid = grids[(grids.indexOf(this.grid) + 1) % grids.length];
     if (this.state !== 'playing') return;
     this.silence();
     const position = this.engine.now() - this.loopStart;
@@ -184,6 +208,17 @@ export class Looper {
   setBpm(bpm: number): void {
     if (this.state !== 'empty') return; // the tempo is fixed once something is recorded
     this.bpm = Math.max(BPM.MIN, Math.min(BPM.MAX, bpm));
+  }
+
+  setMeter(name: Meter['name']): void {
+    if (this.state !== 'empty') return; // fixed once something is recorded, like the tempo
+    this.meter = METERS.find((m) => m.name === name) ?? this.meter;
+    if (!this.grids().includes(this.grid)) this.grid = 0;
+  }
+
+  // in 6/8 a quarter note would cut across the two groups: no 1/4 grid there
+  private grids(): Grid[] {
+    return GRIDS.filter((g) => !(g === 1 && this.meter.perBeat === 3));
   }
 
   /** Tap tempo: the BPM is the average gap of the last taps. A long pause starts a new count. */
@@ -237,7 +272,7 @@ export class Looper {
   progress(): { countBeat: number; position: number } {
     const now = this.engine.now();
     const countBeat = this.state === 'countIn'
-      ? Math.max(1, BEATS_PER_BAR - Math.floor((this.startAt - now - 1e-6) / this.beat))
+      ? Math.max(1, this.meter.clicks - Math.floor((this.startAt - now - 1e-6) / this.click))
       : 0;
     let position = 0;
     if (this.state === 'recording' || this.state === 'closing') {
@@ -275,7 +310,8 @@ export class Looper {
     if (!this.canUndo) return;
     this.take = this.cleared;
     this.cleared = null;
-    this.bpm = Math.round((60 * BEATS_PER_BAR * this.take!.bars) / this.take!.length);
+    this.bpm = this.take!.bpm;
+    this.meter = this.take!.meter;
     this.state = 'stopped';
   }
 
@@ -284,8 +320,10 @@ export class Looper {
     this.held.clear();
     this.sound = null;
     this.startAt = now + 0.05 + this.bar;
-    for (let i = -BEATS_PER_BAR; i < MAX_BARS * BEATS_PER_BAR; i++) {
-      this.clicks.push(this.engine.playClick(this.startAt + i * this.beat, (i + BEATS_PER_BAR) % BEATS_PER_BAR === 0));
+    const { clicks, accents } = this.meter;
+    for (let i = -clicks; i < MAX_BARS * clicks; i++) {
+      const inBar = (i + clicks) % clicks;
+      this.clicks.push(this.engine.playClick(this.startAt + i * this.click, inBar === 0 ? 2 : accents.includes(inBar) ? 1 : 0));
     }
     this.state = 'countIn';
   }
@@ -310,7 +348,7 @@ export class Looper {
       this.state = 'empty';
       return;
     }
-    this.take = { events, length, bars: this.bars, sound: this.sound };
+    this.take = { events, length, bars: this.bars, sound: this.sound, meter: this.meter, bpm: this.bpm };
     this.cleared = null;
     this.held.clear();
     this.loopStart = this.startAt + length;

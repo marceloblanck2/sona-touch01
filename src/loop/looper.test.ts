@@ -58,6 +58,32 @@ describe('looper', () => {
     expect(looper.getRegion()).toBeNull();
   });
 
+  it('counts and accents each time signature', () => {
+    const clicks: Array<[number, number]> = [];
+    const clock = { t: 0 };
+    const looper = new Looper({
+      now: () => clock.t, captureSound: () => ({}) as never, pinSound: () => {},
+      createVoice: () => {}, updateVoice: () => {}, releaseVoice: () => {},
+      playClick: (time, accent) => { clicks.push([time, accent]); return () => {}; },
+    });
+    looper.setBpm(60);
+    looper.setMeter('6/8'); // the BPM is the big pulse: an eighth is a third of a second
+    looper.press();
+    expect(clicks.slice(0, 6).map(([, a]) => a)).toEqual([2, 0, 0, 1, 0, 0]);
+    expect(clicks[1][0] - clicks[0][0]).toBeCloseTo(1 / 3);
+    looper.press(); // cancel
+    clicks.length = 0;
+    looper.setMeter('7/4');
+    looper.press();
+    expect(clicks.slice(0, 7).map(([, a]) => a)).toEqual([2, 0, 0, 0, 1, 0, 0]);
+    looper.setMeter('3/4'); // not while recording
+    expect(looper.meter.name).toBe('7/4');
+    clock.t = 8; looper.tick(); looper.record('down', 1, 0.5, 0.5); looper.press();
+    clock.t = 14.1; looper.tick();
+    expect(looper.getBars()).toBe(1); // one bar of 7/4 at 60 BPM = 7 s
+    expect(looper.state).toBe('playing');
+  });
+
   it('takes the tempo from TAP, and a long pause starts a new count', () => {
     const { looper } = setup();
     [0, 0.6, 1.2, 1.8].forEach((t) => looper.tap(t));

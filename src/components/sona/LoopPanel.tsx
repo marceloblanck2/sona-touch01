@@ -1,7 +1,7 @@
 // Compose mode: the loop button, its controls and the recorded line.
 import React, { useEffect, useState } from 'react';
 import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus } from 'lucide-react';
-import { Looper, BPM, BEATS_PER_BAR, LoopEvent } from '../../loop/looper';
+import { Looper, BPM, METERS, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
 
 /** Re-renders the caller on every frame, so it follows the looper. */
@@ -69,7 +69,8 @@ function strokes(events: LoopEvent[], length: number): string[] {
 export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: HSLColor }> = ({ looper, onPress, color }) => {
   useFrame();
   const bars = looper.getBars();
-  const beats = bars * BEATS_PER_BAR;
+  const { clicks, accents, name } = looper.meter;
+  const beats = bars * clicks;
   const { position } = looper.progress();
   const region = looper.getRegion();
   const ink = `hsl(${color.h} ${color.s}% ${color.l}%)`;
@@ -91,6 +92,11 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
           </button>
         )}
         <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
+          <select aria-label="Time signature" className={box} style={plain} disabled={!empty} value={name}
+            // blur so the space bar goes back to the loop button
+            onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
+            {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </select>
           <button type="button" aria-label="Slower" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm - BPM.STEP)}>
             <Minus size={14} />
           </button>
@@ -124,9 +130,9 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
       <svg viewBox="0 0 100 60" preserveAspectRatio="none" className="w-full h-20 rounded-md" style={{ background: 'hsl(220 18% 9%)' }} aria-label="Loop line">
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="60" vectorEffect="non-scaling-stroke"
-            stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % BEATS_PER_BAR === 0 ? 0.8 : 0.25} />
+            stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
         ))}
-        {strokes(looper.getEvents(), bars * BEATS_PER_BAR * looper.beat).map((d, i) => (
+        {strokes(looper.getEvents(), beats * looper.click).map((d, i) => (
           <path key={i} d={d} fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ))}
         {region && (
@@ -138,7 +144,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
       <p className="text-xs text-muted-foreground">
-        Set the tempo with − + or by tapping Tap to the beat. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). Space bar works too.
+        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). Space bar works too.
       </p>
     </div>
   );
