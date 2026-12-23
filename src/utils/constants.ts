@@ -78,10 +78,13 @@ export const ECHO = {
   TAP_MS: 300,
   TAP_DISTANCE: 0.04, // pad widths
   // seconds between repeats; 0 turns the echo off. MIN is not below TAP_MS.
-  TIME_MIN: 0.3,
-  TIME_MAX: 0.9,
+  // Echo Time is a note value, counted in beats of the tempo (1 = a quarter note); 0 = off
+  DIVISIONS: [0, 0.25, 0.5, 1, 2, 4],
+  DIVISION_DEFAULT: 0.5,
+  // limits in seconds: a sixteenth at 180 BPM and a whole note at 50 BPM fit
+  TIME_MIN: 0.08,
+  TIME_MAX: 4.8,
   TIME_DEFAULT: 0.4,
-  TIME_STEP: 0.1,
   // level steps follow 1/phi, 1/phi^2, 1/phi^3; the last repeat is very short
   REPEATS: [
     { level: 0.618, length: 0.2 },
@@ -102,3 +105,6 @@ export const ZONES = {
   // With zones X no longer shapes the sound: every zone is as loud as the others
   EXPRESSION: 0.75,
 } as const;
+
+const ECHO_NAMES: Record<number, string> = { 0.25: '1/16', 0.5: '1/8', 1: '1/4', 2: '1/2', 4: '1/1' };
+export const echoLabel = (beats: number) => ECHO_NAMES[beats] ?? 'Off';

@@ -6,7 +6,7 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 60 (meters)';
+const BUILD_TAG = 'build 61 (echo, line 2)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

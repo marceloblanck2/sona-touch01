@@ -46,7 +46,7 @@ describe('scenes', () => {
       expect(s.glowSize).toBeLessThanOrEqual(3);
       expect(s.trailDuration).toBeGreaterThanOrEqual(0.5);
       expect(s.trailDuration).toBeLessThanOrEqual(8);
-      expect(s.echoTime === 0 || (s.echoTime >= ECHO.TIME_MIN && s.echoTime <= ECHO.TIME_MAX)).toBe(true);
+      expect(ECHO.DIVISIONS as readonly number[]).toContain(s.echoTime);
       expect(s.timbres.length).toBeGreaterThanOrEqual(1);
       expect(s.timbres.length).toBeLessThanOrEqual(4);
       for (const t of s.timbres) expect(['pure', 'light', 'heavy', 'perc']).toContain(t);
@@ -87,7 +87,7 @@ describe('scene recipe and matching', () => {
       expect(r).toMatch(/Timbres?: /);
       expect(r).toMatch(/Brush Size: \d+%/);
       expect(r).toMatch(/Trail\/Reverb: [\d.]+s/);
-      expect(r).toMatch(/Echo Time: (Off|[\d.]+s)/);
+      expect(r).toMatch(/Echo Time: (Off|1\/\d+)/);
     }
   });
 
@@ -108,7 +108,7 @@ describe('scene recipe and matching', () => {
       const live = liveOf(s);
       expect(sceneMatches(s, live)).toBe(true);
       expect(sceneMatches(s, { ...live, glowSize: live.glowSize + 0.15 })).toBe(false);
-      expect(sceneMatches(s, { ...live, echoTime: live.echoTime === 0 ? 0.5 : 0 })).toBe(false);
+      expect(sceneMatches(s, { ...live, echoTime: live.echoTime === 0 ? 1 : 0 })).toBe(false);
       expect(sceneMatches(s, { ...live, timbres: ['pure', 'heavy'] })).toBe(false);
     }
   });

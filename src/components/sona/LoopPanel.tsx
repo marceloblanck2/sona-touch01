@@ -1,6 +1,6 @@
 // Compose mode: the loop button, its controls and the recorded line.
 import React, { useEffect, useState } from 'react';
-import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus } from 'lucide-react';
+import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X } from 'lucide-react';
 import { Looper, BPM, METERS, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
 
@@ -19,6 +19,7 @@ export function useFrame() {
 const GRID_LABELS = { 0: 'Off', 1: '1/4', 2: '1/8', 4: '1/16' } as const;
 
 const box = 'flex items-center justify-center gap-2 px-3 min-h-11 rounded-lg border text-sm font-medium touch-manipulation disabled:opacity-40';
+const recordingStyle = { borderColor: 'hsl(0 70% 50% / 0.5)', background: 'hsl(0 70% 50% / 0.3)', color: 'hsl(0 80% 70%)' };
 const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)', color: 'hsl(220 10% 70%)' };
 
 export const LoopButton: React.FC<{ looper: Looper; onPress: () => void }> = ({ looper, onPress }) => {
@@ -75,6 +76,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
   const region = looper.getRegion();
   const ink = `hsl(${color.h} ${color.s}% ${color.l}%)`;
   const empty = looper.state === 'empty';
+  const lines = looper.lineCount > 1 || looper.dub !== 'off' ? 2 : 1;
   return (
     <div className="sona-panel p-3 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -86,6 +88,19 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
           style={looper.grid ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}>
           Quantize {GRID_LABELS[looper.grid]}
         </button>
+        {looper.lineCount === 1 && looper.dub === 'off' && (
+          <button type="button" className={box} style={plain} disabled={looper.state !== 'playing' || !!region}
+            onPointerDown={(e) => { e.preventDefault(); looper.addLine(); }}
+            onClick={(e) => { if (e.detail === 0) looper.addLine(); }}>
+            <Plus size={14} /> Line 2
+          </button>
+        )}
+        {(looper.lineCount > 1 || looper.dub !== 'off') && (
+          <button type="button" className={box} style={looper.dub === 'recording' ? recordingStyle : plain} onClick={() => looper.removeLine()}>
+            <X size={14} />
+            {looper.dub === 'armed' ? `Line 2 in ${looper.beatsToRestart()}` : looper.dub === 'recording' ? 'Recording line 2' : 'Line 2'}
+          </button>
+        )}
         {looper.canUndo && (
           <button type="button" className={box} style={plain} onClick={() => looper.undo()}>
             <Undo2 size={14} /> Undo
@@ -119,6 +134,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
             return (
               <button key={i} type="button" className={`${box} flex-1 !px-0`} aria-pressed={!!region && on}
                 style={region && on ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}
+                disabled={looper.dub !== 'off'}
                 onClick={() => looper.selectBar(i)}>
                 {i + 1}
               </button>
@@ -127,13 +143,14 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
           <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>All</button>
         </div>
       )}
-      <svg viewBox="0 0 100 60" preserveAspectRatio="none" className="w-full h-20 rounded-md" style={{ background: 'hsl(220 18% 9%)' }} aria-label="Loop line">
+      {Array.from({ length: lines }, (_, line) => (
+      <svg key={line} viewBox="0 0 100 60" preserveAspectRatio="none" className={`w-full rounded-md ${lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={`Loop line ${line + 1}`}>
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="60" vectorEffect="non-scaling-stroke"
             stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
         ))}
-        {strokes(looper.getEvents(), beats * looper.click).map((d, i) => (
-          <path key={i} d={d} fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        {strokes(looper.getEvents(line), beats * looper.click).map((d, i) => (
+          <path key={i} d={d} fill="none" stroke={line ? 'hsl(0 0% 85%)' : ink} strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ))}
         {region && (
           <>
@@ -143,8 +160,9 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         )}
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
+      ))}
       <p className="text-xs text-muted-foreground">
-        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). Space bar works too.
+        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). While it plays, Line 2 records one more pass over it. Space bar works too.
       </p>
     </div>
   );

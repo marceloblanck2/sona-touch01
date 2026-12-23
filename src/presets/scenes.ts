@@ -6,6 +6,7 @@ import type { Timbre } from '../audio/AudioEngine';
 import { NOTE_NAMES, SCALE_CHOICES, SCALE_ZONE_SETS, scaleMoodOf } from '../audio/scales/MUSICAL_PRESETS';
 import type { ScaleZoneSet } from '../audio/scales/MUSICAL_PRESETS';
 import type { HSLColor } from '../utils/colorUtils';
+import { echoLabel } from '../utils/constants';
 
 export interface Scene {
   id: string;
@@ -28,7 +29,7 @@ export interface Scene {
   glowSize: number;
   trailDuration: number;
   /** Seconds between echo repeats; 0 = off. */
-  echoTime: number;
+  echoTime: number; // note value in beats, see ECHO.DIVISIONS
 }
 
 export const SCENES: Scene[] = [
@@ -55,7 +56,7 @@ export const SCENES: Scene[] = [
     color: { h: 175, s: 70, l: 55 },
     glowSize: 0.45,
     trailDuration: 5,
-    echoTime: 0.8,
+    echoTime: 1,
   },
   {
     id: 'dream',
@@ -79,7 +80,7 @@ export const SCENES: Scene[] = [
     color: { h: 340, s: 80, l: 58 },
     glowSize: 1.8,
     trailDuration: 0.5,
-    echoTime: 0.4,
+    echoTime: 0.5,
   },
   {
     id: 'drone',
@@ -90,7 +91,7 @@ export const SCENES: Scene[] = [
     color: { h: 15, s: 70, l: 50 },
     glowSize: 2.4,
     trailDuration: 7,
-    echoTime: 0.7,
+    echoTime: 1,
   },
   {
     id: 'two-hands',
@@ -114,7 +115,7 @@ export const SCENES: Scene[] = [
     color: { h: 50, s: 75, l: 58 },
     glowSize: 1.5,
     trailDuration: 1,
-    echoTime: 0.4,
+    echoTime: 0.5,
   },
   {
     id: 'dark-minor',
@@ -127,7 +128,7 @@ export const SCENES: Scene[] = [
     color: { h: 260, s: 55, l: 50 },
     glowSize: 0.75,
     trailDuration: 6,
-    echoTime: 0.9,
+    echoTime: 1,
   },
 ];
 
@@ -177,7 +178,7 @@ export function sceneRecipe(scene: Scene): string[] {
   );
   out.push(`Brush Size: ${Math.round(scene.glowSize * 100)}%`);
   out.push(`Trail/Reverb: ${fmtSeconds(scene.trailDuration)}`);
-  out.push(`Echo Time: ${scene.echoTime > 0 ? fmtSeconds(scene.echoTime) : 'Off'}`);
+  out.push(`Echo Time: ${echoLabel(scene.echoTime)}`);
   return out;
 }
 

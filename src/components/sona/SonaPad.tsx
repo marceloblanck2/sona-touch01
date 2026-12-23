@@ -11,7 +11,7 @@ import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel } from './LoopPanel';
-import { Looper } from '../../loop/looper';
+import { Looper, BPM } from '../../loop/looper';
 import { ScenePanel } from './ScenePanel';
 import { sceneMatches, type Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
@@ -46,7 +46,8 @@ export const SonaPad: React.FC = () => {
   const [trailDuration, setTrailDuration] = useState(3);
   const [glowSize, setGlowSize] = useState(0.75);
   const [isLandscape, setIsLandscape] = useState(false);
-  const [echoTime, setEchoTime] = useState<number>(ECHO.TIME_DEFAULT);
+  const [echoTime, setEchoTime] = useState<number>(ECHO.DIVISION_DEFAULT); // in beats
+  const [tempo, setTempo] = useState<number>(BPM.DEFAULT);
   const [scenesOpen, setScenesOpen] = useState(true);
   const [lastScene, setLastScene] = useState<Scene | null>(null);
 
@@ -94,6 +95,7 @@ export const SonaPad: React.FC = () => {
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
   const [looper] = useState(() => new Looper(audioEngine));
+  looper.onTempo = setTempo;
   useEffect(() => {
     const timer = setInterval(() => looper.tick(), 15);
     return () => {
@@ -139,8 +141,8 @@ export const SonaPad: React.FC = () => {
   }, [applySettings, updateVolume]);
 
   useEffect(() => {
-    audioEngine.setEchoTime(echoTime);
-  }, [echoTime]);
+    audioEngine.setEchoTime((echoTime * 60) / tempo); // the echo follows the tempo
+  }, [echoTime, tempo]);
 
   // The reverb is as long as the trail: short trail, short room; long trail, long room
   // Trail Off turns the reverb off too (no tail at all); any other value sets the room size
@@ -487,6 +489,7 @@ export const SonaPad: React.FC = () => {
                 onTrailDurationChange={setTrailDuration}
                 onGlowSizeChange={setGlowSize}
                 echoTime={echoTime}
+                tempo={tempo}
                 onEchoTimeChange={setEchoTime}
                 isTonal={isTonal}
                 onModeChange={handleModeChange}

@@ -134,4 +134,34 @@ describe('looper', () => {
     expect(looper.state).toBe('stopped');
     expect(looper.getEvents().length).toBeGreaterThan(0);
   });
+
+  it('records line 2 over one pass of the loop and plays both', () => {
+    const { looper, log, at } = setup();
+    looper.press(); at(2.55); looper.record('down', 1, 0.5, 0.5); at(2.75); looper.record('up', 1); at(3); looper.press();
+    at(4.06); // one bar, playing from 4.05
+    looper.addLine();
+    expect(looper.dub).toBe('armed');
+    at(5); looper.record('down', 2, 0.2, 0.2); looper.record('up', 2); // before the restart: live only
+    at(6.06);
+    expect(looper.dub).toBe('recording');
+    at(7.05); looper.record('down', 3, 0.5, 0.5); at(7.2); looper.record('up', 3);
+    at(8.06);
+    expect(looper.dub).toBe('off');
+    expect(looper.lineCount).toBe(2);
+    expect(looper.getEvents(1).map((e) => e.type)).toEqual(['down', 'up']);
+    log.length = 0;
+    for (let t = 8.1; t < 10; t += 0.05) at(t);
+    expect(log.filter((l) => l.startsWith('down'))).toEqual(['down 1001', 'down 2003']);
+    looper.removeLine();
+    expect(looper.lineCount).toBe(1);
+  });
+
+  it('drops a line 2 still being recorded when the loop stops', () => {
+    const { looper, at } = setup();
+    looper.press(); at(2.55); looper.record('down', 1); at(2.75); looper.record('up', 1); at(3); looper.press();
+    at(4.06); looper.addLine(); at(6.06); looper.record('down', 2);
+    looper.press(); // stop
+    expect(looper.dub).toBe('off');
+    expect(looper.lineCount).toBe(1);
+  });
 });

@@ -3,7 +3,7 @@
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
 import { ColorPicker } from './ColorPicker';
-import { ECHO, MappingOption } from '../../utils/constants';
+import { ECHO, echoLabel, MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
 import { TonalAxis, ExpressionMode, Timbre } from '../../audio/AudioEngine';
 
@@ -26,7 +26,8 @@ interface ControlPanelProps {
   onVolumeChange: (volume: number) => void;
   onTrailDurationChange: (duration: number) => void;
   onGlowSizeChange: (size: number) => void;
-  echoTime: number;
+  echoTime: number; // note value in beats
+  tempo: number;
   onEchoTimeChange: (seconds: number) => void;
   isTonal: boolean;
   onModeChange: (mode: 'tonal' | 'free') => void;
@@ -158,6 +159,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onTrailDurationChange,
   onGlowSizeChange,
   echoTime,
+  tempo,
   onEchoTimeChange,
   isTonal,
   onModeChange,
@@ -166,10 +168,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 }) => {
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
-    const next = echoTime === 0
-      ? (direction > 0 ? ECHO.TIME_DEFAULT : 0)
-      : Math.round((echoTime + direction * ECHO.TIME_STEP) * 10) / 10;
-    onEchoTimeChange(next < ECHO.TIME_MIN ? 0 : Math.min(next, ECHO.TIME_MAX));
+    const steps: number[] = [...ECHO.DIVISIONS];
+    const at = Math.max(0, steps.indexOf(echoTime));
+    onEchoTimeChange(steps[Math.max(0, Math.min(steps.length - 1, at + direction))]);
   };
 
   const zoned = timbres.length > 1;
@@ -294,15 +295,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <InlineStepper
           label="Echo Time"
-          value={echoTime && !onlyPerc ? `${echoTime.toFixed(1)}s` : 'Off'}
+          value={echoLabel(onlyPerc ? 0 : echoTime)}
           color={color}
           disabled={onlyPerc}
           onMinus={() => stepEcho(-1)}
           onPlus={() => stepEcho(1)}
         />
         <p className="pt-1 text-[10px] leading-snug text-muted-foreground/70">
-          Trail/Reverb: how long the light trail and the room reverb last. Echo Time: how a quick tap
-          repeats.
+          Trail/Reverb: how long the light trail and the room reverb last. Echo Time: the note value
+          between the repeats of a quick tap, at {tempo} BPM (set the tempo in Compose).
         </p>
       </div>
     </>

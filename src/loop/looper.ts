@@ -1,4 +1,4 @@
-// One-line loop station: records gestures (not audio) and plays them back with the sound they had.
+// Two-line loop station: records gestures (not audio) and plays them back with the sound they had.
 import type { SoundContext } from '../audio/AudioEngine';
 
 /**
@@ -94,11 +94,21 @@ export function cut(events: LoopEvent[], start: number, length: number): LoopEve
   return out;
 }
 
-interface Take {
+/** One recorded line: its gestures and the sound they were played with. */
+interface Line {
   events: LoopEvent[];
+  sound: SoundContext;
+}
+
+export const MAX_LINES = 2;
+
+/** Line 2 is recorded over the running loop: waiting for the loop to restart, or recording. */
+export type Dub = 'off' | 'armed' | 'recording';
+
+interface Take {
+  lines: Line[];
   length: number;
   bars: number;
-  sound: SoundContext;
   meter: Meter;
   bpm: number;
 }
@@ -110,9 +120,12 @@ export class Looper {
   grid: Grid = 0;
   private region: Region | null = null; // null = the whole loop
   private pending: { region: Region | null; at: number } | null = null; // waits for the bar line
-  private segment: { from: LoopEvent[]; key: string; events: LoopEvent[] } | null = null;
   private events: LoopEvent[] = [];
-  private cache: { take: Take; grid: Grid; events: LoopEvent[] } | null = null;
+  private cache = new Map<Line, { grid: Grid; events: LoopEvent[] }>();
+  private segments = new Map<Line, { from: LoopEvent[]; key: string; events: LoopEvent[] }>();
+  dub: Dub = 'off';
+  private dubEvents: LoopEvent[] = [];
+  private dubSound: SoundContext | null = null;
   private sound: SoundContext | null = null;
   private take: Take | null = null;
   private cleared: Take | null = null;
@@ -120,9 +133,10 @@ export class Looper {
   private loopStart = 0;
   private length = 0;
   private bars = 0;
-  private cursor = 0;
+  private cursors = [0, 0]; // next event of each line
   private held = new Set<number>(); // fingers being recorded
   private sounding = new Set<number>(); // loop voices now on
+  onTempo: (bpm: number) => void = () => {};
   private clicks: Array<() => void> = [];
   private taps: number[] = []; // times of the last TAP presses, in seconds
 
@@ -132,17 +146,60 @@ export class Looper {
   get click(): number { return 60 / this.bpm / this.meter.perBeat; }
   private get bar(): number { return this.click * this.meter.clicks; }
   get canUndo(): boolean { return this.state === 'empty' && !!this.cleared; }
-  getEvents(): LoopEvent[] { return this.take ? this.playedEvents() : this.events; }
+  get lineCount(): number { return this.take ? this.take.lines.length : 0; }
 
-  // the take as it sounds: as played, or on the grid. The recording itself is never changed
-  private playedEvents(): LoopEvent[] {
+  /** What a line shows: the take as it sounds, or what is being recorded into it. */
+  getEvents(index = 0): LoopEvent[] {
+    if (!this.take) return index === 0 ? this.events : [];
+    const line = this.take.lines[index];
+    if (line) return this.playedEvents(line);
+    return index === 1 ? this.dubEvents : [];
+  }
+
+  // a line as it sounds: as played, or on the grid. The recording itself is never changed
+  private playedEvents(line: Line): LoopEvent[] {
     const take = this.take!;
-    if (this.cache?.take !== take || this.cache.grid !== this.grid) {
+    let cached = this.cache.get(line);
+    if (cached?.grid !== this.grid) {
       const quarter = (take.length / (take.bars * take.meter.clicks)) * take.meter.clicksPerQuarter;
       const step = this.grid ? quarter / this.grid : 0;
-      this.cache = { take, grid: this.grid, events: quantize(take.events, step, take.length) };
+      cached = { grid: this.grid, events: quantize(line.events, step, take.length) };
+      this.cache.set(line, cached);
     }
-    return this.cache.events;
+    return cached.events;
+  }
+
+  /** Arms line 2: it records one whole pass of the loop, starting when the loop restarts. */
+  addLine(): void {
+    if (this.state !== 'playing' || this.dub !== 'off' || this.lineCount >= MAX_LINES || this.getRegion()) return;
+    this.dubEvents = [];
+    this.dubSound = null;
+    this.held.clear();
+    this.dub = 'armed';
+  }
+
+  /** Drops line 2, recorded or still being recorded. */
+  removeLine(): void {
+    if (!this.take) return;
+    if (this.dub !== 'off') this.cancelDub();
+    else if (this.take.lines.length > 1) {
+      this.silence(1);
+      this.take = { ...this.take, lines: this.take.lines.slice(0, 1) };
+      this.cursors[1] = 0;
+    }
+  }
+
+  /** Beats left before the loop restarts. */
+  beatsToRestart(): number {
+    if (!this.take) return 0;
+    return Math.max(1, Math.ceil((this.loopStart + this.take.length - this.engine.now()) / this.click - 1e-6));
+  }
+
+  private cancelDub(): void {
+    this.dub = 'off';
+    this.dubEvents = [];
+    this.dubSound = null;
+    this.held.clear();
   }
 
   /** The bars chosen (also while they wait for the bar line), or null for the whole loop. */
@@ -155,7 +212,7 @@ export class Looper {
    * first to it; touching the only chosen bar, or passing null, goes back to the whole loop.
    */
   selectBar(bar: number | null): void {
-    if (!this.take || (this.state !== 'playing' && this.state !== 'stopped')) return;
+    if (!this.take || this.dub !== 'off' || (this.state !== 'playing' && this.state !== 'stopped')) return;
     const current = this.getRegion();
     let next: Region | null;
     if (bar === null) next = null;
@@ -182,14 +239,16 @@ export class Looper {
     return { start: from * barLength, length: (to - from + 1) * barLength };
   }
 
-  private segmentEvents(): LoopEvent[] {
-    const all = this.playedEvents();
+  private segmentEvents(line: Line): LoopEvent[] {
+    const all = this.playedEvents(line);
     const { start, length } = this.span();
     const key = `${start}:${length}`;
-    if (this.segment?.from !== all || this.segment.key !== key) {
-      this.segment = { from: all, key, events: this.region ? cut(all, start, length) : all };
+    let cached = this.segments.get(line);
+    if (cached?.from !== all || cached.key !== key) {
+      cached = { from: all, key, events: this.region ? cut(all, start, length) : all };
+      this.segments.set(line, cached);
     }
-    return this.segment.events;
+    return cached.events;
   }
 
   /** Next grid choice. It works while the loop plays, from the next stroke on. */
@@ -199,15 +258,18 @@ export class Looper {
     if (this.state !== 'playing') return;
     this.silence();
     const position = this.engine.now() - this.loopStart;
-    const events = this.segmentEvents();
-    const next = events.findIndex((e) => e.t > position);
-    this.cursor = next === -1 ? events.length : next;
+    this.take!.lines.forEach((line, i) => {
+      const events = this.segmentEvents(line);
+      const next = events.findIndex((e) => e.t > position);
+      this.cursors[i] = next === -1 ? events.length : next;
+    });
   }
   getBars(): number { return this.take ? this.take.bars : MAX_BARS; }
 
   setBpm(bpm: number): void {
     if (this.state !== 'empty') return; // the tempo is fixed once something is recorded
     this.bpm = Math.max(BPM.MIN, Math.min(BPM.MAX, bpm));
+    this.onTempo(this.bpm);
   }
 
   setMeter(name: Meter['name']): void {
@@ -243,17 +305,36 @@ export class Looper {
   }
 
   record(type: LoopEvent['type'], id: number, x = 0, y = 0): void {
-    if (this.state !== 'recording' && this.state !== 'closing' && this.state !== 'countIn') return;
     const now = this.engine.now();
-    if (now < this.startAt - EARLY) return;
+    if (this.dub !== 'off') {
+      // armed: only a touch just before the restart counts, as its first beat
+      const start = this.dub === 'armed' ? this.loopStart + this.take!.length : this.loopStart;
+      if (now >= start - EARLY) this.capture(this.dubEvents, now - start, type, id, x, y);
+      return;
+    }
+    if (this.state !== 'recording' && this.state !== 'closing' && this.state !== 'countIn') return;
+    if (now >= this.startAt - EARLY) this.capture(this.events, now - this.startAt, type, id, x, y);
+  }
+
+  private capture(into: LoopEvent[], t: number, type: LoopEvent['type'], id: number, x: number, y: number): void {
     if (type === 'down') {
       this.held.add(id);
-      this.sound ??= this.engine.captureSound();
+      if (this.dub !== 'off') this.dubSound ??= this.engine.captureSound();
+      else this.sound ??= this.engine.captureSound();
     } else if (!this.held.has(id)) return;
-    const last = this.events.filter((e) => e.id === id).pop();
+    const last = into.filter((e) => e.id === id).pop();
     const at = type === 'up' && last ? { x: last.x, y: last.y } : { x, y };
-    this.events.push({ t: Math.max(0, now - this.startAt), type, id, ...at });
+    into.push({ t: Math.max(0, t), type, id, ...at });
     if (type === 'up') this.held.delete(id);
+  }
+
+  // keeps what starts inside the loop and lifts the fingers still down at its end
+  private closeLine(recorded: LoopEvent[], length: number): LoopEvent[] | null {
+    const events = recorded.filter((e) => e.t < length);
+    const open = new Map<number, LoopEvent>();
+    events.forEach((e) => (e.type === 'up' ? open.delete(e.id) : open.set(e.id, e)));
+    open.forEach((e) => events.push({ ...e, t: length, type: 'up' }));
+    return events.some((e) => e.type === 'down') ? events : null;
   }
 
   /** To be called often (every few milliseconds) while the state is not empty or stopped. */
@@ -286,6 +367,7 @@ export class Looper {
   stop(): void {
     if (this.state === 'countIn' || this.state === 'recording' || this.state === 'closing') this.abort();
     else if (this.state === 'playing') {
+      this.cancelDub();
       this.silence();
       if (this.pending) this.region = this.pending.region;
       this.pending = null;
@@ -296,6 +378,7 @@ export class Looper {
   clear(): void {
     this.silence();
     this.cancelClicks();
+    this.cancelDub();
     this.cleared = this.take ?? this.cleared;
     this.take = null;
     this.region = null;
@@ -312,6 +395,7 @@ export class Looper {
     this.cleared = null;
     this.bpm = this.take!.bpm;
     this.meter = this.take!.meter;
+    this.onTempo(this.bpm);
     this.state = 'stopped';
   }
 
@@ -338,21 +422,19 @@ export class Looper {
   private finish(): void {
     const length = this.bars * this.bar;
     this.cancelClicks();
-    const events = this.events.filter((e) => e.t < length);
-    // a finger still down at the end is lifted there
-    const open = new Map<number, LoopEvent>();
-    events.forEach((e) => (e.type === 'up' ? open.delete(e.id) : open.set(e.id, e)));
-    open.forEach((e) => events.push({ ...e, t: length, type: 'up' }));
-    if (!events.some((e) => e.type === 'down') || !this.sound) {
+    const events = this.closeLine(this.events, length);
+    if (!events || !this.sound) {
       this.events = [];
       this.state = 'empty';
       return;
     }
-    this.take = { events, length, bars: this.bars, sound: this.sound, meter: this.meter, bpm: this.bpm };
+    this.cache.clear();
+    this.segments.clear();
+    this.take = { lines: [{ events, sound: this.sound }], length, bars: this.bars, meter: this.meter, bpm: this.bpm };
     this.cleared = null;
     this.held.clear();
     this.loopStart = this.startAt + length;
-    this.cursor = 0;
+    this.cursors = [0, 0];
     this.state = 'playing';
     this.playUpTo(this.engine.now());
   }
@@ -367,7 +449,7 @@ export class Looper {
 
   private play(now: number): void {
     this.loopStart = now;
-    this.cursor = 0;
+    this.cursors = [0, 0];
     this.state = 'playing';
     this.playUpTo(now);
   }
@@ -380,7 +462,7 @@ export class Looper {
       this.loopStart = this.pending.at;
       this.region = this.pending.region;
       this.pending = null;
-      this.cursor = 0;
+      this.cursors = [0, 0];
     }
     let { length } = this.span();
     // after a long freeze (tab in the background) start over instead of firing everything at once
@@ -389,41 +471,59 @@ export class Looper {
       this.pending = null;
       ({ length } = this.span());
       this.silence();
+      this.cancelDub();
       this.loopStart = now;
-      this.cursor = 0;
+      this.cursors = [0, 0];
     }
     if (now - this.loopStart >= length) {
       this.dispatch(length);
       this.silence();
       this.loopStart += length;
-      this.cursor = 0;
+      this.cursors = [0, 0];
+      this.turnDub(length);
     }
     this.dispatch(now - this.loopStart);
   }
 
-  private dispatch(upTo: number): void {
-    const events = this.segmentEvents();
-    const { sound } = this.take!;
-    while (this.cursor < events.length && events[this.cursor].t <= upTo) {
-      const e = events[this.cursor++];
-      const id = VOICE_BASE + e.id;
-      if (e.type === 'down') {
-        this.engine.pinSound(id, sound);
-        this.engine.createVoice(id, e.x, e.y);
-        this.sounding.add(id);
-      } else if (this.sounding.has(id)) {
-        if (e.type === 'move') this.engine.updateVoice(id, e.x, e.y);
-        else {
-          this.engine.releaseVoice(id);
-          this.sounding.delete(id);
-        }
+  // the loop restarted: an armed line starts recording, a recorded one joins the loop
+  private turnDub(length: number): void {
+    if (this.dub === 'armed') this.dub = 'recording';
+    else if (this.dub === 'recording') {
+      const events = this.closeLine(this.dubEvents, length);
+      if (events && this.dubSound) {
+        this.take = { ...this.take!, lines: [this.take!.lines[0], { events, sound: this.dubSound }] };
       }
+      this.cancelDub();
     }
   }
 
-  private silence(): void {
-    this.sounding.forEach((id) => this.engine.releaseVoice(id));
-    this.sounding.clear();
+  private dispatch(upTo: number): void {
+    this.take!.lines.forEach((line, i) => {
+      const events = this.segmentEvents(line);
+      while (this.cursors[i] < events.length && events[this.cursors[i]].t <= upTo) {
+        const e = events[this.cursors[i]++];
+        const id = VOICE_BASE * (i + 1) + e.id;
+        if (e.type === 'down') {
+          this.engine.pinSound(id, line.sound);
+          this.engine.createVoice(id, e.x, e.y);
+          this.sounding.add(id);
+        } else if (this.sounding.has(id)) {
+          if (e.type === 'move') this.engine.updateVoice(id, e.x, e.y);
+          else {
+            this.engine.releaseVoice(id);
+            this.sounding.delete(id);
+          }
+        }
+      }
+    });
+  }
+
+  private silence(line?: number): void {
+    this.sounding.forEach((id) => {
+      if (line !== undefined && Math.floor(id / VOICE_BASE) !== line + 1) return;
+      this.engine.releaseVoice(id);
+      this.sounding.delete(id);
+    });
   }
 
   private cancelClicks(): void {

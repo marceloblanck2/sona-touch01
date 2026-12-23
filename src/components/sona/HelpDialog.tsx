@@ -14,7 +14,7 @@ import { HSLColor } from '../../utils/colorUtils';
 
 const LINES: { title: string; text: string }[] = [
   { title: 'Touch and drag', text: 'Where you touch sets the note, and the light follows your finger. Use more fingers to play together.' },
-  { title: 'Quick tap', text: 'A short tap repeats as an echo. Echo Time sets the gap between repeats.' },
+  { title: 'Quick tap', text: 'A short tap repeats as an echo. Echo Time sets the gap as a note value of the tempo.' },
   { title: 'Free or Tonal', text: 'Free glides through every pitch. Tonal snaps to a scale: pick a Key and a Mood, Major or Minor.' },
   { title: 'Split the pad in 4 scales', text: 'In Tonal, four scales sit side by side. Where a touch starts picks its scale, then drag freely across the pad.' },
   { title: 'Timbres', text: 'Pick one timbre for the whole pad, or select two or more to split the pad into timbre zones.' },
