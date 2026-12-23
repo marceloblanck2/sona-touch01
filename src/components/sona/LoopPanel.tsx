@@ -178,7 +178,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
             stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
         ))}
         {strokes(looper.getEvents(line), beats * looper.click).map((d, i) => (
-          <path key={i} d={d} fill="none" stroke={line ? 'hsl(0 0% 85%)' : ink} strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path key={i} d={d} fill="none" stroke={line ? 'hsl(0 0% 85%)' : ink} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         ))}
         {region && (
           <>

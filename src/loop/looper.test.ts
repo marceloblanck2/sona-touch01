@@ -200,4 +200,20 @@ describe('looper', () => {
     looper.audition(0, 0.5, 0.5); looper.audition(0, 0.5, 0.4); looper.quiet();
     expect(log).toEqual(['down 9000', 'move 9000', 'up 9000']);
   });
+
+  it('pulls only the part of a long stroke around the chosen moment', () => {
+    const { looper, at } = setup(); // 120 BPM: a beat is 0.5 s
+    looper.press();
+    at(2.05); looper.record('down', 1, 0.5, 0.5); at(3.95); looper.record('up', 1); at(4); looper.press(); at(4.1);
+    looper.bendStroke(0, 1, 1, 0.2);
+    const events = looper.getEvents();
+    const near = (t: number) => events.filter((e) => e.t <= t + 1e-6).pop()!;
+    expect(Math.min(...events.map((e) => e.y))).toBeCloseTo(0.3, 2); // up = higher on the pad
+    expect(near(0.4).y).toBe(0.5);
+    expect(near(1.6).y).toBe(0.5);
+    expect(events[0].type).toBe('down');
+    expect(events[events.length - 1].type).toBe('up');
+    looper.undoEdit();
+    expect(looper.getEvents()).toHaveLength(2);
+  });
 });

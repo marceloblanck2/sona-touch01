@@ -86,6 +86,37 @@ function numbered(events: LoopEvent[]): LoopEvent[] {
   });
 }
 
+/**
+ * Pulls one stroke up or down around a moment of it (seconds from its start), like an elastic: the
+ * point there goes the whole way, the pull fades out over `radius` and the rest stays.
+ */
+export function bend(stroke: LoopEvent[], center: number, radius: number, up: number, axis: 'x' | 'y'): LoopEvent[] {
+  const start = stroke[0].t;
+  const at = start + center;
+  const end = stroke[stroke.length - 1].t;
+  // a finger held still leaves no points behind: add some where the pull acts
+  const points = [...stroke];
+  const hold = (t: number) => {
+    if (t <= start || t >= end) return;
+    const before = stroke.filter((e) => e.t <= t).pop()!;
+    const after = stroke.find((e) => e.t > t)!;
+    // a moving finger is between two points; a long gap means it was holding still
+    const gap = after.t - before.t;
+    const k = gap < 0.12 ? (t - before.t) / gap : 0;
+    points.push({ ...before, t, type: 'move', x: before.x + (after.x - before.x) * k, y: before.y + (after.y - before.y) * k });
+  };
+  for (let t = Math.max(start, at - radius) + 0.04; t < at + radius; t += 0.04) hold(t);
+  hold(at + radius); // back to where it was after the pull
+  const order = { down: 0, move: 1, up: 2 };
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  return points.sort((a, b) => a.t - b.t || order[a.type] - order[b.type]).map((e) => {
+    const distance = Math.abs(e.t - at) / radius;
+    if (distance >= 1) return e;
+    const move = up * 0.5 * (1 + Math.cos(Math.PI * distance));
+    return axis === 'x' ? { ...e, x: clamp(e.x + move) } : { ...e, y: clamp(e.y - move) };
+  });
+}
+
 /** Where the notes are on the pad for a line: across it or up and down. */
 export function noteAxis(sound: SoundContext): 'x' | 'y' {
   if (sound.zones.length > 1 || sound.scaleSets.length > 1) return 'y'; // X chooses the zone
@@ -275,6 +306,25 @@ export class Looper {
         x: axis === 'x' ? clamp(e.x + up) : e.x,
         y: axis === 'y' ? clamp(e.y - up) : e.y,
       }).sort((a, b) => a.t - b.t);
+    });
+  }
+
+  /** A stroke as it would be if pulled at this moment of the loop. The pull reaches one beat each way. */
+  bent(line: number, id: number, time: number, up: number): LoopEvent[] {
+    const shown = this.getEvents(line).filter((e) => e.id === id);
+    if (!shown.length) return [];
+    return bend(shown, time - shown[0].t, 60 / this.bpm, up, this.axisOf(line));
+  }
+
+  /** Changes the shape of one stroke around a moment of the loop. */
+  bendStroke(line: number, id: number, time: number, up: number): void {
+    const shown = this.getEvents(line).filter((e) => e.id === id);
+    if (!shown.length) return;
+    const axis = this.axisOf(line);
+    this.editLine(line, (events) => {
+      const stroke = events.filter((e) => e.id === id);
+      const pulled = bend(stroke, time - shown[0].t, 60 / this.bpm, up, axis);
+      return [...events.filter((e) => e.id !== id), ...pulled].sort((a, b) => a.t - b.t);
     });
   }
 
