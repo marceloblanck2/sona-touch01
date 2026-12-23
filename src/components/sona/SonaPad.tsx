@@ -448,7 +448,7 @@ export const SonaPad: React.FC = () => {
               </div>
             )}
 
-            {composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => setEditing(true)} color={color} />}
+            {composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => { looper.stop(); setEditing(true); }} color={color} />}
 
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className="flex items-center justify-between gap-4 px-1">

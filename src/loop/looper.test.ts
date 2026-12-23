@@ -185,4 +185,19 @@ describe('looper', () => {
     expect(looper.getEvents().filter((e) => e.id === 2)[0].t).toBeCloseTo(1);
     expect(looper.canUndoEdit).toBe(false);
   });
+
+  it('plays one stroke alone for the editor, and silences it', () => {
+    const { looper, log, at } = setup();
+    looper.press();
+    at(2.55); looper.record('down', 1, 0.5, 0.5); at(2.75); looper.record('up', 1);
+    at(3.05); looper.record('down', 1, 0.2, 0.8); at(3.25); looper.record('up', 1);
+    at(3.5); looper.press(); at(4.06); looper.stop();
+    log.length = 0;
+    looper.preview(0, 2);
+    at(4.2); at(4.4);
+    expect(log).toEqual(['down 9000', 'up 9000']);
+    log.length = 0;
+    looper.audition(0, 0.5, 0.5); looper.audition(0, 0.5, 0.4); looper.quiet();
+    expect(log).toEqual(['down 9000', 'move 9000', 'up 9000']);
+  });
 });

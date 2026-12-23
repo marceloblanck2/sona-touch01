@@ -1,5 +1,5 @@
 // The zoomed line: drag a stroke to move it in time or pitch, or delete it. Sits where the pad is.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, Undo2, Check } from 'lucide-react';
 import { Looper, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
@@ -9,7 +9,11 @@ const button = 'flex items-center justify-center gap-2 px-3 min-h-11 rounded-lg 
 const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)', color: 'hsl(220 10% 70%)' };
 const TAP = 6; // pixels: less than this is a tap, which only selects
 
-interface Drag { id: number; fromX: number; fromY: number; dx: number; dy: number }
+interface Drag {
+  id: number; fromX: number; fromY: number; dx: number; dy: number;
+  grip: LoopEvent; // the point of the stroke under the finger: the one heard while dragging
+  moved: boolean; note: string | null;
+}
 
 export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: () => void; onDone: () => void }> = ({ looper, color, onPress, onDone }) => {
   useFrame();
@@ -37,12 +41,47 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
     return [...found];
   };
 
+  useEffect(() => () => looper.quiet(), [looper]);
+
+  // how far up or down the finger went, in pad units
+  const rise = (dy: number) => -(dy / area.current!.getBoundingClientRect().height) / 0.9;
+
+  const press = (id: number, e: React.PointerEvent) => {
+    const box = area.current!.getBoundingClientRect();
+    const time = ((e.clientX - box.left) / box.width) * length;
+    const grip = looper.getEvents(line).filter((p) => p.id === id)
+      .reduce((a, b) => (Math.abs(b.t - time) < Math.abs(a.t - time) ? b : a));
+    looper.quiet();
+    area.current!.setPointerCapture(e.pointerId);
+    setSelected(id);
+    setDrag({ id, fromX: e.clientX, fromY: e.clientY, dx: 0, dy: 0, grip, moved: false, note: null });
+  };
+
+  const move = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.fromX;
+    const dy = e.clientY - drag.fromY;
+    const moved = drag.moved || Math.hypot(dx, dy) > TAP;
+    let { note } = drag;
+    if (moved) {
+      const clamp = (v: number) => Math.max(0, Math.min(1, v));
+      const { x, y } = drag.grip;
+      note = looper.axisOf(line) === 'x'
+        ? looper.audition(line, clamp(x + rise(dy)), y)
+        : looper.audition(line, x, clamp(y - rise(dy)));
+    }
+    setDrag({ ...drag, dx, dy, moved, note });
+  };
+
+  // after a tap or a drag, the stroke is played alone, as it is now
   const release = () => {
     if (!drag) return;
-    const box = area.current!.getBoundingClientRect();
-    if (Math.hypot(drag.dx, drag.dy) > TAP) {
-      looper.moveStroke(line, drag.id, (drag.dx / box.width) * length, -(drag.dy / box.height) / 0.9);
+    looper.endAudition();
+    if (drag.moved) {
+      const box = area.current!.getBoundingClientRect();
+      looper.moveStroke(line, drag.id, (drag.dx / box.width) * length, rise(drag.dy));
     }
+    looper.preview(line, drag.id);
     setDrag(null);
   };
 
@@ -74,9 +113,9 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
       </div>
       <svg ref={area} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Loop editor"
         className="w-full rounded-md touch-none select-none" style={{ height: '55svh', minHeight: 260, background: 'hsl(220 18% 9%)' }}
-        onPointerMove={(e) => drag && setDrag({ ...drag, dx: e.clientX - drag.fromX, dy: e.clientY - drag.fromY })}
+        onPointerMove={move}
         onPointerUp={release}
-        onPointerCancel={() => setDrag(null)}
+        onPointerCancel={() => { looper.endAudition(); setDrag(null); }}
         onPointerDown={() => setSelected(null)}>
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="100" vectorEffect="non-scaling-stroke"
@@ -89,12 +128,7 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           const moving = drag?.id === id && box ? `translate(${(drag.dx / box.width) * 100} ${(drag.dy / box.height) * 100})` : undefined;
           return (
             <g key={id} transform={moving} style={{ cursor: 'grab' }}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                area.current!.setPointerCapture(e.pointerId);
-                setSelected(id);
-                setDrag({ id, fromX: e.clientX, fromY: e.clientY, dx: 0, dy: 0 });
-              }}>
+              onPointerDown={(e) => { e.stopPropagation(); press(id, e); }}>
               <path d={d} fill="none" stroke="transparent" strokeWidth="32" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               {selected === id && <path d={d} fill="none" stroke="white" strokeWidth="14" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
               <path d={d} fill="none" stroke={stroke(line)} strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -105,8 +139,9 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           <line x1={position * 100} x2={position * 100} y1="0" y2="100" stroke="white" strokeOpacity="0.6" vectorEffect="non-scaling-stroke" />
         )}
       </svg>
+      <p className="h-5 text-center text-sm font-medium text-foreground" aria-live="polite">{drag?.note ?? ''}</p>
       <p className="text-xs text-muted-foreground">
-        Drag a stroke: sideways moves it in time, up and down changes the note. Tap it, then Delete.
+        Tap a stroke to hear it alone. Drag it: sideways moves it in time, up and down changes the note.
         {looper.grid !== 0 && ' Quantize is on: the start snaps to the grid.'}
       </p>
     </div>

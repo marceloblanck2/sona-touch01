@@ -27,6 +27,7 @@ const LATE_OK = 0.15; // OK pressed just after a bar line closes on that line
 const TAP_RESET = 2; // seconds
 const TAP_KEEP = 5; // taps averaged (4 gaps)
 const VOICE_BASE = 1000; // loop voices never share an id with a finger
+const EDIT_VOICE = 9000; // what the editor lets you hear
 
 export type LoopState = 'empty' | 'countIn' | 'recording' | 'closing' | 'playing' | 'stopped';
 
@@ -46,6 +47,7 @@ export interface LoopEngine {
   updateVoice(id: number, x: number, y: number): void;
   releaseVoice(id: number): unknown;
   playClick(time: number, accent: number): () => void;
+  getResolvedState?(id: number): { note: string; octave: number } | null;
 }
 
 /** Grid choices, in parts of a beat: off, quarter, eighth and sixteenth notes. */
@@ -188,6 +190,65 @@ export class Looper {
   private history: Take[] = [];
 
   get canUndoEdit(): boolean { return this.history.length > 0; }
+
+  private heard: { sound: SoundContext; events: LoopEvent[]; next: number; start: number } | null = null;
+  private auditioning = false;
+
+  /** Holds the sound of a pad position, as a line plays it; returns the note's name, if it has one. */
+  audition(line: number, x: number, y: number): string | null {
+    const recorded = this.take?.lines[line];
+    if (!recorded) return null;
+    if (!this.auditioning) {
+      this.endPreview();
+      this.engine.pinSound(EDIT_VOICE, recorded.sound);
+      this.engine.createVoice(EDIT_VOICE, x, y);
+      this.auditioning = true;
+    } else this.engine.updateVoice(EDIT_VOICE, x, y);
+    const state = this.engine.getResolvedState?.(EDIT_VOICE);
+    return state ? `${state.note}${state.octave}` : null;
+  }
+
+  endAudition(): void {
+    if (this.auditioning) this.engine.releaseVoice(EDIT_VOICE);
+    this.auditioning = false;
+  }
+
+  /** Plays one stroke alone, once. */
+  preview(line: number, id: number): void {
+    const recorded = this.take?.lines[line];
+    const events = this.getEvents(line).filter((e) => e.id === id);
+    this.endAudition();
+    this.endPreview();
+    if (!recorded || !events.length) return;
+    this.heard = { sound: recorded.sound, events, next: 0, start: this.engine.now() - events[0].t };
+    this.playPreview(this.engine.now());
+  }
+
+  private playPreview(now: number): void {
+    const heard = this.heard;
+    if (!heard) return;
+    while (heard.next < heard.events.length && heard.events[heard.next].t <= now - heard.start) {
+      const e = heard.events[heard.next++];
+      if (e.type === 'down') {
+        this.engine.pinSound(EDIT_VOICE, heard.sound);
+        this.engine.createVoice(EDIT_VOICE, e.x, e.y);
+      } else if (e.type === 'move') this.engine.updateVoice(EDIT_VOICE, e.x, e.y);
+      else this.engine.releaseVoice(EDIT_VOICE);
+    }
+    if (heard.next >= heard.events.length) this.heard = null;
+  }
+
+  private endPreview(): void {
+    // the first event, its "down", has sounded as soon as the preview exists
+    if (this.heard) this.engine.releaseVoice(EDIT_VOICE);
+    this.heard = null;
+  }
+
+  /** Silences whatever the editor is playing. */
+  quiet(): void {
+    this.endAudition();
+    this.endPreview();
+  }
 
   /** Where the notes are for a line, so that up and down in the editor means higher and lower. */
   axisOf(line: number): 'x' | 'y' {
@@ -369,6 +430,7 @@ export class Looper {
 
   /** The one button: record, OK, stop, play. */
   press(): void {
+    this.quiet();
     const now = this.engine.now();
     if (this.state === 'empty') this.startCountIn(now);
     else if (this.state === 'countIn') this.abort();
@@ -420,6 +482,7 @@ export class Looper {
     }
     if (this.state === 'closing' && now >= this.startAt + this.length) this.finish();
     if (this.state === 'playing') this.playUpTo(now);
+    this.playPreview(now);
   }
 
   /** Where we are: beat of the count-in, and position in the loop from 0 to 1. */
@@ -438,6 +501,7 @@ export class Looper {
   }
 
   stop(): void {
+    this.quiet();
     if (this.state === 'countIn' || this.state === 'recording' || this.state === 'closing') this.abort();
     else if (this.state === 'playing') {
       this.cancelDub();
@@ -449,6 +513,7 @@ export class Looper {
   }
 
   clear(): void {
+    this.quiet();
     this.silence();
     this.cancelClicks();
     this.cancelDub();
