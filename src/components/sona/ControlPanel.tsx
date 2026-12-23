@@ -28,6 +28,7 @@ interface ControlPanelProps {
   onGlowSizeChange: (size: number) => void;
   echoTime: number; // note value in beats
   tempo: number;
+  tempoControl?: React.ReactNode;
   onEchoTimeChange: (seconds: number) => void;
   isTonal: boolean;
   onModeChange: (mode: 'tonal' | 'free') => void;
@@ -160,6 +161,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onGlowSizeChange,
   echoTime,
   tempo,
+  tempoControl,
   onEchoTimeChange,
   isTonal,
   onModeChange,
@@ -301,9 +303,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onMinus={() => stepEcho(-1)}
           onPlus={() => stepEcho(1)}
         />
+        {tempoControl}
         <p className="pt-1 text-[10px] leading-snug text-muted-foreground/70">
           Trail/Reverb: how long the light trail and the room reverb last. Echo Time: the note value
-          between the repeats of a quick tap, at {tempo} BPM (set the tempo in Compose).
+          between the repeats of a quick tap, at {tempo} BPM (the same tempo as in Compose).
         </p>
       </div>
     </>

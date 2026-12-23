@@ -10,7 +10,7 @@ const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
-import { LoopButton, LoopPanel } from './LoopPanel';
+import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
 import { Looper, BPM } from '../../loop/looper';
 import { ScenePanel } from './ScenePanel';
 import { sceneMatches, type Scene } from '../../presets/scenes';
@@ -490,6 +490,7 @@ export const SonaPad: React.FC = () => {
                 onGlowSizeChange={setGlowSize}
                 echoTime={echoTime}
                 tempo={tempo}
+                tempoControl={<TempoControl looper={looper} />}
                 onEchoTimeChange={setEchoTime}
                 isTonal={isTonal}
                 onModeChange={handleModeChange}

@@ -51,6 +51,43 @@ export const LoopButton: React.FC<{ looper: Looper; onPress: () => void }> = ({ 
   );
 };
 
+/** −, BPM, + and Tap. One tempo for the loop and for the echo; fixed while something is recorded. */
+const TempoButtons: React.FC<{ looper: Looper }> = ({ looper }) => {
+  const empty = looper.state === 'empty';
+  return (
+    <>
+      <button type="button" aria-label="Slower" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm - BPM.STEP)}>
+        <Minus size={14} />
+      </button>
+      <span className="w-16 text-center tabular-nums">{looper.bpm} BPM</span>
+      <button type="button" aria-label="Faster" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm + BPM.STEP)}>
+        <Plus size={14} />
+      </button>
+      <button type="button" className={box} style={plain} disabled={!empty}
+        // pointerdown: the tempo is measured at the moment of the touch
+        onPointerDown={(e) => { e.preventDefault(); if (empty) looper.tap(e.timeStamp / 1000); }}
+        onClick={(e) => { if (e.detail === 0) looper.tap(e.timeStamp / 1000); }}>
+        Tap
+      </button>
+    </>
+  );
+};
+
+/** The tempo row under Echo Time, outside Compose's panel. */
+export const TempoControl: React.FC<{ looper: Looper }> = ({ looper }) => {
+  useFrame();
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-end gap-1 text-sm text-muted-foreground">
+        <TempoButtons looper={looper} />
+      </div>
+      {looper.state !== 'empty' && (
+        <p className="text-right text-[10px] text-muted-foreground/70">Tempo fixed by the loop. Clear it in Compose to change.</p>
+      )}
+    </div>
+  );
+};
+
 /** One path per finger stroke: left to right is time, height is the pad height. */
 function strokes(events: LoopEvent[], length: number): string[] {
   const open = new Map<number, string>();
@@ -112,19 +149,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
             onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
             {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
           </select>
-          <button type="button" aria-label="Slower" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm - BPM.STEP)}>
-            <Minus size={14} />
-          </button>
-          <span className="w-16 text-center tabular-nums">{looper.bpm} BPM</span>
-          <button type="button" aria-label="Faster" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm + BPM.STEP)}>
-            <Plus size={14} />
-          </button>
-          <button type="button" className={box} style={plain} disabled={!empty}
-            // pointerdown: the tempo is measured at the moment of the touch
-            onPointerDown={(e) => { e.preventDefault(); if (empty) looper.tap(e.timeStamp / 1000); }}
-            onClick={(e) => { if (e.detail === 0) looper.tap(e.timeStamp / 1000); }}>
-            Tap
-          </button>
+          <TempoButtons looper={looper} />
         </div>
       </div>
       {(looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
