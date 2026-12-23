@@ -148,6 +148,23 @@ const easeIntensity = (t: number): number => {
     : 1 - Math.pow(-2 * t + 2, 2) / 2;
 };
 
+/**
+ * Everything that decides how a touch sounds, as it was at one moment.
+ * A recorded track keeps one, so it goes on sounding the same while the player changes the pad.
+ */
+export interface SoundContext {
+  synestheticParams: SynestheticParams;
+  mappings: AudioMappings;
+  tonalAxis: TonalAxis;
+  expressionMode: ExpressionMode;
+  timbre: Timbre;
+  zones: Timbre[];
+  tonalField: TonalField | null;
+  scaleNotes: ScaleNote[];
+  scaleSets: { field: TonalField; notes: ScaleNote[] }[];
+  echoTime: number;
+}
+
 export class AudioEngine {
   private audioContext: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -341,6 +358,9 @@ export class AudioEngine {
   // The attack decides the scale of a touch; dragging into another zone does not change it.
   private scaleSets: { field: TonalField; notes: ScaleNote[] }[] = [];
   private touchScaleZone: Map<number, number> = new Map();
+
+  // Touches that carry their own sound (loop playback). Every other touch follows the pad.
+  private pinned: Map<number, SoundContext> = new Map();
 
   // ResolvedState — single source of truth per touch
   private resolvedStates: Map<number, ResolvedState> = new Map();
@@ -560,11 +580,70 @@ export class AudioEngine {
     return this.analyser;
   }
 
+  /** The sound of the pad as it is now. */
+  captureSound(): SoundContext {
+    return {
+      synestheticParams: { ...this.synestheticParams },
+      mappings: { ...this.mappings },
+      tonalAxis: this.tonalAxis,
+      expressionMode: this.expressionMode,
+      timbre: this.timbre,
+      zones: [...this.zones],
+      tonalField: this.tonalField,
+      scaleNotes: this.scaleNotes,
+      scaleSets: [...this.scaleSets],
+      echoTime: this.echoTime,
+    };
+  }
+
+  /** From now until its release, this touch sounds as in `sound`, whatever the pad is set to. */
+  pinSound(touchId: number, sound: SoundContext): void {
+    this.pinned.set(touchId, sound);
+  }
+
+  // Runs `run` with the sound of this touch in place, then puts the pad's sound back.
+  private withSound<T>(touchId: number, run: () => T): T {
+    const sound = this.pinned.get(touchId);
+    if (!sound) return run();
+    const live = this.captureSound();
+    Object.assign(this, sound);
+    try {
+      return run();
+    } finally {
+      Object.assign(this, live);
+    }
+  }
+
+  // A change of sound silences the pad, but not the touches that carry their own sound.
+  private stopLiveSound(): void {
+    if (this.pinned.size === 0) {
+      this.stopAllSound();
+      return;
+    }
+    this.releaseNoteLock();
+    this.lastPlayedFrequency = null;
+    VoiceManager.getAllVoiceIds()
+      .filter((id) => !this.pinned.has(id))
+      .forEach((id) => {
+        this.tapStarts.delete(id);
+        this.activePointers.delete(id);
+        LoopManager.clearLoop(id);
+        VoiceManager.removeVoice(id);
+      });
+    this.clearLiveTouchState();
+  }
+
+  private clearLiveTouchState(): void {
+    [this.resolvedStates, this.lastMoveTimestamps, this.touchScaleZone].forEach((map) => {
+      [...map.keys()].filter((id) => !this.pinned.has(id)).forEach((id) => map.delete(id));
+    });
+  }
+
   setSynestheticParams(params: SynestheticParams): void {
     this.synestheticParams = params;
     VoiceManager.getAllVoiceIds().forEach(id => {
       const voice = VoiceManager.getVoice(id);
-      if (voice && voice.isActive) {
+      if (voice && voice.isActive && !this.pinned.has(id)) {
         this.updateVoiceFromParams(voice);
       }
     });
@@ -625,11 +704,9 @@ export class AudioEngine {
     this.tonalField = field;
     // one scale for the whole pad: the scale zones are off
     this.scaleSets = [];
-    this.touchScaleZone.clear();
 
     // Tonal field changed: previous resolved notes/colors are no longer valid.
-    this.resolvedStates.clear();
-    this.lastMoveTimestamps.clear();
+    this.clearLiveTouchState();
 
     this.scaleNotes = this.notesFor(field);
   }
@@ -643,16 +720,16 @@ export class AudioEngine {
     const list = fields.slice(0, ZONES.MAX);
     if (list.length < 2) {
       this.scaleSets = [];
-      this.touchScaleZone.clear();
+      [...this.touchScaleZone.keys()]
+        .filter((id) => !this.pinned.has(id))
+        .forEach((id) => this.touchScaleZone.delete(id));
       return;
     }
-    this.stopAllSound();
+    this.stopLiveSound();
     this.zones = [this.zones[0] ?? this.timbre];
     this.timbre = this.zones[0];
     this.scaleSets = list.map((field) => ({ field, notes: this.notesFor(field) }));
-    this.touchScaleZone.clear();
-    this.resolvedStates.clear();
-    this.lastMoveTimestamps.clear();
+    this.clearLiveTouchState();
     this.tonalField = this.scaleSets[0].field;
     this.scaleNotes = this.scaleSets[0].notes;
   }
@@ -677,7 +754,7 @@ export class AudioEngine {
   setZones(timbres: Timbre[]): void {
     const unique = timbres.filter((t, i) => timbres.indexOf(t) === i).slice(0, ZONES.MAX);
     if (unique.length === 0) return;
-    this.stopAllSound();
+    this.stopLiveSound();
     if (unique.length > 1) {
       // timbre zones take over: the first scale zone becomes the scale of the whole pad
       if (this.scaleSets.length > 1) {
@@ -685,7 +762,7 @@ export class AudioEngine {
         this.scaleNotes = this.scaleSets[0].notes;
       }
       this.scaleSets = [];
-      this.touchScaleZone.clear();
+      this.clearLiveTouchState();
     }
     this.zones = unique;
     this.timbre = unique[0];
@@ -758,6 +835,10 @@ export class AudioEngine {
    * as it is at this moment (the bands move with the expression axis). Null if there is none.
    */
   getTouchBand(touchId: number): { start: number; end: number } | null {
+    return this.withSound(touchId, () => this.touchBandNow(touchId));
+  }
+
+  private touchBandNow(touchId: number): { start: number; end: number } | null {
     const voice = VoiceManager.getVoice(touchId);
     const state = this.resolvedStates.get(touchId);
     if (!voice || !state) return null;
@@ -878,9 +959,8 @@ export class AudioEngine {
    * glow, scale and saturation still need to evolve. Called from the hook RAF.
    */
   refreshResolvedStates(): void {
-    if (this.scaleNotes.length === 0 || !this.tonalField) return;
-
-    VoiceManager.getAllVoiceIds().forEach((id) => {
+    VoiceManager.getAllVoiceIds().forEach((id) => this.withSound(id, () => {
+      if (this.scaleNotes.length === 0 || !this.tonalField) return;
       const voice = VoiceManager.getVoice(id);
       if (voice && voice.isActive) {
         // velocity 0 means: no new movement this frame, allow restingDuration to grow.
@@ -892,7 +972,7 @@ export class AudioEngine {
           this.applyFlowBehaviors(voice);
         }
       }
-    });
+    }));
   }
 
   // ============================================================================
@@ -926,6 +1006,10 @@ export class AudioEngine {
   }
 
   async createVoice(touchId: number, x: number, y: number): Promise<Voice | null> {
+    return this.withSound(touchId, () => this.createVoiceNow(touchId, x, y));
+  }
+
+  private createVoiceNow(touchId: number, x: number, y: number): Voice | null {
     if (!this.audioContext || !this.masterGain) {
       console.error('[createVoice] missing context or masterGain');
       return null;
@@ -942,7 +1026,7 @@ export class AudioEngine {
 
     if (this.activePointers.has(touchId)) {
       this.tapStarts.delete(touchId); // a replaced voice is not a tap
-      this.releaseVoice(touchId);
+      this.releaseVoiceNow(touchId); // keeps the pinned sound for the new voice
     }
 
     this.activePointers.add(touchId);
@@ -1507,6 +1591,10 @@ export class AudioEngine {
   }
 
   updateVoice(touchId: number, x: number, y: number): void {
+    this.withSound(touchId, () => this.updateVoiceNow(touchId, x, y));
+  }
+
+  private updateVoiceNow(touchId: number, x: number, y: number): void {
     const voice = VoiceManager.getVoice(touchId);
     if (!voice || !voice.isActive || !this.audioContext) return;
 
@@ -1542,6 +1630,12 @@ export class AudioEngine {
 
   /** Ends a touch. A short, still tap leaves an echo; its pulses are returned. */
   releaseVoice(touchId: number): EchoPulse[] | null {
+    const echo = this.withSound(touchId, () => this.releaseVoiceNow(touchId));
+    this.pinned.delete(touchId);
+    return echo;
+  }
+
+  private releaseVoiceNow(touchId: number): EchoPulse[] | null {
     const voice = VoiceManager.getVoice(touchId);
     const start = this.tapStarts.get(touchId);
     this.tapStarts.delete(touchId);
@@ -1575,6 +1669,7 @@ export class AudioEngine {
 
     // With several touches, take the most recent one.
     const sounding = VoiceManager.getAllVoiceIds()
+      .filter((id) => !this.pinned.has(id)) // Hold takes the player's note, not a track's
       .map((id) => VoiceManager.getVoice(id))
       .filter((voice): voice is Voice => !!voice && voice.isActive)
       .sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -1644,6 +1739,7 @@ export class AudioEngine {
     this.resolvedStates.clear();
     this.lastMoveTimestamps.clear();
     this.touchScaleZone.clear();
+    this.pinned.clear();
     LoopManager.clearAllLoops();
     VoiceManager.removeAllVoices();
 
@@ -2064,6 +2160,10 @@ export class AudioEngine {
   }
 
   getVoiceColor(touchId: number): HSLColor | null {
+    return this.withSound(touchId, () => this.voiceColorNow(touchId));
+  }
+
+  private voiceColorNow(touchId: number): HSLColor | null {
     const voice = VoiceManager.getVoice(touchId);
     if (!voice || !voice.isActive) return null;
 
