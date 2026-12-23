@@ -216,4 +216,22 @@ describe('looper', () => {
     looper.undoEdit();
     expect(looper.getEvents()).toHaveLength(2);
   });
+
+  it('stacks up to four lines and drops the last one', () => {
+    const { looper, log, at } = setup();
+    looper.press(); at(2.55); looper.record('down', 1); at(2.75); looper.record('up', 1); at(3); looper.press();
+    at(4.06); // one bar of 2 s from 4.05
+    for (let n = 0; n < 4; n++) {
+      const start = 4.05 + 2 * (2 * n + 1); // armed in one pass, recorded in the next, then one pass of rest
+      looper.addLine();
+      at(start + 0.01); looper.record('down', 1); at(start + 0.2); looper.record('up', 1);
+      at(start + 2.01);
+    }
+    expect(looper.lineCount).toBe(4);
+    log.length = 0;
+    for (let t = 20.1; t < 24; t += 0.05) at(t);
+    expect(new Set(log.filter((l) => l.startsWith('down')).map((l) => l.slice(5, 6)))).toEqual(new Set(['1', '2', '3', '4']));
+    looper.removeLine();
+    expect(looper.lineCount).toBe(3);
+  });
 });

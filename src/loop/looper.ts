@@ -1,4 +1,4 @@
-// Two-line loop station: records gestures (not audio) and plays them back with the sound they had.
+// Four-line loop station: records gestures (not audio) and plays them back with the sound they had.
 import type { SoundContext } from '../audio/AudioEngine';
 
 /**
@@ -149,9 +149,9 @@ interface Line {
   sound: SoundContext;
 }
 
-export const MAX_LINES = 2;
+export const MAX_LINES = 4;
 
-/** Line 2 is recorded over the running loop: waiting for the loop to restart, or recording. */
+/** A new line is recorded over the running loop: waiting for the loop to restart, or recording. */
 export type Dub = 'off' | 'armed' | 'recording';
 
 interface Take {
@@ -182,7 +182,7 @@ export class Looper {
   private loopStart = 0;
   private length = 0;
   private bars = 0;
-  private cursors = [0, 0]; // next event of each line
+  private cursors = new Array<number>(MAX_LINES).fill(0); // next event of each line
   private held = new Set<number>(); // fingers being recorded
   private sounding = new Set<number>(); // loop voices now on
   onTempo: (bpm: number) => void = () => {};
@@ -202,7 +202,7 @@ export class Looper {
     if (!this.take) return index === 0 ? this.events : [];
     const line = this.take.lines[index];
     if (line) return this.playedEvents(line);
-    return index === 1 ? this.dubEvents : [];
+    return index === this.take.lines.length ? this.dubEvents : [];
   }
 
   // a line as it sounds: as played, or on the grid. The recording itself is never changed
@@ -359,7 +359,7 @@ export class Looper {
     });
   }
 
-  /** Arms line 2: it records one whole pass of the loop, starting when the loop restarts. */
+  /** Arms the next line: it records one whole pass of the loop, starting when the loop restarts. */
   addLine(): void {
     if (this.state !== 'playing' || this.dub !== 'off' || this.lineCount >= MAX_LINES || this.getRegion()) return;
     this.dubEvents = [];
@@ -368,15 +368,14 @@ export class Looper {
     this.dub = 'armed';
   }
 
-  /** Drops line 2, recorded or still being recorded. */
+  /** Drops the line being recorded or, if none, the last one recorded. The first stays. */
   removeLine(): void {
     if (!this.take) return;
     if (this.dub !== 'off') this.cancelDub();
     else if (this.take.lines.length > 1) {
-      this.silence(1);
-      this.take = { ...this.take, lines: this.take.lines.slice(0, 1) };
+      this.silence(this.take.lines.length - 1);
+      this.take = { ...this.take, lines: this.take.lines.slice(0, -1) };
       this.history = [];
-      this.cursors[1] = 0;
     }
   }
 
@@ -623,7 +622,7 @@ export class Looper {
     this.cleared = null;
     this.held.clear();
     this.loopStart = this.startAt + length;
-    this.cursors = [0, 0];
+    this.cursors.fill(0);
     this.state = 'playing';
     this.playUpTo(this.engine.now());
   }
@@ -638,7 +637,7 @@ export class Looper {
 
   private play(now: number): void {
     this.loopStart = now;
-    this.cursors = [0, 0];
+    this.cursors.fill(0);
     this.state = 'playing';
     this.playUpTo(now);
   }
@@ -651,7 +650,7 @@ export class Looper {
       this.loopStart = this.pending.at;
       this.region = this.pending.region;
       this.pending = null;
-      this.cursors = [0, 0];
+      this.cursors.fill(0);
     }
     let { length } = this.span();
     // after a long freeze (tab in the background) start over instead of firing everything at once
@@ -662,13 +661,13 @@ export class Looper {
       this.silence();
       this.cancelDub();
       this.loopStart = now;
-      this.cursors = [0, 0];
+      this.cursors.fill(0);
     }
     if (now - this.loopStart >= length) {
       this.dispatch(length);
       this.silence();
       this.loopStart += length;
-      this.cursors = [0, 0];
+      this.cursors.fill(0);
       this.turnDub(length);
     }
     this.dispatch(now - this.loopStart);
@@ -680,7 +679,7 @@ export class Looper {
     else if (this.dub === 'recording') {
       const events = this.closeLine(this.dubEvents, length);
       if (events && this.dubSound) {
-        this.take = { ...this.take!, lines: [this.take!.lines[0], { events, sound: this.dubSound }] };
+        this.take = { ...this.take!, lines: [...this.take!.lines, { events, sound: this.dubSound }] };
         this.history = [];
       }
       this.cancelDub();

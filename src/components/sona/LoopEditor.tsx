@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, Undo2, Check } from 'lucide-react';
 import { Looper, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
-import { LoopButton, useFrame } from './LoopPanel';
+import { LoopButton, lineColor, useFrame } from './LoopPanel';
 
 const button = 'flex items-center justify-center gap-2 px-3 min-h-11 rounded-lg border text-sm font-medium touch-manipulation disabled:opacity-40';
 const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)', color: 'hsl(220 10% 70%)' };
@@ -92,7 +92,7 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
     setDrag(null);
   };
 
-  const stroke = (index: number) => (index ? 'hsl(0 0% 85%)' : `hsl(${color.h} ${color.s}% ${color.l}%)`);
+  const stroke = (index: number) => lineColor(index, `hsl(${color.h} ${color.s}% ${color.l}%)`);
   const box = area.current?.getBoundingClientRect();
   // while pulling a stroke, show it already pulled
   const pulled = shape && drag?.moved && box ? paths(line, looper.bent(line, drag.id, drag.time, rise(drag.dy)))[0]?.[1] : undefined;
@@ -102,7 +102,7 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <LoopButton looper={looper} onPress={onPress} />
-        {looper.lineCount > 1 && [0, 1].map((i) => (
+        {looper.lineCount > 1 && Array.from({ length: looper.lineCount }, (_, i) => (
           <button key={i} type="button" className={button} aria-pressed={line === i}
             style={line === i ? { ...plain, borderColor: stroke(i), color: stroke(i) } : plain}
             onClick={() => { setLine(i); setSelected(null); }}>
@@ -140,9 +140,10 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="100" vectorEffect="non-scaling-stroke"
             stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
         ))}
-        {looper.lineCount > 1 && paths(1 - line).map(([id, d]) => (
-          <path key={`other-${id}`} d={d} fill="none" stroke={stroke(1 - line)} strokeOpacity="0.2" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        ))}
+        {Array.from({ length: looper.lineCount }, (_, other) => other).filter((other) => other !== line).map((other) =>
+          paths(other).map(([id, d]) => (
+            <path key={`${other}-${id}`} d={d} fill="none" stroke={stroke(other)} strokeOpacity="0.2" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          )))}
         {paths(line).map(([id, original]) => {
           const d = pulled && drag?.id === id ? pulled : original;
           const moving = !shape && drag?.id === id && box ? `translate(${(drag.dx / box.width) * 100} ${(drag.dy / box.height) * 100})` : undefined;
