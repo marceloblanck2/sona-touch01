@@ -39,7 +39,7 @@ interface ControlPanelProps {
 
 // 'current' (Atual) is still in the engine but not offered for now
 export const TIMBRE_ORDER = ['pure', 'light', 'heavy', 'perc'] as const;
-export const TIMBRE_LABELS = { pure: 'Pure', light: 'Light', heavy: 'Heavy', perc: 'Percussive' } as const;
+export const TIMBRE_LABELS = { pure: 'Air', light: 'Metal', heavy: 'Velvet', perc: 'Hit' } as const;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));

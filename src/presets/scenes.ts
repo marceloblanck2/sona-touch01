@@ -74,7 +74,7 @@ export const SCENES: Scene[] = [
   {
     id: 'pulse',
     name: 'Pulse',
-    blurb: 'Percussive, free play',
+    blurb: 'Hits, free play',
     mode: 'free',
     timbres: ['perc'],
     color: { h: 340, s: 80, l: 58 },
@@ -96,7 +96,7 @@ export const SCENES: Scene[] = [
   {
     id: 'two-hands',
     name: 'Two Hands',
-    blurb: 'Percussive on the left, light on the right',
+    blurb: 'Hit on the left, Metal on the right',
     mode: 'free',
     timbres: ['perc', 'light'],
     color: { h: 120, s: 60, l: 52 },
@@ -133,11 +133,11 @@ export const SCENES: Scene[] = [
 ];
 
 const TIMBRE_LABELS: Record<Timbre, string> = {
-  pure: 'Pure',
+  pure: 'Air',
   current: 'Current',
-  light: 'Light',
-  heavy: 'Heavy',
-  perc: 'Percussive',
+  light: 'Metal',
+  heavy: 'Velvet',
+  perc: 'Hit',
 };
 
 const scaleLabel = (key: string) => SCALE_CHOICES.find((c) => c.key === key)?.label ?? key;
