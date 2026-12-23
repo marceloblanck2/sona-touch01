@@ -20,7 +20,7 @@ export const METERS: Meter[] = [
   { name: '6/8', clicks: 6, accents: [0, 3], perBeat: 3, clicksPerQuarter: 2 }, // 3+3
   { name: '7/4', clicks: 7, accents: [0, 4], perBeat: 1, clicksPerQuarter: 1 }, // 4+3
 ];
-export const MAX_BARS = 4;
+export const MAX_BARS = 8;
 export const BPM = { MIN: 50, MAX: 180, DEFAULT: 90, STEP: 5 };
 const EARLY = 0.15; // a touch this close before the first beat still counts
 const LATE_OK = 0.15; // OK pressed just after a bar line closes on that line

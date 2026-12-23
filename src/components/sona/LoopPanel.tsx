@@ -198,7 +198,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
       </div>
       ))}
       <p className="text-xs text-muted-foreground">
-        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.
+        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (8 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.
       </p>
     </div>
   );

@@ -110,15 +110,15 @@ describe('looper', () => {
     expect(log).toEqual(['down 1001', 'up 1001', 'down 1001', 'up 1001']);
   });
 
-  it('stops by itself after 4 bars and lifts a finger still down', () => {
+  it('stops by itself after 8 bars and lifts a finger still down', () => {
     const { looper, log, at } = setup();
     looper.press();
     at(3); looper.record('down', 1, 0.5, 0.5);
-    at(10.06);
+    at(18.06);
     expect(looper.state).toBe('playing');
-    expect(looper.getBars()).toBe(4);
+    expect(looper.getBars()).toBe(8);
     expect(looper.getEvents().at(-1)!.type).toBe('up');
-    at(11.1); looper.press();
+    at(19.1); looper.press();
     expect(looper.state).toBe('stopped');
     expect(log.at(-1)).toBe('up 1001');
   });
