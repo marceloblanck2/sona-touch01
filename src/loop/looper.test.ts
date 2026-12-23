@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Looper, LoopEngine } from './looper';
+import { Looper, LoopEngine, quantize } from './looper';
 
 function setup() {
   const log: string[] = [];
@@ -20,6 +20,25 @@ function setup() {
 }
 
 describe('looper', () => {
+  it('quantizes the start of each stroke and keeps its length', () => {
+    const out = quantize([
+      { t: 0.62, type: 'down', id: 1, x: 0, y: 0 },
+      { t: 0.92, type: 'up', id: 1, x: 0, y: 0 },
+      { t: 1.9, type: 'down', id: 1, x: 0, y: 0 },
+      { t: 1.95, type: 'up', id: 1, x: 0, y: 0 },
+    ], 0.5, 2);
+    expect(out.map((e) => [e.type, +e.t.toFixed(2)])).toEqual([['down', 0], ['up', 0.05], ['down', 0.5], ['up', 0.8]]);
+  });
+
+  it('plays on the grid when Quantize is on, and as played when off again', () => {
+    const { looper, at } = setup();
+    looper.press(); at(2.66); looper.record('down', 1, 0.5, 0.5); at(2.8); looper.record('up', 1); looper.press(); at(4.1);
+    looper.cycleGrid();
+    expect(looper.getEvents()[0].t).toBeCloseTo(0.5);
+    looper.cycleGrid(); looper.cycleGrid(); looper.cycleGrid();
+    expect(looper.getEvents()[0].t).toBeCloseTo(0.61);
+  });
+
   it('takes the tempo from TAP, and a long pause starts a new count', () => {
     const { looper } = setup();
     [0, 0.6, 1.2, 1.8].forEach((t) => looper.tap(t));

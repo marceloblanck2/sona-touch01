@@ -30,6 +30,33 @@ export interface LoopEngine {
   playClick(time: number, accent: boolean): () => void;
 }
 
+/** Grid choices, in parts of a beat: off, quarter, eighth and sixteenth notes. */
+export const GRIDS = [0, 1, 2, 4] as const;
+export type Grid = (typeof GRIDS)[number];
+
+/**
+ * Moves the start of each stroke to the nearest line of the grid. The whole stroke moves with it,
+ * so the gesture and its duration stay as played. Each stroke gets its own id.
+ */
+export function quantize(events: LoopEvent[], step: number, length: number): LoopEvent[] {
+  if (!step) return events;
+  const open = new Map<number, { id: number; shift: number }>();
+  let strokes = 0;
+  const moved: LoopEvent[] = [];
+  events.forEach((e) => {
+    if (e.type === 'down') {
+      let start = Math.round(e.t / step) * step;
+      if (start >= length - 1e-6) start = 0; // rounded past the end: that is the first beat
+      open.set(e.id, { id: ++strokes, shift: start - e.t });
+    }
+    const stroke = open.get(e.id);
+    if (!stroke) return;
+    moved.push({ ...e, id: stroke.id, t: Math.max(0, Math.min(length, e.t + stroke.shift)) });
+    if (e.type === 'up') open.delete(e.id);
+  });
+  return moved.sort((a, b) => a.t - b.t);
+}
+
 interface Take {
   events: LoopEvent[];
   length: number;
@@ -40,7 +67,9 @@ interface Take {
 export class Looper {
   state: LoopState = 'empty';
   bpm = BPM.DEFAULT;
+  grid: Grid = 0;
   private events: LoopEvent[] = [];
+  private cache: { take: Take; grid: Grid; events: LoopEvent[] } | null = null;
   private sound: SoundContext | null = null;
   private take: Take | null = null;
   private cleared: Take | null = null;
@@ -59,7 +88,28 @@ export class Looper {
   get beat(): number { return 60 / this.bpm; }
   private get bar(): number { return this.beat * BEATS_PER_BAR; }
   get canUndo(): boolean { return this.state === 'empty' && !!this.cleared; }
-  getEvents(): LoopEvent[] { return this.take ? this.take.events : this.events; }
+  getEvents(): LoopEvent[] { return this.take ? this.playedEvents() : this.events; }
+
+  // the take as it sounds: as played, or on the grid. The recording itself is never changed
+  private playedEvents(): LoopEvent[] {
+    const take = this.take!;
+    if (this.cache?.take !== take || this.cache.grid !== this.grid) {
+      const step = this.grid ? take.length / (take.bars * BEATS_PER_BAR) / this.grid : 0;
+      this.cache = { take, grid: this.grid, events: quantize(take.events, step, take.length) };
+    }
+    return this.cache.events;
+  }
+
+  /** Next grid choice. It works while the loop plays, from the next stroke on. */
+  cycleGrid(): void {
+    this.grid = GRIDS[(GRIDS.indexOf(this.grid) + 1) % GRIDS.length];
+    if (this.state !== 'playing') return;
+    this.silence();
+    const position = this.engine.now() - this.loopStart;
+    const events = this.playedEvents();
+    const next = events.findIndex((e) => e.t > position);
+    this.cursor = next === -1 ? events.length : next;
+  }
   getBars(): number { return this.take ? this.take.bars : MAX_BARS; }
 
   setBpm(bpm: number): void {
@@ -229,7 +279,8 @@ export class Looper {
   }
 
   private dispatch(upTo: number): void {
-    const { events, sound } = this.take!;
+    const events = this.playedEvents();
+    const { sound } = this.take!;
     while (this.cursor < events.length && events[this.cursor].t <= upTo) {
       const e = events[this.cursor++];
       const id = VOICE_BASE + e.id;

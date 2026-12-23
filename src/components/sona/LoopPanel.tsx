@@ -16,6 +16,8 @@ export function useFrame() {
   }, []);
 }
 
+const GRID_LABELS = { 0: 'Off', 1: '1/4', 2: '1/8', 4: '1/16' } as const;
+
 const box = 'flex items-center justify-center gap-2 px-3 min-h-11 rounded-lg border text-sm font-medium touch-manipulation disabled:opacity-40';
 const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)', color: 'hsl(220 10% 70%)' };
 
@@ -77,6 +79,10 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         <LoopButton looper={looper} onPress={onPress} />
         <button type="button" className={box} style={plain} disabled={empty} onClick={() => looper.clear()}>
           <Trash2 size={14} /> Clear
+        </button>
+        <button type="button" className={box} aria-pressed={looper.grid !== 0} onClick={() => looper.cycleGrid()}
+          style={looper.grid ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}>
+          Quantize {GRID_LABELS[looper.grid]}
         </button>
         {looper.canUndo && (
           <button type="button" className={box} style={plain} onClick={() => looper.undo()}>
