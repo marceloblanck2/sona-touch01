@@ -15,7 +15,7 @@ import { sceneMatches, type Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields, buildScaleZoneFieldsFromKeys } from '../../audio/scales/MUSICAL_PRESETS';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
@@ -294,16 +294,17 @@ export const SonaPad: React.FC = () => {
                 e.stopPropagation();
                 setIsFullscreen(false);
               }}
-              className="flex items-center gap-1 px-3 py-2 rounded-md border text-[11px]"
+              className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg border text-sm font-medium touch-manipulation"
               style={{
                 color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
                 background: 'hsl(220 15% 12% / 0.9)',
               }}
-              title="Exit fullscreen"
+              title="Back to controls"
+              aria-label="Back to controls"
             >
-              <Minimize2 size={14} />
-              <span>Exit</span>
+              <SlidersHorizontal size={14} />
+              <span>Controls</span>
             </button>
             <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
             <StopButton
