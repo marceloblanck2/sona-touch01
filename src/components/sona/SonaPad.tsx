@@ -10,6 +10,8 @@ const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { StopButton } from './StopButton';
+import { LoopButton, LoopPanel } from './LoopPanel';
+import { Looper } from '../../loop/looper';
 import { ScenePanel } from './ScenePanel';
 import { sceneMatches, type Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
@@ -89,6 +91,41 @@ export const SonaPad: React.FC = () => {
     getResolvedState,
   } = useAudioEngine();
 
+  // Compose mode: a loop of recorded gestures
+  const [composing, setComposing] = useState(false);
+  const [looper] = useState(() => new Looper(audioEngine));
+  useEffect(() => {
+    const timer = setInterval(() => looper.tick(), 15);
+    return () => {
+      clearInterval(timer);
+      looper.stop();
+    };
+  }, [looper]);
+
+  const pressLoop = useCallback(() => {
+    initialize(); // the first tap may be this button: audio has to start here (iOS)
+    audioEngine.ensureResumed();
+    looper.press();
+  }, [initialize, looper]);
+
+  const padTouchStart = useCallback((id: number, x: number, y: number) => {
+    handleTouchStart(id, x, y);
+    looper.record('down', id, x, y);
+  }, [handleTouchStart, looper]);
+  const padTouchMove = useCallback((id: number, x: number, y: number) => {
+    handleTouchMove(id, x, y);
+    looper.record('move', id, x, y);
+  }, [handleTouchMove, looper]);
+  const padTouchEnd = useCallback((id: number) => {
+    looper.record('up', id);
+    return handleTouchEnd(id);
+  }, [handleTouchEnd, looper]);
+
+  const stopEverything = useCallback(() => {
+    looper.stop();
+    stopAllSound();
+  }, [looper, stopAllSound]);
+
   useEffect(() => {
     applySettings({
       mappingX: 'pan',
@@ -112,7 +149,7 @@ export const SonaPad: React.FC = () => {
     if (trailDuration > 0) audioEngine.setReverbSize(AudioEngine.reverbSizeForTrail(trailDuration));
   }, [trailDuration]);
 
-  // Space bar locks and releases the note
+  // Space bar: the loop button in Compose, otherwise locks and releases the note
   useEffect(() => {
     const isSpaceOutsideFields = (e: KeyboardEvent) =>
       e.code === 'Space' &&
@@ -121,7 +158,9 @@ export const SonaPad: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isSpaceOutsideFields(e)) return;
       e.preventDefault(); // no page scroll, no click on a focused button
-      if (!e.repeat) toggleNoteLock();
+      if (e.repeat) return;
+      if (composing) pressLoop();
+      else toggleNoteLock();
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (isSpaceOutsideFields(e)) e.preventDefault();
@@ -133,7 +172,7 @@ export const SonaPad: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [toggleNoteLock]);
+  }, [toggleNoteLock, composing, pressLoop]);
 
   const handleLoadPreset = useCallback((preset: Preset) => {
     // Presets are looks (color, size, trail). They no longer touch the mapping,
@@ -272,9 +311,9 @@ export const SonaPad: React.FC = () => {
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
             zones={zoneLabels}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+            onTouchStart={padTouchStart}
+            onTouchMove={padTouchMove}
+            onTouchEnd={padTouchEnd}
             onInteractionStart={initialize}
             isFullscreen={true}
             onAdjustGlow={handleAdjustGlow}
@@ -306,9 +345,11 @@ export const SonaPad: React.FC = () => {
               <SlidersHorizontal size={14} />
               <span>Controls</span>
             </button>
-            <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
+            {composing
+              ? <LoopButton looper={looper} onPress={pressLoop} />
+              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />}
             <StopButton
-              onStop={stopAllSound}
+              onStop={stopEverything}
               color={color}
               activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
             />
@@ -336,6 +377,23 @@ export const SonaPad: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
+            <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
+              {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={composing === value}
+                  onClick={() => {
+                    if (!value) looper.stop(); // leaving Compose: the loop is kept, but silent
+                    setComposing(value);
+                  }}
+                  className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
             <div
               className="sona-panel p-4 relative"
               style={{
@@ -369,9 +427,9 @@ export const SonaPad: React.FC = () => {
                 noteMarkers={noteMarkers}
                 frequencyAxis={frequencyAxis}
                 zones={zoneLabels}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                onTouchStart={padTouchStart}
+                onTouchMove={padTouchMove}
+                onTouchEnd={padTouchEnd}
                 onInteractionStart={initialize}
                 onAdjustGlow={handleAdjustGlow}
                 onAdjustTrail={handleAdjustTrail}
@@ -379,11 +437,13 @@ export const SonaPad: React.FC = () => {
               />
             </div>
 
+            {composing && <LoopPanel looper={looper} onPress={pressLoop} color={color} />}
+
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className="flex items-center justify-between gap-4 px-1">
               <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
               <StopButton
-                onStop={stopAllSound}
+                onStop={stopEverything}
                 color={color}
                 activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
               />

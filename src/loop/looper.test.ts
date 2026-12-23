@@ -1,0 +1,63 @@
+import { describe, it, expect } from 'vitest';
+import { Looper, LoopEngine } from './looper';
+
+function setup() {
+  const log: string[] = [];
+  const clock = { t: 0 };
+  const engine: LoopEngine = {
+    now: () => clock.t,
+    captureSound: () => ({}) as never,
+    pinSound: () => {},
+    createVoice: (id) => log.push(`down ${id}`),
+    updateVoice: (id) => log.push(`move ${id}`),
+    releaseVoice: (id) => log.push(`up ${id}`),
+    playClick: () => () => {},
+  };
+  const looper = new Looper(engine);
+  looper.setBpm(120); // a bar is 2 s, the first beat comes at 2.05
+  const at = (t: number) => { clock.t = t; looper.tick(); };
+  return { looper, log, at };
+}
+
+describe('looper', () => {
+  it('counts in, closes on the bar after OK and repeats', () => {
+    const { looper, log, at } = setup();
+    looper.press();
+    expect(looper.state).toBe('countIn');
+    at(2.05);
+    at(2.5); looper.record('down', 1, 0.5, 0.5);
+    at(3.0); looper.record('up', 1);
+    looper.press();
+    expect(looper.state).toBe('closing');
+    at(4.06);
+    expect(looper.state).toBe('playing');
+    expect(looper.getBars()).toBe(1);
+    at(4.6); at(5.1); at(6.6); at(7.1);
+    expect(log).toEqual(['down 1001', 'up 1001', 'down 1001', 'up 1001']);
+  });
+
+  it('stops by itself after 4 bars and lifts a finger still down', () => {
+    const { looper, log, at } = setup();
+    looper.press();
+    at(3); looper.record('down', 1, 0.5, 0.5);
+    at(10.06);
+    expect(looper.state).toBe('playing');
+    expect(looper.getBars()).toBe(4);
+    expect(looper.getEvents().at(-1)!.type).toBe('up');
+    at(11.1); looper.press();
+    expect(looper.state).toBe('stopped');
+    expect(log.at(-1)).toBe('up 1001');
+  });
+
+  it('keeps nothing without a touch, and Undo brings a cleared line back', () => {
+    const { looper, at } = setup();
+    looper.press(); at(3); looper.press(); at(4.1);
+    expect(looper.state).toBe('empty');
+    looper.press(); at(6.5); looper.record('down', 1, 0.2, 0.2); looper.press(); at(8.2);
+    looper.clear();
+    expect(looper.getEvents()).toHaveLength(0);
+    looper.undo();
+    expect(looper.state).toBe('stopped');
+    expect(looper.getEvents().length).toBeGreaterThan(0);
+  });
+});

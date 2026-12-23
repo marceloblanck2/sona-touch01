@@ -1,0 +1,245 @@
+// One-line loop station: records gestures (not audio) and plays them back with the sound they had.
+import type { SoundContext } from '../audio/AudioEngine';
+
+export const BEATS_PER_BAR = 4;
+export const MAX_BARS = 4;
+export const BPM = { MIN: 50, MAX: 180, DEFAULT: 90, STEP: 5 };
+const EARLY = 0.15; // a touch this close before the first beat still counts
+const LATE_OK = 0.15; // OK pressed just after a bar line closes on that line
+const VOICE_BASE = 1000; // loop voices never share an id with a finger
+
+export type LoopState = 'empty' | 'countIn' | 'recording' | 'closing' | 'playing' | 'stopped';
+
+export interface LoopEvent {
+  t: number; // seconds from the start of the loop
+  type: 'down' | 'move' | 'up';
+  id: number;
+  x: number;
+  y: number;
+}
+
+export interface LoopEngine {
+  now(): number;
+  captureSound(): SoundContext;
+  pinSound(id: number, sound: SoundContext): void;
+  createVoice(id: number, x: number, y: number): unknown;
+  updateVoice(id: number, x: number, y: number): void;
+  releaseVoice(id: number): unknown;
+  playClick(time: number, accent: boolean): () => void;
+}
+
+interface Take {
+  events: LoopEvent[];
+  length: number;
+  bars: number;
+  sound: SoundContext;
+}
+
+export class Looper {
+  state: LoopState = 'empty';
+  bpm = BPM.DEFAULT;
+  private events: LoopEvent[] = [];
+  private sound: SoundContext | null = null;
+  private take: Take | null = null;
+  private cleared: Take | null = null;
+  private startAt = 0; // first beat of the recording
+  private loopStart = 0;
+  private length = 0;
+  private bars = 0;
+  private cursor = 0;
+  private held = new Set<number>(); // fingers being recorded
+  private sounding = new Set<number>(); // loop voices now on
+  private clicks: Array<() => void> = [];
+
+  constructor(private engine: LoopEngine) {}
+
+  get beat(): number { return 60 / this.bpm; }
+  private get bar(): number { return this.beat * BEATS_PER_BAR; }
+  get canUndo(): boolean { return this.state === 'empty' && !!this.cleared; }
+  getEvents(): LoopEvent[] { return this.take ? this.take.events : this.events; }
+  getBars(): number { return this.take ? this.take.bars : MAX_BARS; }
+
+  setBpm(bpm: number): void {
+    if (this.state !== 'empty') return; // the tempo is fixed once something is recorded
+    this.bpm = Math.max(BPM.MIN, Math.min(BPM.MAX, bpm));
+  }
+
+  /** The one button: record, OK, stop, play. */
+  press(): void {
+    const now = this.engine.now();
+    if (this.state === 'empty') this.startCountIn(now);
+    else if (this.state === 'countIn') this.abort();
+    else if (this.state === 'recording') this.close(now);
+    else if (this.state === 'playing') this.stop();
+    else if (this.state === 'stopped') this.play(now);
+  }
+
+  record(type: LoopEvent['type'], id: number, x = 0, y = 0): void {
+    if (this.state !== 'recording' && this.state !== 'closing' && this.state !== 'countIn') return;
+    const now = this.engine.now();
+    if (now < this.startAt - EARLY) return;
+    if (type === 'down') {
+      this.held.add(id);
+      this.sound ??= this.engine.captureSound();
+    } else if (!this.held.has(id)) return;
+    const last = this.events.filter((e) => e.id === id).pop();
+    const at = type === 'up' && last ? { x: last.x, y: last.y } : { x, y };
+    this.events.push({ t: Math.max(0, now - this.startAt), type, id, ...at });
+    if (type === 'up') this.held.delete(id);
+  }
+
+  /** To be called often (every few milliseconds) while the state is not empty or stopped. */
+  tick(): void {
+    const now = this.engine.now();
+    if (this.state === 'countIn' && now >= this.startAt) this.state = 'recording';
+    if (this.state === 'recording' && now >= this.startAt + MAX_BARS * this.bar) {
+      this.bars = MAX_BARS;
+      this.finish();
+    }
+    if (this.state === 'closing' && now >= this.startAt + this.length) this.finish();
+    if (this.state === 'playing') this.playUpTo(now);
+  }
+
+  /** Where we are: beat of the count-in, and position in the loop from 0 to 1. */
+  progress(): { countBeat: number; position: number } {
+    const now = this.engine.now();
+    const countBeat = this.state === 'countIn'
+      ? Math.max(1, BEATS_PER_BAR - Math.floor((this.startAt - now - 1e-6) / this.beat))
+      : 0;
+    let position = 0;
+    if (this.state === 'recording' || this.state === 'closing') {
+      position = (now - this.startAt) / (this.getBars() * this.bar);
+    } else if (this.state === 'playing' && this.take) {
+      position = (now - this.loopStart) / this.take.length;
+    }
+    return { countBeat, position: Math.max(0, Math.min(1, position)) };
+  }
+
+  stop(): void {
+    if (this.state === 'countIn' || this.state === 'recording' || this.state === 'closing') this.abort();
+    else if (this.state === 'playing') {
+      this.silence();
+      this.state = 'stopped';
+    }
+  }
+
+  clear(): void {
+    this.silence();
+    this.cancelClicks();
+    this.cleared = this.take ?? this.cleared;
+    this.take = null;
+    this.events = [];
+    this.held.clear();
+    this.sound = null;
+    this.state = 'empty';
+  }
+
+  undo(): void {
+    if (!this.canUndo) return;
+    this.take = this.cleared;
+    this.cleared = null;
+    this.bpm = Math.round((60 * BEATS_PER_BAR * this.take!.bars) / this.take!.length);
+    this.state = 'stopped';
+  }
+
+  private startCountIn(now: number): void {
+    this.events = [];
+    this.held.clear();
+    this.sound = null;
+    this.startAt = now + 0.05 + this.bar;
+    for (let i = -BEATS_PER_BAR; i < MAX_BARS * BEATS_PER_BAR; i++) {
+      this.clicks.push(this.engine.playClick(this.startAt + i * this.beat, (i + BEATS_PER_BAR) % BEATS_PER_BAR === 0));
+    }
+    this.state = 'countIn';
+  }
+
+  private close(now: number): void {
+    this.bars = Math.max(1, Math.min(MAX_BARS, Math.ceil((now - this.startAt - LATE_OK) / this.bar)));
+    this.length = this.bars * this.bar;
+    if (now >= this.startAt + this.length) this.finish();
+    else this.state = 'closing'; // plays on to the end of the bar
+  }
+
+  private finish(): void {
+    const length = this.bars * this.bar;
+    this.cancelClicks();
+    const events = this.events.filter((e) => e.t < length);
+    // a finger still down at the end is lifted there
+    const open = new Map<number, LoopEvent>();
+    events.forEach((e) => (e.type === 'up' ? open.delete(e.id) : open.set(e.id, e)));
+    open.forEach((e) => events.push({ ...e, t: length, type: 'up' }));
+    if (!events.some((e) => e.type === 'down') || !this.sound) {
+      this.events = [];
+      this.state = 'empty';
+      return;
+    }
+    this.take = { events, length, bars: this.bars, sound: this.sound };
+    this.cleared = null;
+    this.held.clear();
+    this.loopStart = this.startAt + length;
+    this.cursor = 0;
+    this.state = 'playing';
+    this.playUpTo(this.engine.now());
+  }
+
+  private abort(): void {
+    this.cancelClicks();
+    this.events = [];
+    this.held.clear();
+    this.sound = null;
+    this.state = 'empty';
+  }
+
+  private play(now: number): void {
+    this.loopStart = now;
+    this.cursor = 0;
+    this.state = 'playing';
+    this.playUpTo(now);
+  }
+
+  private playUpTo(now: number): void {
+    const take = this.take!;
+    // after a long freeze (tab in the background) start over instead of firing everything at once
+    if (now - this.loopStart > take.length * 2) {
+      this.silence();
+      this.loopStart = now;
+      this.cursor = 0;
+    }
+    if (now - this.loopStart >= take.length) {
+      this.dispatch(take.length);
+      this.silence();
+      this.loopStart += take.length;
+      this.cursor = 0;
+    }
+    this.dispatch(now - this.loopStart);
+  }
+
+  private dispatch(upTo: number): void {
+    const { events, sound } = this.take!;
+    while (this.cursor < events.length && events[this.cursor].t <= upTo) {
+      const e = events[this.cursor++];
+      const id = VOICE_BASE + e.id;
+      if (e.type === 'down') {
+        this.engine.pinSound(id, sound);
+        this.engine.createVoice(id, e.x, e.y);
+        this.sounding.add(id);
+      } else if (this.sounding.has(id)) {
+        if (e.type === 'move') this.engine.updateVoice(id, e.x, e.y);
+        else {
+          this.engine.releaseVoice(id);
+          this.sounding.delete(id);
+        }
+      }
+    }
+  }
+
+  private silence(): void {
+    this.sounding.forEach((id) => this.engine.releaseVoice(id));
+    this.sounding.clear();
+  }
+
+  private cancelClicks(): void {
+    this.clicks.forEach((cancel) => cancel());
+    this.clicks = [];
+  }
+}
