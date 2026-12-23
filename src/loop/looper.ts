@@ -57,6 +57,25 @@ export function quantize(events: LoopEvent[], step: number, length: number): Loo
   return moved.sort((a, b) => a.t - b.t);
 }
 
+/** Bars that repeat, first and last included, counted from 0. */
+export interface Region {
+  from: number;
+  to: number;
+}
+
+/** The strokes that start inside [start, start + length), moved to begin at 0 and ended by the end. */
+export function cut(events: LoopEvent[], start: number, length: number): LoopEvent[] {
+  const inside = new Set<number>();
+  const out: LoopEvent[] = [];
+  events.forEach((e) => {
+    if (e.type === 'down' && e.t >= start - 1e-6 && e.t < start + length - 1e-6) inside.add(e.id);
+    if (!inside.has(e.id)) return;
+    out.push({ ...e, t: Math.max(0, Math.min(length, e.t - start)) });
+    if (e.type === 'up') inside.delete(e.id);
+  });
+  return out;
+}
+
 interface Take {
   events: LoopEvent[];
   length: number;
@@ -68,6 +87,9 @@ export class Looper {
   state: LoopState = 'empty';
   bpm = BPM.DEFAULT;
   grid: Grid = 0;
+  private region: Region | null = null; // null = the whole loop
+  private pending: { region: Region | null; at: number } | null = null; // waits for the bar line
+  private segment: { from: LoopEvent[]; key: string; events: LoopEvent[] } | null = null;
   private events: LoopEvent[] = [];
   private cache: { take: Take; grid: Grid; events: LoopEvent[] } | null = null;
   private sound: SoundContext | null = null;
@@ -100,13 +122,60 @@ export class Looper {
     return this.cache.events;
   }
 
+  /** The bars chosen (also while they wait for the bar line), or null for the whole loop. */
+  getRegion(): Region | null {
+    return this.pending ? this.pending.region : this.region;
+  }
+
+  /**
+   * Touching a bar number: from the whole loop, only that bar; a second bar makes a range from the
+   * first to it; touching the only chosen bar, or passing null, goes back to the whole loop.
+   */
+  selectBar(bar: number | null): void {
+    if (!this.take || (this.state !== 'playing' && this.state !== 'stopped')) return;
+    const current = this.getRegion();
+    let next: Region | null;
+    if (bar === null) next = null;
+    else if (!current || current.from !== current.to) next = { from: bar, to: bar };
+    else if (current.from === bar) next = null;
+    else next = { from: Math.min(current.from, bar), to: Math.max(current.from, bar) };
+    if (next && next.from === 0 && next.to === this.take.bars - 1) next = null;
+
+    if (this.state === 'stopped') {
+      this.region = next;
+      return;
+    }
+    // while playing, the change waits for the next bar line, so the beat is not broken
+    const barLength = this.take.length / this.take.bars;
+    const passed = Math.max(0, this.engine.now() - this.loopStart);
+    this.pending = { region: next, at: this.loopStart + (Math.floor(passed / barLength) + 1) * barLength };
+  }
+
+  // where the chosen bars start inside the take, and how long they are
+  private span(): { start: number; length: number } {
+    const take = this.take!;
+    const barLength = take.length / take.bars;
+    const { from, to } = this.region ?? { from: 0, to: take.bars - 1 };
+    return { start: from * barLength, length: (to - from + 1) * barLength };
+  }
+
+  private segmentEvents(): LoopEvent[] {
+    const all = this.playedEvents();
+    const { start, length } = this.span();
+    const key = `${start}:${length}`;
+    if (this.segment?.from !== all || this.segment.key !== key) {
+      this.segment = { from: all, key, events: this.region ? cut(all, start, length) : all };
+    }
+    return this.segment.events;
+  }
+
   /** Next grid choice. It works while the loop plays, from the next stroke on. */
   cycleGrid(): void {
     this.grid = GRIDS[(GRIDS.indexOf(this.grid) + 1) % GRIDS.length];
     if (this.state !== 'playing') return;
     this.silence();
     const position = this.engine.now() - this.loopStart;
-    const events = this.playedEvents();
+    const events = this.segmentEvents();
     const next = events.findIndex((e) => e.t > position);
     this.cursor = next === -1 ? events.length : next;
   }
@@ -174,7 +243,7 @@ export class Looper {
     if (this.state === 'recording' || this.state === 'closing') {
       position = (now - this.startAt) / (this.getBars() * this.bar);
     } else if (this.state === 'playing' && this.take) {
-      position = (now - this.loopStart) / this.take.length;
+      position = (this.span().start + now - this.loopStart) / this.take.length;
     }
     return { countBeat, position: Math.max(0, Math.min(1, position)) };
   }
@@ -183,6 +252,8 @@ export class Looper {
     if (this.state === 'countIn' || this.state === 'recording' || this.state === 'closing') this.abort();
     else if (this.state === 'playing') {
       this.silence();
+      if (this.pending) this.region = this.pending.region;
+      this.pending = null;
       this.state = 'stopped';
     }
   }
@@ -192,6 +263,8 @@ export class Looper {
     this.cancelClicks();
     this.cleared = this.take ?? this.cleared;
     this.take = null;
+    this.region = null;
+    this.pending = null;
     this.events = [];
     this.held.clear();
     this.sound = null;
@@ -263,23 +336,35 @@ export class Looper {
 
   private playUpTo(now: number): void {
     const take = this.take!;
+    if (this.pending && now >= this.pending.at) {
+      this.dispatch(this.pending.at - this.loopStart - 1e-6);
+      this.silence();
+      this.loopStart = this.pending.at;
+      this.region = this.pending.region;
+      this.pending = null;
+      this.cursor = 0;
+    }
+    let { length } = this.span();
     // after a long freeze (tab in the background) start over instead of firing everything at once
     if (now - this.loopStart > take.length * 2) {
+      if (this.pending) this.region = this.pending.region;
+      this.pending = null;
+      ({ length } = this.span());
       this.silence();
       this.loopStart = now;
       this.cursor = 0;
     }
-    if (now - this.loopStart >= take.length) {
-      this.dispatch(take.length);
+    if (now - this.loopStart >= length) {
+      this.dispatch(length);
       this.silence();
-      this.loopStart += take.length;
+      this.loopStart += length;
       this.cursor = 0;
     }
     this.dispatch(now - this.loopStart);
   }
 
   private dispatch(upTo: number): void {
-    const events = this.playedEvents();
+    const events = this.segmentEvents();
     const { sound } = this.take!;
     while (this.cursor < events.length && events[this.cursor].t <= upTo) {
       const e = events[this.cursor++];

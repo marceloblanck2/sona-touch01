@@ -39,6 +39,25 @@ describe('looper', () => {
     expect(looper.getEvents()[0].t).toBeCloseTo(0.61);
   });
 
+  it('repeats only the chosen bars, switching on the bar line', () => {
+    const { looper, log, at } = setup();
+    looper.press();
+    at(2.55); looper.record('down', 1, 0.5, 0.5); at(2.75); looper.record('up', 1); // bar 1
+    at(4.55); looper.record('down', 2, 0.5, 0.5); at(4.75); looper.record('up', 2); // bar 2
+    at(5); looper.press();
+    at(6.06); // loop of 2 bars, starting at 6.05
+    looper.selectBar(1);
+    expect(looper.getRegion()).toEqual({ from: 1, to: 1 });
+    log.length = 0;
+    for (let t = 6.1; t < 12; t += 0.05) at(t);
+    // bar 1 once (until the bar line at 8.05), then bar 2 again and again
+    expect(log.filter((l) => l.startsWith('down'))).toHaveLength(3);
+    expect(log[0]).toBe('down 1001');
+    expect(log.slice(2).filter((l) => l.startsWith('down'))).toEqual(['down 1002', 'down 1002']);
+    looper.selectBar(0); // one bar chosen + another = range, which here is the whole loop
+    expect(looper.getRegion()).toBeNull();
+  });
+
   it('takes the tempo from TAP, and a long pause starts a new count', () => {
     const { looper } = setup();
     [0, 0.6, 1.2, 1.8].forEach((t) => looper.tap(t));

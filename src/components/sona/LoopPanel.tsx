@@ -71,6 +71,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
   const bars = looper.getBars();
   const beats = bars * BEATS_PER_BAR;
   const { position } = looper.progress();
+  const region = looper.getRegion();
   const ink = `hsl(${color.h} ${color.s}% ${color.l}%)`;
   const empty = looper.state === 'empty';
   return (
@@ -105,6 +106,21 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
           </button>
         </div>
       </div>
+      {(looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
+        <div className="flex gap-1" role="group" aria-label="Bars that repeat">
+          {Array.from({ length: bars }, (_, i) => {
+            const on = !region || (i >= region.from && i <= region.to);
+            return (
+              <button key={i} type="button" className={`${box} flex-1 !px-0`} aria-pressed={!!region && on}
+                style={region && on ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}
+                onClick={() => looper.selectBar(i)}>
+                {i + 1}
+              </button>
+            );
+          })}
+          <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>All</button>
+        </div>
+      )}
       <svg viewBox="0 0 100 60" preserveAspectRatio="none" className="w-full h-20 rounded-md" style={{ background: 'hsl(220 18% 9%)' }} aria-label="Loop line">
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="60" vectorEffect="non-scaling-stroke"
@@ -113,6 +129,12 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; color: H
         {strokes(looper.getEvents(), bars * BEATS_PER_BAR * looper.beat).map((d, i) => (
           <path key={i} d={d} fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ))}
+        {region && (
+          <>
+            <rect x="0" y="0" width={(region.from / bars) * 100} height="60" fill="black" opacity="0.6" />
+            <rect x={((region.to + 1) / bars) * 100} y="0" width={((bars - region.to - 1) / bars) * 100} height="60" fill="black" opacity="0.6" />
+          </>
+        )}
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
       <p className="text-xs text-muted-foreground">
