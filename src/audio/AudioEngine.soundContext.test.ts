@@ -64,7 +64,7 @@ class FakeAudioContext {
 
 const preset = (id: string) => MUSICAL_PRESETS.find((p) => p.id === id)!;
 const tonal = MUSICAL_PRESETS.filter((p) => p.scaleKey !== 'chromatic');
-const [fieldA, fieldB] = [tonal[0], tonal.find((p) => p.rootMidi !== tonal[0].rootMidi)!];
+const [fieldA, fieldB] = [tonal[0], tonal[1]];
 
 function makeEngine(): AudioEngine {
   (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
