@@ -106,6 +106,8 @@ export const SonaPad: React.FC = () => {
     };
   }, [looper]);
 
+  const watchLoop = useCallback((watch: Parameters<Looper['watch']>[0]) => looper.watch(watch), [looper]);
+
   const pressLoop = useCallback(() => {
     initialize(); // the first tap may be this button: audio has to start here (iOS)
     audioEngine.ensureResumed();
@@ -319,6 +321,7 @@ export const SonaPad: React.FC = () => {
             onTouchMove={padTouchMove}
             onTouchEnd={padTouchEnd}
             onInteractionStart={initialize}
+            watchLoop={watchLoop}
             isFullscreen={true}
             onAdjustGlow={handleAdjustGlow}
             onAdjustTrail={handleAdjustTrail}
@@ -441,6 +444,7 @@ export const SonaPad: React.FC = () => {
                   onTouchMove={padTouchMove}
                   onTouchEnd={padTouchEnd}
                   onInteractionStart={initialize}
+                  watchLoop={watchLoop}
                   onAdjustGlow={handleAdjustGlow}
                   onAdjustTrail={handleAdjustTrail}
                   onAdjustVolume={handleAdjustVolume}

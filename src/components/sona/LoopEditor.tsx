@@ -122,6 +122,11 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           onClick={() => { looper.deleteStroke(line, selected!); setSelected(null); }}>
           <Trash2 size={14} /> Delete
         </button>
+        {looper.lineCount > 1 && (
+          <button type="button" className={button} style={plain} onClick={() => { looper.deleteLine(line); setSelected(null); setLine(0); }}>
+            <Trash2 size={14} /> Delete line {line + 1}
+          </button>
+        )}
         <button type="button" className={button} style={plain} disabled={!looper.canUndoEdit} onClick={() => looper.undoEdit()}>
           <Undo2 size={14} /> Undo
         </button>

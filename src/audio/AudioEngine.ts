@@ -163,6 +163,7 @@ export interface SoundContext {
   scaleNotes: ScaleNote[];
   scaleSets: { field: TonalField; notes: ScaleNote[] }[];
   echoTime: number;
+  bus?: number; // loop line whose volume this touch goes through
 }
 
 export class AudioEngine {
@@ -624,15 +625,41 @@ export class AudioEngine {
   }
 
   // Runs `run` with the sound of this touch in place, then puts the pad's sound back.
+  private lineBuses: GainNode[] = [];
+  private lineLevels: number[] = [];
+
+  /** Volume of one loop line, 0 to 1; what is already sounding follows. */
+  setLineLevel(line: number, level: number): void {
+    this.lineLevels[line] = level;
+    const bus = this.lineBuses[line];
+    if (bus && this.audioContext) bus.gain.setTargetAtTime(level, this.audioContext.currentTime, 0.02);
+  }
+
+  private lineBus(line: number): GainNode | null {
+    if (!this.audioContext || !this.masterGain) return this.masterGain;
+    let bus = this.lineBuses[line];
+    if (!bus || bus.context !== this.audioContext) {
+      bus = this.audioContext.createGain();
+      bus.gain.value = this.lineLevels[line] ?? 1;
+      bus.connect(this.masterGain);
+      this.lineBuses[line] = bus;
+    }
+    return bus;
+  }
+
   private withSound<T>(touchId: number, run: () => T): T {
     const sound = this.pinned.get(touchId);
     if (!sound) return run();
     const live = this.captureSound();
+    const master = this.masterGain;
+    const bus = sound.bus === undefined ? master : this.lineBus(sound.bus);
     Object.assign(this, sound);
+    this.masterGain = bus; // voices and echoes of a line go out through its volume
     try {
       return run();
     } finally {
       Object.assign(this, live);
+      this.masterGain = master;
     }
   }
 

@@ -234,4 +234,44 @@ describe('looper', () => {
     looper.removeLine();
     expect(looper.lineCount).toBe(3);
   });
+
+  it('keeps the echo of each touch, counts the new line, mixes and deletes any line', () => {
+    const clicks: number[] = [];
+    const echoes: number[] = [];
+    const levels: number[] = [];
+    const drawn: string[] = [];
+    let echoTime = 0.5;
+    const clock = { t: 0 };
+    const looper = new Looper({
+      now: () => clock.t,
+      captureSound: () => ({ echoTime }) as never,
+      pinSound: (_, sound) => echoes.push(sound.echoTime),
+      createVoice: () => {}, updateVoice: () => {}, releaseVoice: () => null,
+      setLineLevel: (line, level) => { levels[line] = level; },
+      playClick: (time) => { clicks.push(time); return () => {}; },
+    });
+    looper.watch((touch) => drawn.push(touch.type));
+    const at = (t: number) => { clock.t = t; looper.tick(); };
+    looper.setBpm(120);
+    looper.press();
+    at(2.55); looper.record('down', 1); at(2.75); looper.record('up', 1);
+    echoTime = 0;
+    at(3.05); looper.record('down', 1); at(3.15); looper.record('up', 1);
+    at(3.5); looper.press(); at(4.06);
+    for (let t = 4.1; t < 6; t += 0.05) at(t);
+    expect(echoes.slice(0, 2)).toEqual([0.5, 0]);
+    expect(drawn.slice(0, 2)).toEqual(['down', 'up']);
+    at(6.1); clicks.length = 0; looper.addLine();
+    expect(clicks[0]).toBeCloseTo(6.55);
+    expect(clicks[clicks.length - 1]).toBeCloseTo(9.55); // through the recording pass
+    at(8.3); looper.record('down', 2); at(8.4); looper.record('up', 2); at(10.1);
+    looper.setVolume(1, 0.4);
+    expect(levels[1]).toBe(0.4);
+    looper.deleteLine(0);
+    expect(looper.lineCount).toBe(1);
+    expect(levels[0]).toBe(0.4); // the volume goes with the line
+    looper.undoEdit();
+    expect(looper.lineCount).toBe(2);
+    expect(levels[1]).toBe(0.4);
+  });
 });

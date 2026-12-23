@@ -2,6 +2,7 @@ import React, { useRef, useCallback, useState, useEffect } from 'react';
 import { HSLColor } from '../../utils/colorUtils';
 import { TrailCanvas } from './TrailCanvas';
 import { audioEngine, NoteMarker } from '../../audio/AudioEngine';
+import type { LoopTouch } from '../../loop/looper';
 
 interface TouchPoint {
   id: number;
@@ -32,6 +33,8 @@ interface XYPadProps {
   /** Returns the echo pulses when the touch was a tap. */
   onTouchEnd: (id: number) => ReadonlyArray<{ delay: number; level: number; length: number }> | null;
   onInteractionStart: () => void;
+  /** Touches played by the loop: they are drawn like the player's own. */
+  watchLoop?: (watch: (touch: LoopTouch) => void) => () => void;
   isFullscreen?: boolean;
   noteMarkers?: NoteMarker[];
   frequencyAxis?: 'x' | 'y';
@@ -138,6 +141,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   onTouchMove,
   onTouchEnd,
   onInteractionStart,
+  watchLoop,
   isFullscreen = false,
   noteMarkers = [],
   frequencyAxis = 'x',
@@ -769,6 +773,43 @@ export const XYPad: React.FC<XYPadProps> = ({
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
     } catch (err) {}
   }, [onTouchEnd, getNormalizedCoords, getVisualColorForPointer, startNoteAreas]);
+
+  // The loop plays touches: same light, trail and echo rings as a finger's
+  const loopDraw = useRef<(touch: LoopTouch) => void>(() => {});
+  const loopLast = useRef<Map<number, { x: number; y: number }>>(new Map());
+  loopDraw.current = ({ type, id, x, y, echo }) => {
+    const colour = getVisualColorForPointer(id, x, y, 0);
+    if (type === 'up') {
+      loopLast.current.delete(id);
+      touchVisualsRef.current.delete(id);
+      setTouchPoints((prev) => {
+        const next = new Map(prev);
+        next.delete(id);
+        return next;
+      });
+      if (echo) {
+        const batch = ++rippleCount.current;
+        setRipples((prev) => [...prev, ...echo.map((pulse, i) => ({ key: `${batch}-${i}`, x, y, ...pulse, color: colour }))]);
+      }
+      return;
+    }
+    const now = performance.now();
+    const from = loopLast.current.get(id) ?? { x, y };
+    const speed = Math.hypot(x - from.x, y - from.y);
+    const visual = touchVisualsRef.current.get(id);
+    if (visual) Object.assign(visual, { lastMoveAt: now, lastSpeed: speed, color: colour });
+    else touchVisualsRef.current.set(id, { bornAt: now, lastMoveAt: now, lastSpeed: 0, color: colour });
+    setTouchPoints((prev) => new Map(prev).set(id, { id, x, y }));
+    const add = (window as any).__sonaTrailAdd;
+    if (add) {
+      const dots = Math.max(1, Math.ceil(speed / TRAIL_DOT_SPACING));
+      for (let k = 1; k <= dots; k++) {
+        add(from.x + ((x - from.x) * k) / dots, from.y + ((y - from.y) * k) / dots, colour.hue, colour.saturation, colour.lightness);
+      }
+    }
+    loopLast.current.set(id, { x, y });
+  };
+  useEffect(() => watchLoop?.((touch) => loopDraw.current(touch)), [watchLoop]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();

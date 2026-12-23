@@ -175,7 +175,8 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
         </div>
       )}
       {Array.from({ length: lines }, (_, line) => (
-      <svg key={line} viewBox="0 0 100 60" preserveAspectRatio="none" className={`w-full rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={`Loop line ${line + 1}`}>
+      <div key={line} className="flex items-center gap-2">
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={`flex-1 min-w-0 rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={`Loop line ${line + 1}`}>
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="60" vectorEffect="non-scaling-stroke"
             stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
@@ -191,6 +192,10 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
         )}
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
+        <input type="range" min="0" max="100" step="5" aria-label={`Volume of line ${line + 1}`} className="w-16 shrink-0 h-8"
+          style={{ accentColor: lineColor(line, ink) }} disabled={line >= looper.lineCount}
+          value={Math.round(looper.getVolume(line) * 100)} onChange={(e) => looper.setVolume(line, Number(e.target.value) / 100)} />
+      </div>
       ))}
       <p className="text-xs text-muted-foreground">
         Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (4 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.
