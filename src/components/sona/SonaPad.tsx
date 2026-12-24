@@ -544,7 +544,7 @@ export const SonaPad: React.FC = () => {
         <footer className="mt-8 pt-4 border-t border-border/50">
           <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
             <p className="opacity-60">
-              Multitouch • Synesthesia • Gesture • Sound • Color • Emergent Behavior
+              Multitouch • Synesthesia • Gesture • Sound • Color
             </p>
           </div>
         </footer>

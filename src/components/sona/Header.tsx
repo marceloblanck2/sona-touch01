@@ -6,7 +6,7 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 69 (timbre names)';
+const BUILD_TAG = 'build 70 (app name)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
@@ -25,14 +25,14 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
             textShadow: '0 1px 2px rgba(0,0,0,0.3)',
           }}
         >
-          SØM
+          SØNA Touch
         </h1>
 
         <span
           className="text-[11px] text-muted-foreground tracking-wide"
           style={{ textShadow: '0 1px 1px rgba(0,0,0,0.2)' }}
         >
-          Sound, light and gesture prototype.
+          A SØM prototype: sound, light and gesture.
         </span>
         </div>
 

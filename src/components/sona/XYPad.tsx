@@ -1076,17 +1076,17 @@ export const XYPad: React.FC<XYPadProps> = ({
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-center select-none opacity-[0.15]">
             <div
-              className="text-4xl sm:text-5xl font-light tracking-[0.35em]"
+              className="whitespace-nowrap text-3xl sm:text-5xl font-light tracking-[0.25em]"
               style={{ opacity: 0.95, color: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
             >
-              SØM
+              SØNA TOUCH
             </div>
 
             <div
               className="mt-2 text-[10px] sm:text-[11px] tracking-[0.35em] uppercase"
               style={{ opacity: 0.81, color: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
             >
-              sound image
+              a SØM prototype
             </div>
 
             <div
