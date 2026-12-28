@@ -47,6 +47,9 @@ const SHORT_SCALE_LABELS: Record<string, string> = {
   chromatic_steps: 'Chromatic',
 };
 
+// guide steps that are about the timbre buttons
+const TIMBRE_STEPS: Step[] = ['air', 'sides', 'more', 'four', 'off'];
+
 export const SonaPad: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [trailDuration, setTrailDuration] = useState(3);
@@ -114,10 +117,10 @@ export const SonaPad: React.FC = () => {
   const [touched, setTouched] = useState(false);
   // What was played in this step. Nothing moves on by itself after playing: the guide shows
   // "Next", and the player tries for as long as they like.
-  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false });
+  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, quarters: new Set<number>() });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    played.current = { two: false, up: false, hits: 0, left: false, right: false };
+    played.current = { two: false, up: false, hits: 0, left: false, right: false, quarters: new Set() };
     setReady(false);
     setTouched(false);
   }, [progress.step]);
@@ -157,6 +160,7 @@ export const SonaPad: React.FC = () => {
     now.hits += 1;
     if (x < 0.5) now.left = true;
     else now.right = true;
+    now.quarters.add(Math.min(3, Math.floor(x * 4))); // four timbres = four columns
   }, [handleTouchStart, looper, mouse, lockedNote]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
@@ -174,6 +178,7 @@ export const SonaPad: React.FC = () => {
       if (now.two) reached('twoFingers');
       if (now.hits >= 4) reached('drum');
       if (now.left && now.right) reached('sides');
+      if (now.quarters.size === 4) reached('four');
     }
     return handleTouchEnd(id);
   }, [handleTouchEnd, looper, reached]);
@@ -335,11 +340,17 @@ export const SonaPad: React.FC = () => {
     const pulse = SCENES.find((s) => s.id === 'pulse')!;
     if (step === 'finger' || step === 'up' || step === 'twoFingers' || step === 'fullscreen') handleLoadScene(SCENES[0]);
     else if (step === 'drum') handleLoadScene(pulse);
-    else if (step === 'sides') updateTimbres(['pure', 'perc']);
+    else if (step === 'air') handleLoadScene(SCENES[0]);
+    else if (step === 'sides' || step === 'more') updateTimbres(['pure', 'light']);
+    else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
   useEffect(() => {
     if (lockedNote) done('hold');
   }, [lockedNote, done, progress.step]);
+
+  useEffect(() => {
+    if (timbres.includes('heavy') && timbres.includes('perc')) done('more');
+  }, [timbres, done, progress.step]);
 
   // The scene the player tapped, explained in the guide. On a phone, go back up to the pad.
   const [picked, setPicked] = useState<Scene | null>(null);
@@ -357,8 +368,10 @@ export const SonaPad: React.FC = () => {
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (window.innerWidth >= 1024) return;
-    if (step === 'pulse' || step === 'air') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (step === 'drum' || step === 'sides') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (step === 'pulse') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // the timbres sit right under the pad: both stay on screen, to press and to play
+    if (TIMBRE_STEPS.includes(step!)) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (step === 'drum') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [step]);
 
   const guideBar = guided && (
@@ -629,14 +642,14 @@ export const SonaPad: React.FC = () => {
             </div>
           </div>
 
-          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'air' ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             <div
               className="sona-panel p-5"
               style={{
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
-              {step !== 'air' && <ScenePanel
+              {!TIMBRE_STEPS.includes(step!) && <ScenePanel
                 onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
                 only={step === 'pulse' ? 'pulse' : undefined}
                 color={color}
@@ -650,8 +663,13 @@ export const SonaPad: React.FC = () => {
               {step === 'pulse' ? null : guided ? (
                 <TimbrePicker
                   timbres={timbres}
-                  onChange={step === 'air' ? () => { updateTimbres(['pure', 'perc']); done('air'); } : updateTimbres}
-                  only={step === 'air' ? 'pure' : undefined}
+                  onChange={
+                    step === 'air' ? () => { updateTimbres(['pure', 'light']); done('air'); }
+                    : step === 'off' ? (next) => { if (next.length < timbres.length) setReady(true); updateTimbres(next); }
+                    : updateTimbres
+                  }
+                  only={step === 'air' ? ['pure'] : step === 'more' ? (['heavy', 'perc'] as const).filter((o) => !timbres.includes(o)) : undefined}
+                  locked={step === 'sides' || step === 'four'}
                   color={color}
                   scaleZoned={scaleZoned}
                   title={t.timbres}
