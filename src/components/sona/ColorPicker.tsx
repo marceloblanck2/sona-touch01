@@ -1,5 +1,6 @@
 // SØNA Pad v2 - Color Picker for Synesthetic Sound
 
+import { useTr } from '../../i18n';
 import React, { useState, useCallback } from 'react';
 import { HSLColor, hslToHex, hexToHSL } from '../../utils/colorUtils';
 import { PHI } from '../../utils/constants';
@@ -14,6 +15,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   onChange,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const tr = useTr();
   const hexColor = hslToHex(color);
 
   const handleHexChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -69,7 +71,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         </button>
         
         <div className="flex-1">
-          <p className="text-sm text-muted-foreground mb-1">Color code</p>
+          <p className="text-sm text-muted-foreground mb-1">{tr('Color code')}</p>
           <input
             type="text"
             value={hexColor.toUpperCase()}
@@ -108,7 +110,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           {/* Hue slider */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Hue</span>
+              <span>{tr('Hue')}</span>
               <span>{color.h}°</span>
             </div>
             <input
@@ -135,7 +137,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           {/* Saturation slider */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Saturation</span>
+              <span>{tr('Saturation')}</span>
               <span>{color.s}%</span>
             </div>
             <input
@@ -157,7 +159,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           {/* Lightness slider */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Brightness</span>
+              <span>{tr('Brightness')}</span>
               <span>{color.l}%</span>
             </div>
             <input

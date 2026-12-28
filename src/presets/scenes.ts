@@ -7,6 +7,7 @@ import { NOTE_NAMES, SCALE_CHOICES, SCALE_ZONE_SETS, scaleMoodOf } from '../audi
 import type { ScaleZoneSet } from '../audio/scales/MUSICAL_PRESETS';
 import type { HSLColor } from '../utils/colorUtils';
 import { echoLabel } from '../utils/constants';
+import { translate, type Tr } from '../i18n';
 
 export interface Scene {
   id: string;
@@ -149,36 +150,39 @@ const fmtSeconds = (v: number) => `${Number.isInteger(v) ? v.toFixed(1) : v}s`;
  * so the player knows what to change to get the same sound. Built from the scene
  * data, so it can never drift from what the scene really does.
  */
-export function sceneRecipe(scene: Scene): string[] {
-  const out: string[] = [`Mode: ${scene.mode === 'tonal' ? 'Tonal' : 'Free'}`];
+export function sceneRecipe(
+  scene: Scene,
+  tr: Tr = (text, vars) => translate('en', text, vars)
+): string[] {
+  const out: string[] = [tr('Mode: {v}', { v: tr(scene.mode === 'tonal' ? 'Tonal' : 'Free') })];
 
   if (scene.mode === 'tonal') {
-    out.push(`Key: ${NOTE_NAMES[scene.rootPc ?? 2]}`);
+    out.push(tr('Key: {v}', { v: NOTE_NAMES[scene.rootPc ?? 2] }));
     if (scene.zones || scene.zoneScales) {
       const keys = scene.zoneScales ?? [];
       const mood = scene.zones ?? scaleMoodOf(keys[0] ?? '');
-      out.push('Split the pad in 4 scales: On');
-      if (mood) out.push(`Mood: ${moodLabel(mood)}`);
+      out.push(tr('Split the pad in 4 scales: On'));
+      if (mood) out.push(tr('Mood: {v}', { v: tr(moodLabel(mood)) }));
       if (scene.zoneScales) {
-        out.push(`This scene uses ${keys.length} zones: ${keys.map(scaleLabel).join(', ')}`);
+        out.push(tr('This scene uses {n} zones: {v}', { n: keys.length, v: keys.map((k) => tr(scaleLabel(k))).join(', ') }));
       }
     } else if (scene.scaleKey) {
       const mood = scaleMoodOf(scene.scaleKey);
       const isPlainMood = scene.scaleKey === 'major' || scene.scaleKey === 'natural_minor';
-      if (mood && isPlainMood) out.push(`Mood: ${moodLabel(mood)}`);
-      else out.push(`More scales: ${scaleLabel(scene.scaleKey)}`);
+      if (mood && isPlainMood) out.push(tr('Mood: {v}', { v: tr(moodLabel(mood)) }));
+      else out.push(tr('More scales: {v}', { v: tr(scaleLabel(scene.scaleKey)) }));
     }
-    if (scene.tonalAxis === 'x') out.push('Tonal Axis: X (in Advanced)');
+    if (scene.tonalAxis === 'x') out.push(tr('Tonal Axis: X (in Advanced)'));
   }
 
   out.push(
     scene.timbres.length > 1
-      ? `Timbres: ${scene.timbres.map((t) => TIMBRE_LABELS[t]).join(' + ')}`
-      : `Timbre: ${TIMBRE_LABELS[scene.timbres[0]]}`
+      ? tr('Timbres: {v}', { v: scene.timbres.map((t) => TIMBRE_LABELS[t]).join(' + ') })
+      : tr('Timbre: {v}', { v: TIMBRE_LABELS[scene.timbres[0]] })
   );
-  out.push(`Brush Size: ${Math.round(scene.glowSize * 100)}%`);
-  out.push(`Trail/Reverb: ${fmtSeconds(scene.trailDuration)}`);
-  out.push(`Echo Time: ${echoLabel(scene.echoTime)}`);
+  out.push(tr('Brush Size: {v}', { v: `${Math.round(scene.glowSize * 100)}%` }));
+  out.push(tr('Trail/Reverb: {v}', { v: fmtSeconds(scene.trailDuration) }));
+  out.push(tr('Echo Time: {v}', { v: tr(echoLabel(scene.echoTime)) }));
   return out;
 }
 

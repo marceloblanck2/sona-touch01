@@ -1,8 +1,9 @@
 // The way into the guide: the question on the first visit, and the menu of phases at the top.
 
 import React, { useState } from 'react';
-import type { Lang } from '../../levels/levels';
+import type { Lang, Phase } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
+import { translate } from '../../i18n';
 
 const langButton = 'min-h-11 min-w-11 rounded-md border border-border/60 text-xs uppercase text-foreground touch-manipulation';
 
@@ -20,7 +21,7 @@ export const Welcome: React.FC<{
       </button>
       <div className="w-full max-w-sm space-y-4 text-center">
         <h2 className="text-3xl font-semibold tracking-[0.2em] text-foreground">SØNA Touch</h2>
-        <p className="text-muted-foreground">{t.subtitle}</p>
+        <p className="text-muted-foreground">{translate(lang, 'A SØM prototype: sound, light and gesture.')}</p>
         <button type="button" className="min-h-14 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation" onClick={onDiscover}>
           {t.discoverStart}
         </button>
@@ -32,7 +33,7 @@ export const Welcome: React.FC<{
   );
 };
 
-export const DiscoverMenu: React.FC<{ lang: Lang; onStart: () => void; onSeeAll?: () => void }> = ({ lang, onStart, onSeeAll }) => {
+export const DiscoverMenu: React.FC<{ lang: Lang; onStart: (phase: Phase) => void; onSeeAll?: () => void }> = ({ lang, onStart, onSeeAll }) => {
   const t = TEXTS[lang];
   const [open, setOpen] = useState(false);
   const item = 'block min-h-11 w-full rounded-md px-3 text-left text-sm touch-manipulation';
@@ -47,14 +48,14 @@ export const DiscoverMenu: React.FC<{ lang: Lang; onStart: () => void; onSeeAll?
       </button>
       {open && (
         <div className="absolute right-0 z-50 mt-1 w-64 rounded-lg border border-border p-1" style={{ background: 'hsl(220 15% 10%)' }}>
-          <button type="button" className={`${item} text-foreground`} onClick={choose(onStart)}>
-            1. {t.phases[0]}
-          </button>
-          {t.phases.slice(1).map((name, i) => (
-            <button key={name} type="button" disabled className={`${item} text-muted-foreground/60`}>
-              {i + 2}. {name} ({t.soon})
-            </button>
-          ))}
+          {t.phases.map((name, i) => {
+            const ready = i < 2;
+            return (
+              <button key={name} type="button" disabled={!ready} className={`${item} ${ready ? 'text-foreground' : 'text-muted-foreground/60'}`} onClick={choose(() => onStart((i + 1) as Phase))}>
+                {i + 1}. {name}{ready ? '' : ` (${t.soon})`}
+              </button>
+            );
+          })}
           {onSeeAll && (
             <button type="button" className={`${item} text-foreground underline`} onClick={choose(onSeeAll)}>
               {t.unlock}

@@ -1,23 +1,22 @@
 import React from 'react';
+import { setLang, useLang, useTr } from '../../i18n';
 import { HSLColor } from '../../utils/colorUtils';
 import { HelpDialog } from './HelpDialog';
 
 interface HeaderProps {
   color: HSLColor;
-  subtitle: string;
   showHelp: boolean;
-  /** Guide language; with it, a button for the other one. */
-  lang?: 'pt' | 'en';
-  onLang?: (lang: 'pt' | 'en') => void;
   /** The guide menu. */
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 93 (discover or already know)';
+const BUILD_TAG = 'build 94 (phase 2: parameters)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
-export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang, onLang, menu }) => {
+export const Header: React.FC<HeaderProps> = ({ color, showHelp, menu }) => {
+  const tr = useTr();
+  const lang = useLang();
   return (
     <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
@@ -39,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang,
           className="text-[11px] text-muted-foreground tracking-wide"
           style={{ textShadow: '0 1px 1px rgba(0,0,0,0.2)' }}
         >
-          {subtitle}
+          {tr('A SØM prototype: sound, light and gesture.')}
         </span>
         </div>
 
@@ -61,16 +60,14 @@ export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang,
       <div className="flex shrink-0 items-start gap-2">
       {menu}
       {showHelp && <HelpDialog color={color} />}
-      {lang && (
         <button
           type="button"
           aria-label={lang === 'pt' ? 'Switch to English' : 'Mudar para português'}
           className="shrink-0 min-h-11 min-w-11 rounded-md border border-border/60 text-xs uppercase text-foreground touch-manipulation"
-          onClick={() => onLang?.(lang === 'pt' ? 'en' : 'pt')}
+          onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}
         >
           {lang === 'pt' ? 'en' : 'pt'}
         </button>
-      )}
       </div>
     </header>
   );

@@ -1,4 +1,5 @@
 // The zoomed line: drag a stroke to move it in time or pitch, or delete it. Sits where the pad is.
+import { useTr } from '../../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, Undo2, Check } from 'lucide-react';
 import { Looper, LoopEvent } from '../../loop/looper';
@@ -17,6 +18,7 @@ interface Drag {
 }
 
 export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: () => void; onDone: () => void }> = ({ looper, color, onPress, onDone }) => {
+  const tr = useTr();
   useFrame();
   const [wanted, setLine] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -106,36 +108,36 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
           <button key={i} type="button" className={button} aria-pressed={line === i}
             style={line === i ? { ...plain, borderColor: stroke(i), color: stroke(i) } : plain}
             onClick={() => { setLine(i); setSelected(null); }}>
-            Line {i + 1}
+            {tr('Line {n}', { n: i + 1 })}
           </button>
         ))}
-        <div className="flex gap-1" role="group" aria-label="What dragging does">
+        <div className="flex gap-1" role="group" aria-label={tr('What dragging does')}>
           {([['Move', false], ['Shape', true]] as const).map(([name, value]) => (
             <button key={name} type="button" className={button} aria-pressed={shape === value}
               style={shape === value ? { ...plain, borderColor: stroke(line), color: stroke(line) } : plain}
               onClick={() => setShape(value)}>
-              {name}
+              {tr(name)}
             </button>
           ))}
         </div>
         <button type="button" className={button} style={plain} disabled={selected === null}
           onClick={() => { looper.deleteStroke(line, selected!); setSelected(null); }}>
-          <Trash2 size={14} /> Delete
+          <Trash2 size={14} /> {tr('Delete')}
         </button>
         {looper.lineCount > 1 && (
           <button type="button" className={button} style={plain} onClick={() => { looper.deleteLine(line); setSelected(null); setLine(0); }}>
-            <Trash2 size={14} /> Delete line {line + 1}
+            <Trash2 size={14} /> {tr('Delete line {n}', { n: line + 1 })}
           </button>
         )}
         <button type="button" className={button} style={plain} disabled={!looper.canUndoEdit} onClick={() => looper.undoEdit()}>
-          <Undo2 size={14} /> Undo
+          <Undo2 size={14} /> {tr('Undo')}
         </button>
         <button type="button" className={`${button} ml-auto`} style={plain} onClick={onDone}>
-          <Check size={14} /> Done
+          <Check size={14} /> {tr('Done')}
         </button>
       </div>
       <p className="h-5 text-center text-sm font-medium text-foreground" aria-live="polite">{drag?.note ?? ''}</p>
-      <svg ref={area} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Loop editor"
+      <svg ref={area} viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={tr('Loop editor')}
         className="w-full rounded-md touch-none select-none" style={{ height: '55svh', minHeight: 260, background: 'hsl(220 18% 9%)' }}
         onPointerMove={move}
         onPointerUp={release}
@@ -166,10 +168,10 @@ export const LoopEditor: React.FC<{ looper: Looper; color: HSLColor; onPress: ()
         )}
       </svg>
       <p className="text-xs text-muted-foreground">
-        Tap a stroke to hear it alone. {shape
+        {tr('Tap a stroke to hear it alone.')} {tr(shape
           ? 'Shape: pull a point of it up or down; one beat around it follows.'
-          : 'Move: drag it sideways in time, up and down in pitch.'}
-        {looper.grid !== 0 && ' Quantize is on: the start snaps to the grid.'}
+          : 'Move: drag it sideways in time, up and down in pitch.')}
+        {looper.grid !== 0 && tr(' Quantize is on: the start snaps to the grid.')}
       </p>
     </div>
   );

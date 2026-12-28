@@ -12,6 +12,7 @@ interface Texts {
   next: string;
   finished: string;
   playNow: string;
+  continueParams: string;
   nextPhase: string;
   discover: string;
   discoverStart: string;
@@ -24,21 +25,10 @@ interface Texts {
   about: Record<string, string>;
   skip: string;
   unlock: string;
-  subtitle: string;
-  scenes: string;
-  scenesHint: string;
   timbres: string;
   timbreHint: string;
   timbreZones: string;
   timbreScaleZoned: string;
-  blurbs: Record<string, string>;
-  hide: string;
-  show: string;
-  hold: string;
-  holding: string;
-  stop: string;
-  controls: string;
-  fullscreen: string;
   padHint: string;
 }
 
@@ -59,8 +49,16 @@ export const TEXTS: Record<Lang, Texts> = {
       hold: 'Toque e depois aperte Segurar. O som continua sozinho.',
       stop: 'O som ficou! Aperte Parar.',
       controls: 'Aperte Controles para voltar.',
+      size: 'Este é o Pincel: o tamanho da luz. Aperte + e toque.',
+      trail: 'Este é o Rastro: quanto a luz e o som demoram a sumir. Aperte + e toque.',
+      echo: 'Este é o Eco: o som se repete. Aperte + e dê um toque curto.',
+      color: 'Esta é a Cor do pincel. Escolha outra e toque.',
     },
     mouse: {
+      size: 'Este é o Pincel: o tamanho da luz. Aperte + e clique.',
+      trail: 'Este é o Rastro: quanto a luz e o som demoram a sumir. Aperte + e clique.',
+      echo: 'Este é o Eco: o som se repete. Aperte + e dê um clique curto.',
+      color: 'Esta é a Cor do pincel. Escolha outra e clique.',
       sides: 'Clique nos dois lados.',
       four: 'Clique nas quatro partes.',
       finger: 'Clique no círculo.',
@@ -74,8 +72,9 @@ export const TEXTS: Record<Lang, Texts> = {
     soundOn: 'O som ligou! Toque de novo.',
     next: 'Quero mais ➜',
     finished: 'Muito bem!',
+    continueParams: 'Continuar: Parâmetros ➜',
+    nextPhase: 'Próxima fase: Tonal (em breve)',
     playNow: 'Brincar agora ➜',
-    nextPhase: 'Próxima fase: Parâmetros (em breve)',
     discover: 'Descubra',
     discoverStart: 'Quero descobrir',
     iKnow: 'Já conheço',
@@ -95,30 +94,10 @@ export const TEXTS: Record<Lang, Texts> = {
       'dark-minor': 'Quatro escalas sombrias, lado a lado.',
     },
     unlock: 'Ver tudo',
-    subtitle: 'Um protótipo do SØM: som, luz e gesto.',
-    scenes: 'Cenas',
-    scenesHint: 'Sons prontos, cada um com sua cor e efeito.',
     timbres: 'Timbres',
     timbreHint: '4 jeitos de soar. Com mais de um, a tela se divide.',
     timbreZones: 'Cada parte da tela tem um timbre.',
     timbreScaleZoned: 'Esta cena já vem dividida. Para dividir por timbres, escolha antes a cena Glide.',
-    blurbs: {
-      glide: 'Som que desliza, como uma corda',
-      bells: 'Sinos com eco',
-      dream: 'Longo e flutuante',
-      pulse: 'Batidas livres',
-      drone: 'Grave e largo, como um cello',
-      'two-hands': 'Batida à esquerda, metal à direita',
-      'bright-day': 'Três escalas claras lado a lado',
-      'dark-minor': 'Quatro escalas sombrias, lentas',
-    },
-    hide: 'Esconder',
-    show: 'Mostrar',
-    hold: 'Segurar',
-    holding: 'Segurando',
-    stop: 'Parar',
-    controls: 'Controles',
-    fullscreen: 'Tela cheia',
     padHint: 'Toque e arraste',
   },
   en: {
@@ -137,8 +116,16 @@ export const TEXTS: Record<Lang, Texts> = {
       hold: 'Touch, then press Hold. The sound keeps playing.',
       stop: 'The sound stayed! Press Stop.',
       controls: 'Press Controls to go back.',
+      size: 'This is the Brush: the size of the light. Press + and touch.',
+      trail: 'This is the Trail: how long light and sound take to fade. Press + and touch.',
+      echo: 'This is the Echo: the sound repeats. Press + and tap once.',
+      color: 'This is the Brush Color. Pick another and touch.',
     },
     mouse: {
+      size: 'This is the Brush: the size of the light. Press + and click.',
+      trail: 'This is the Trail: how long light and sound take to fade. Press + and click.',
+      echo: 'This is the Echo: the sound repeats. Press + and click once.',
+      color: 'This is the Brush Color. Pick another and click.',
       sides: 'Click both sides.',
       four: 'Click all four parts.',
       finger: 'Click the circle.',
@@ -152,8 +139,9 @@ export const TEXTS: Record<Lang, Texts> = {
     soundOn: 'Sound is on! Touch again.',
     next: 'Show me more ➜',
     finished: 'Well done!',
+    continueParams: 'Next: Parameters ➜',
+    nextPhase: 'Next phase: Tonal (soon)',
     playNow: 'Play now ➜',
-    nextPhase: 'Next phase: Parameters (soon)',
     discover: 'Discover',
     discoverStart: 'Let me discover',
     iKnow: 'I know it already',
@@ -173,30 +161,10 @@ export const TEXTS: Record<Lang, Texts> = {
       'dark-minor': 'Four dark scales, side by side.',
     },
     unlock: 'See everything',
-    subtitle: 'A SØM prototype: sound, light and gesture.',
-    scenes: 'Scenes',
-    scenesHint: 'Ready-made sounds, each with its own colour and effect.',
     timbres: 'Timbres',
     timbreHint: '4 kinds of sound. Pick more than one to split the screen.',
     timbreZones: 'Each part of the screen has its own sound.',
     timbreScaleZoned: 'This scene is already split. To split by sound, pick Glide first.',
-    blurbs: {
-      glide: 'Sliding pitch, like a string',
-      bells: 'Bells with echoes',
-      dream: 'Long and floating',
-      pulse: 'Hits, free play',
-      drone: 'Low and wide, like a cello',
-      'two-hands': 'Hit on the left, Metal on the right',
-      'bright-day': 'Three bright scales side by side',
-      'dark-minor': 'Four dark scales, slow',
-    },
-    hide: 'Hide',
-    show: 'Show',
-    hold: 'Hold',
-    holding: 'Holding',
-    stop: 'Stop',
-    controls: 'Controls',
-    fullscreen: 'Fullscreen',
     padHint: 'Touch and drag to play',
   },
 };

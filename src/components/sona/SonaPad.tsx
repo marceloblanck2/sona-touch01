@@ -1,8 +1,9 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { setLang, useLang, useTr } from '../../i18n';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
 import { XYPad } from './XYPad';
-import { ControlPanel, TIMBRE_LABELS } from './ControlPanel';
+import { ControlPanel, TimbreSection, TIMBRE_LABELS } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
 
 // The Visual presets only change color, size and trail now. Hidden until they become scenes.
@@ -22,7 +23,7 @@ import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
-import { back, complete, loadProgress, saveProgress, skip, STEPS, type Step } from '../../levels/levels';
+import { back, complete, loadProgress, PARAM_STEPS, saveProgress, skip, startPhase, stepsOf, type Phase, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
 import { PadCue } from './GuideCues';
@@ -52,6 +53,7 @@ const SHORT_SCALE_LABELS: Record<string, string> = {
 const TIMBRE_STEPS: Step[] = ['air', 'sides', 'more', 'four', 'off'];
 
 export const SonaPad: React.FC = () => {
+  const tr = useTr();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [trailDuration, setTrailDuration] = useState(3);
   const [glowSize, setGlowSize] = useState(0.75);
@@ -105,11 +107,13 @@ export const SonaPad: React.FC = () => {
   // Level 1 of the guide, or everything ('all')
   const [progress, setProgress] = useState(loadProgress);
   const guided = progress.level !== 'all';
-  const t = TEXTS[guided ? progress.lang : 'en'];
+  const lang = useLang();
+  const t = TEXTS[lang];
   useEffect(() => saveProgress(progress), [progress]);
   const done = useCallback((step: Step) => setProgress((p) => complete(p, step)), []);
   // The step under way; undefined outside level 1 or once it is finished
-  const step: Step | undefined = guided ? STEPS[progress.step] : undefined;
+  const step: Step | undefined = guided ? stepsOf(progress)[progress.step] : undefined;
+  const paramStep = PARAM_STEPS.find((s) => s === step);
   const finished = guided && !step;
   // no touch screen: a mouse has one pointer
   const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
@@ -118,13 +122,13 @@ export const SonaPad: React.FC = () => {
   const [touched, setTouched] = useState(false);
   // What was played in this step. Nothing moves on by itself after playing: the guide shows
   // "Next", and the player tries for as long as they like.
-  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, quarters: new Set<number>() });
+  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, quarters: new Set<number>(), changed: false });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    played.current = { two: false, up: false, hits: 0, left: false, right: false, quarters: new Set() };
+    played.current = { two: false, up: false, hits: 0, left: false, right: false, quarters: new Set(), changed: false };
     setReady(false);
     setTouched(false);
-  }, [progress.step]);
+  }, [progress.step, progress.phase]);
   const reached = useCallback((s: Step) => {
     if (s === step) setReady(true);
   }, [step]);
@@ -180,9 +184,11 @@ export const SonaPad: React.FC = () => {
       if (now.hits >= 4) reached('drum');
       if (now.left && now.right) reached('sides');
       if (now.quarters.size === 4) reached('four');
+      // a parameter step: change the control, then play and hear the difference
+      if (now.changed && paramStep) reached(paramStep);
     }
     return handleTouchEnd(id);
-  }, [handleTouchEnd, looper, reached]);
+  }, [handleTouchEnd, looper, reached, paramStep]);
 
   const stopEverything = useCallback(() => {
     looper.stop();
@@ -327,7 +333,7 @@ export const SonaPad: React.FC = () => {
   const scaleZoned = scaleZones.length > 1;
   const zoned = timbres.length > 1 || scaleZoned;
   const zoneLabels = scaleZoned
-    ? scaleZones.map((f) => SHORT_SCALE_LABELS[f.scaleKey] ?? SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey)
+    ? scaleZones.map((f) => tr(SHORT_SCALE_LABELS[f.scaleKey] ?? SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey))
     : zoned
     ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
     : undefined;
@@ -341,6 +347,7 @@ export const SonaPad: React.FC = () => {
     const pulse = SCENES.find((s) => s.id === 'pulse')!;
     if (step === 'finger' || step === 'up' || step === 'twoFingers' || step === 'fullscreen') handleLoadScene(SCENES[0]);
     else if (step === 'drum') handleLoadScene(pulse);
+    else if (step === 'size') handleLoadScene(SCENES[0]);
     else if (step === 'air') handleLoadScene(SCENES[0]);
     else if (step === 'sides' || step === 'more') updateTimbres(['pure', 'light']);
     else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
@@ -352,6 +359,12 @@ export const SonaPad: React.FC = () => {
   useEffect(() => {
     if (timbres.includes('heavy') && timbres.includes('perc')) done('more');
   }, [timbres, done, progress.step]);
+
+  // a guide change of a parameter: remember it, so the next touch completes the step
+  const tried = <T,>(set: (value: T) => void) => (value: T) => {
+    played.current.changed = true;
+    set(value);
+  };
 
   // The scene the player tapped, explained in the guide. On a phone, go back up to the pad.
   const [picked, setPicked] = useState<Scene | null>(null);
@@ -371,11 +384,11 @@ export const SonaPad: React.FC = () => {
     if (window.innerWidth >= 1024) return;
     if (step === 'pulse') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // the timbres sit right under the pad: both stay on screen, to press and to play
-    if (TIMBRE_STEPS.includes(step!)) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (paramStep || TIMBRE_STEPS.includes(step!)) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     if (step === 'drum') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [step]);
 
-  const startGuide = () => {
+  const startGuide = (phase: Phase) => {
     setIsFullscreen(false);
     stopEverything();
     setComposing(false);
@@ -385,13 +398,15 @@ export const SonaPad: React.FC = () => {
     updateTonalAxis('y');
     handleLoadScene(SCENES[0]);
     setPicked(null);
-    setProgress((p) => ({ ...p, level: 1, step: 0, playing: false }));
+    setProgress((p) => startPhase(p, phase));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const guideBar = guided && (
     <GuideBar
       progress={progress}
+      lang={lang}
+      onContinue={() => startGuide(2)}
       mouse={mouse}
       ready={ready}
       onNext={() => setProgress(skip)}
@@ -403,6 +418,7 @@ export const SonaPad: React.FC = () => {
         setPicked(null);
         handleLoadScene(SCENES[0]);
         setProgress((p) => ({ ...p, step: 0, playing: false }));
+        if (progress.phase === 1) handleLoadScene(SCENES[0]);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       onBack={() => {
@@ -458,7 +474,7 @@ export const SonaPad: React.FC = () => {
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
             zones={zoneLabels}
-            hint={step ? '' : mouse ? t.mousePadHint : t.padHint}
+            hint={!guided ? undefined : step ? '' : mouse ? t.mousePadHint : t.padHint}
             onTouchStart={padTouchStart}
             onTouchMove={padTouchMove}
             onTouchEnd={padTouchEnd}
@@ -489,21 +505,20 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
                 background: 'hsl(220 15% 12% / 0.9)',
               }}
-              title="Back to controls"
+              title={tr('Controls')}
               aria-label="Back to controls"
             >
               <SlidersHorizontal size={14} />
-              <span>{t.controls}</span>
+              <span>{tr('Controls')}</span>
             </button>
               {/* the guide shows one at a time, each in its usual place */}
               <span className={step === 'hold' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
               {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
-              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} label={t.hold} holdingLabel={t.holding} />}
+              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />}
               </span>
               <span className={step === 'stop' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
             <StopButton
-              label={t.stop}
               onStop={() => {
                 stopEverything();
                 done('stop');
@@ -514,7 +529,7 @@ export const SonaPad: React.FC = () => {
               </span>
           </div>
 
-          {guided && STEPS[progress.step] && (
+          {guided && step && (
             <div className="absolute inset-x-3 bottom-3 z-30 mx-auto max-w-md">{guideBar}</div>
           )}
         </div>
@@ -538,24 +553,21 @@ export const SonaPad: React.FC = () => {
 
         <Header
           color={color}
-          subtitle={t.subtitle}
           showHelp={!guided}
           menu={
             <DiscoverMenu
-              lang={progress.lang}
+              lang={lang}
               onStart={startGuide}
               onSeeAll={guided ? () => setProgress((p) => ({ ...p, level: 'all' })) : undefined}
             />
           }
-          lang={guided ? progress.lang : undefined}
-          onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
         />
 
         {progress.level === 'welcome' && (
           <Welcome
-            lang={progress.lang}
-            onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
-            onDiscover={() => setProgress((p) => ({ ...p, level: 1, step: 0 }))}
+            lang={lang}
+            onLang={setLang}
+            onDiscover={() => setProgress((p) => startPhase(p, 1))}
             onKnow={() => setProgress((p) => ({ ...p, level: 'all' }))}
           />
         )}
@@ -583,7 +595,7 @@ export const SonaPad: React.FC = () => {
                   }}
                   className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
                 >
-                  {name}
+                  {tr(name)}
                 </button>
               ))}
             </div>}
@@ -611,10 +623,10 @@ export const SonaPad: React.FC = () => {
                   aria-label="Enter fullscreen"
                   className={`${step ? 'ring-4 ring-foreground animate-pulse' : ''} absolute top-2 right-2 z-20 flex min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation`}
                   style={{ color: `hsl(${color.h} ${color.s}% ${color.l}%)` }}
-                  title="Enter Fullscreen"
+                  title={tr('Fullscreen')}
                 >
                   <Maximize2 className="w-4 h-4" />
-                  <span className="text-xs font-medium hidden sm:inline">{t.fullscreen}</span>
+                  <span className="text-xs font-medium hidden sm:inline">{tr('Fullscreen')}</span>
                 </button>}
 
                 <XYPad
@@ -628,7 +640,7 @@ export const SonaPad: React.FC = () => {
                   noteMarkers={noteMarkers}
                   frequencyAxis={frequencyAxis}
                   zones={zoneLabels}
-                  hint={step ? '' : mouse ? t.mousePadHint : t.padHint}
+                  hint={!guided ? undefined : step ? '' : mouse ? t.mousePadHint : t.padHint}
                   onTouchStart={padTouchStart}
                   onTouchMove={padTouchMove}
                   onTouchEnd={padTouchEnd}
@@ -645,9 +657,8 @@ export const SonaPad: React.FC = () => {
 
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className={`flex items-center justify-between gap-4 px-1 ${step ? 'hidden' : ''}`}>
-              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} label={t.hold} holdingLabel={t.holding} />
+              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
               <StopButton
-                label={t.stop}
                 onStop={stopEverything}
                 color={color}
                 activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
@@ -656,7 +667,7 @@ export const SonaPad: React.FC = () => {
             </div>
           </div>
 
-          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             <div
               className="sona-panel p-5"
               style={{
@@ -664,7 +675,7 @@ export const SonaPad: React.FC = () => {
               }}
             >
               {/* timbres first: the basic sounds, then the scenes made with them */}
-              {step !== 'pulse' && (
+              {guided && step !== 'pulse' && !paramStep && (
                 <TimbrePicker
                   timbres={timbres}
                   onChange={
@@ -676,12 +687,13 @@ export const SonaPad: React.FC = () => {
                   locked={step === 'sides' || step === 'four'}
                   color={color}
                   scaleZoned={scaleZoned}
-                  title={guided ? t.timbres : 'Timbre'}
+                  title={t.timbres}
                   hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
                 />
               )}
+              {!guided && <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />}
               {!step && <div className="my-5 h-px bg-border/30" />}
-              {!TIMBRE_STEPS.includes(step!) && <ScenePanel
+              {!paramStep && !TIMBRE_STEPS.includes(step!) && <ScenePanel
                 onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
                 only={step === 'pulse' ? 'pulse' : undefined}
                 color={color}
@@ -689,12 +701,14 @@ export const SonaPad: React.FC = () => {
                 onToggle={() => setScenesOpen((o) => !o)}
                 activeScene={activeScene}
                 lastScene={lastScene}
-                texts={guided ? t : undefined}
+                guided={guided}
               />}
-              {!guided && <div className="my-5 h-px bg-border/30" />}
-              {!guided && (
+              {/* the full app, or in the guide the parameter being taught and then all four */}
+              {(!guided || paramStep || (!step && progress.unlocked >= 2)) && (
+              <>
+              {(!guided || !step) && <div className="my-5 h-px bg-border/30" />}
               <ControlPanel
-                hideTimbre
+                only={guided ? paramStep ?? 'params' : undefined}
                 timbres={timbres}
                 onTimbresChange={updateTimbres}
                 mappingX={mappings.x}
@@ -709,14 +723,14 @@ export const SonaPad: React.FC = () => {
                 onMappingYChange={(v) => updateMapping('y', v)}
                 onTonalAxisChange={updateTonalAxis}
                 onExpressionModeChange={updateExpressionMode}
-                onColorChange={updateColor}
+                onColorChange={tried(updateColor)}
                 onVolumeChange={updateVolume}
-                onTrailDurationChange={setTrailDuration}
-                onGlowSizeChange={setGlowSize}
+                onTrailDurationChange={tried(setTrailDuration)}
+                onGlowSizeChange={tried(setGlowSize)}
                 echoTime={echoTime}
                 tempo={tempo}
                 tempoControl={<TempoControl looper={looper} />}
-                onEchoTimeChange={setEchoTime}
+                onEchoTimeChange={tried(setEchoTime)}
                 isTonal={isTonal}
                 onModeChange={handleModeChange}
                 scaleZoned={scaleZoned}
@@ -730,6 +744,7 @@ export const SonaPad: React.FC = () => {
                   />
                 }
               />
+              </>
               )}
             </div>
 
@@ -757,7 +772,7 @@ export const SonaPad: React.FC = () => {
         <footer className="mt-8 pt-4 border-t border-border/50">
           <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
             <p className="opacity-60">
-              Multitouch • Synesthesia • Gesture • Sound • Color
+              {tr('Multitouch • Synesthesia • Gesture • Sound • Color')}
             </p>
           </div>
         </footer>

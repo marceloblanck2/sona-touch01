@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { back, complete, defaultLang, skip, STEPS, type Progress } from './levels';
+import { back, complete, PARAM_STEPS, skip, startPhase, STEPS, type Progress } from './levels';
 import { TEXTS } from './texts';
 import { SCENES } from '../presets/scenes';
 
-const start: Progress = { level: 1, step: 0, lang: 'pt' };
+const start: Progress = { level: 1, phase: 1, step: 0, unlocked: 0 };
 
 describe('guide progression', () => {
   it('advances only on the current step', () => {
@@ -29,15 +29,11 @@ describe('guide progression', () => {
       expect(TEXTS.en.about[scene.id]).toBeTruthy();
     }
   });
-  it('picks the language of the device', () => {
-    expect(defaultLang('pt-BR')).toBe('pt');
-    expect(defaultLang('de-DE')).toBe('en');
-    expect(defaultLang(undefined)).toBe('en');
+  it('unlocks a phase when it is finished, and keeps it', () => {
+    let p = startPhase(start, 2);
+    for (const step of PARAM_STEPS) p = complete(p, step);
+    expect(p.unlocked).toBe(2);
+    expect(startPhase(p, 1).unlocked).toBe(2);
   });
-  it('has a blurb for every scene in both languages', () => {
-    for (const scene of SCENES) {
-      expect(TEXTS.pt.blurbs[scene.id]).toBeTruthy();
-      expect(TEXTS.en.blurbs[scene.id]).toBeTruthy();
-    }
-  });
+
 });

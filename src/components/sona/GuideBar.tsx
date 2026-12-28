@@ -1,10 +1,12 @@
 // The guide of level 1: one instruction at a time, always with a way out.
 
 import React from 'react';
-import { STEPS, type Progress, type Step } from '../../levels/levels';
+import { stepsOf, type Progress, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 
 interface GuideBarProps {
+  lang: 'pt' | 'en';
+  onContinue: () => void;
   progress: Progress;
   mouse: boolean;
   /** Where the step really is: in the last steps, outside fullscreen, ask for the arrows again. */
@@ -33,9 +35,9 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
-  const t = TEXTS[progress.lang];
-  const step = shown ?? STEPS[progress.step];
+export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
+  const t = TEXTS[lang];
+  const step = shown ?? stepsOf(progress)[progress.step];
   // playing: the bar only comes back to say what a scene is
   if (!step && progress.playing) {
     return scene ? (
@@ -67,7 +69,17 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, read
           {t.next}
         </button>
       )}
-      {!step && (
+      {!step && progress.phase === 1 && (
+        <>
+          <button type="button" onClick={onContinue} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+            {t.continueParams}
+          </button>
+          <button type="button" onClick={onPlay} className="mt-2 min-h-11 w-full rounded-lg border border-border text-base text-foreground touch-manipulation">
+            {t.playNow}
+          </button>
+        </>
+      )}
+      {!step && progress.phase === 2 && (
         <>
           <button type="button" onClick={onPlay} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
             {t.playNow}

@@ -1,5 +1,6 @@
 // SØNA Pad v2 - Global Stop Button
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { Square } from 'lucide-react';
 import { HSLColor } from '../../utils/colorUtils';
@@ -8,15 +9,14 @@ interface StopButtonProps {
   onStop: () => void;
   color: HSLColor;
   activeVoices: number;
-  label?: string;
 }
 
 export const StopButton: React.FC<StopButtonProps> = ({
   onStop,
   color,
   activeVoices,
-  label = 'Stop',
 }) => {
+  const tr = useTr();
   const hasActiveAudio = activeVoices > 0;
 
   return (
@@ -47,10 +47,10 @@ export const StopButton: React.FC<StopButtonProps> = ({
           ? '0 0 15px hsl(0 70% 50% / 0.2)'
           : 'none',
       }}
-      title="Stop all sound"
+      title={tr('Stop all sound')}
     >
       <Square size={14} fill={hasActiveAudio ? 'currentColor' : 'none'} />
-      <span>{label}</span>
+      <span>{tr('Stop')}</span>
     </button>
   );
 };

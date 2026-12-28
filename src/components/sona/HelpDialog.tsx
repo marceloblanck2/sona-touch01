@@ -1,5 +1,6 @@
 // The "?" button: a short sheet on how to play. Five or six lines, not a manual.
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { HelpCircle } from 'lucide-react';
 import {
@@ -22,12 +23,14 @@ const LINES: { title: string; text: string }[] = [
   { title: 'Scenes', text: 'One tap to a starting point with its own sound. Pick one, then change anything.' },
 ];
 
-export const HelpDialog: React.FC<{ color: HSLColor }> = ({ color }) => (
+export const HelpDialog: React.FC<{ color: HSLColor }> = ({ color }) => {
+  const tr = useTr();
+  return (
   <Dialog>
     <DialogTrigger asChild>
       <button
         type="button"
-        aria-label="How it works"
+        aria-label={tr('How it works')}
         className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs transition-colors hover:brightness-125"
         style={{
           color: `hsl(${color.h} ${color.s}% ${Math.min(color.l + 15, 85)}%)`,
@@ -36,22 +39,23 @@ export const HelpDialog: React.FC<{ color: HSLColor }> = ({ color }) => (
         }}
       >
         <HelpCircle size={16} />
-        <span className="hidden sm:inline">How it works</span>
+        <span className="hidden sm:inline">{tr('How it works')}</span>
       </button>
     </DialogTrigger>
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>How it works</DialogTitle>
-        <DialogDescription>Touch, color, sound. A few things to try.</DialogDescription>
+        <DialogTitle>{tr('How it works')}</DialogTitle>
+        <DialogDescription>{tr('Touch, color, sound. A few things to try.')}</DialogDescription>
       </DialogHeader>
       <dl className="space-y-3">
         {LINES.map((line) => (
           <div key={line.title}>
-            <dt className="text-sm font-medium text-foreground">{line.title}</dt>
-            <dd className="text-sm leading-snug text-muted-foreground">{line.text}</dd>
+            <dt className="text-sm font-medium text-foreground">{tr(line.title)}</dt>
+            <dd className="text-sm leading-snug text-muted-foreground">{tr(line.text)}</dd>
           </div>
         ))}
       </dl>
     </DialogContent>
   </Dialog>
-);
+  );
+};
