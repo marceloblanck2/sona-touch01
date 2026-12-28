@@ -20,6 +20,7 @@ interface Texts {
   restart: string;
   subtitle: string;
   scenes: string;
+  scenesHint: string;
   timbres: string;
   timbreHint: string;
   timbreZones: string;
@@ -41,9 +42,9 @@ export const TEXTS: Record<Lang, Texts> = {
       finger: 'Toque no círculo e solte.',
       up: 'Segure e arraste.',
       twoFingers: 'Toque com dois dedos ou mais.',
-      pulse: 'Aperte o botão que pisca.',
+      pulse: 'Estas são as Cenas: sons prontos. Aperte Pulse.',
       drum: 'É um tambor. Bata!',
-      air: 'Aperte o botão que pisca.',
+      air: 'Estes são os Timbres: 4 jeitos de soar. Aperte Air.',
       sides: 'Cada metade tem um som diferente. Experimente!',
       fullscreen: 'Aperte as setas para ter uma área maior.',
       hold: 'Toque e depois aperte Segurar. O som continua sozinho.',
@@ -79,8 +80,9 @@ export const TEXTS: Record<Lang, Texts> = {
     restart: 'Recomeçar o guia',
     subtitle: 'Um protótipo do SØM: som, luz e gesto.',
     scenes: 'Cenas',
+    scenesHint: 'Sons prontos, cada um com sua cor e efeito.',
     timbres: 'Timbres',
-    timbreHint: 'Escolha mais de um para dividir a tela.',
+    timbreHint: '4 jeitos de soar. Com mais de um, a tela se divide.',
     timbreZones: 'Cada parte da tela tem um timbre.',
     timbreScaleZoned: 'Esta cena já vem dividida. Para dividir por timbres, escolha antes a cena Glide.',
     blurbs: {
@@ -107,9 +109,9 @@ export const TEXTS: Record<Lang, Texts> = {
       finger: 'Touch the circle and let go.',
       up: 'Hold and drag.',
       twoFingers: 'Touch with two fingers or more.',
-      pulse: 'Press the blinking button.',
+      pulse: 'These are the Scenes: ready-made sounds. Press Pulse.',
       drum: 'It is a drum. Hit it!',
-      air: 'Press the blinking button.',
+      air: 'These are the Timbres: 4 kinds of sound. Press Air.',
       sides: 'Each half has its own sound. Try both!',
       fullscreen: 'Press the arrows for a bigger area.',
       hold: 'Touch, then press Hold. The sound keeps playing.',
@@ -145,8 +147,9 @@ export const TEXTS: Record<Lang, Texts> = {
     restart: 'Restart guide',
     subtitle: 'A SØM prototype: sound, light and gesture.',
     scenes: 'Scenes',
+    scenesHint: 'Ready-made sounds, each with its own colour and effect.',
     timbres: 'Sounds',
-    timbreHint: 'Pick more than one to split the screen.',
+    timbreHint: '4 kinds of sound. Pick more than one to split the screen.',
     timbreZones: 'Each part of the screen has its own sound.',
     timbreScaleZoned: 'This scene is already split. To split by sound, pick Glide first.',
     blurbs: {

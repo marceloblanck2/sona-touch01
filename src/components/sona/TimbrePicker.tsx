@@ -12,9 +12,11 @@ interface TimbrePickerProps {
   scaleZoned: boolean;
   title: string;
   hint: string;
+  /** Guide step: only this timbre can be tapped, and it blinks where it lives. */
+  only?: Timbre;
 }
 
-export const TimbrePicker: React.FC<TimbrePickerProps> = ({ timbres, onChange, color, scaleZoned, title, hint }) => {
+export const TimbrePicker: React.FC<TimbrePickerProps> = ({ timbres, onChange, color, scaleZoned, title, hint, only }) => {
   const toggle = (option: Timbre) => {
     if (scaleZoned) return onChange([option]);
     const next = timbres.includes(option)
@@ -24,15 +26,16 @@ export const TimbrePicker: React.FC<TimbrePickerProps> = ({ timbres, onChange, c
   };
   return (
     <div className="space-y-1">
-      <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{title}</span>
+      <span className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground">{title}</span>
       <div className="grid grid-cols-4 gap-2">
         {TIMBRE_ORDER.map((option) => (
           <button
             key={option}
             type="button"
             onClick={() => toggle(option)}
+            disabled={!!only && only !== option}
             aria-pressed={timbres.includes(option)}
-            className="h-11 rounded-lg text-xs font-medium"
+            className={`h-11 rounded-lg text-xs font-medium ${!only ? '' : only === option ? 'ring-4 ring-foreground animate-pulse' : 'opacity-30'}`}
             style={{
               background: timbres.includes(option) ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)` : 'hsl(220 15% 12%)',
               border: timbres.includes(option) ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)` : '1px solid hsl(220 15% 18%)',

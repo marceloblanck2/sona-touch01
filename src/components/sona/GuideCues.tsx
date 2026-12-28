@@ -1,4 +1,4 @@
-// Level 1: where to touch, drawn over the pad, and the one button a step needs.
+// Level 1: where to touch, drawn over the pad.
 
 import React from 'react';
 import type { Step } from '../../levels/levels';
@@ -16,15 +16,4 @@ export const PadCue: React.FC<{ step: Step }> = ({ step }) => (
       </>
     )}
   </div>
-);
-
-export const CueButton: React.FC<{ label: string; color: string; onPress: () => void }> = ({ label, color, onPress }) => (
-  <button
-    type="button"
-    onClick={onPress}
-    className="mt-2 min-h-14 w-full rounded-lg text-lg font-semibold text-foreground ring-4 animate-pulse touch-manipulation"
-    style={{ background: `${color.replace(')', ' / 0.35)')}`, ['--tw-ring-color' as string]: color }}
-  >
-    {label}
-  </button>
 );

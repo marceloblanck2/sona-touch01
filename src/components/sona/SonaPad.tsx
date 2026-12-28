@@ -25,7 +25,7 @@ import { ECHO } from '../../utils/constants';
 import { back, complete, loadProgress, saveProgress, skip, STEPS, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
-import { CueButton, PadCue } from './GuideCues';
+import { PadCue } from './GuideCues';
 import { TimbrePicker } from './TimbrePicker';
 
 const clamp = (value: number, min: number, max: number) =>
@@ -353,6 +353,14 @@ export const SonaPad: React.FC = () => {
     if (window.innerWidth < 1024) padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [handleLoadScene, guided]);
 
+  // the guide goes to where a control lives, and comes back to the pad to play
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.innerWidth >= 1024) return;
+    if (step === 'pulse' || step === 'air') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (step === 'drum' || step === 'sides') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [step]);
+
   const guideBar = guided && (
     <GuideBar
       progress={progress}
@@ -511,26 +519,6 @@ export const SonaPad: React.FC = () => {
         {guided && (
           <div className="sticky top-1 z-40 lg:static">
             {guideBar}
-            {step === 'pulse' && (
-              <CueButton
-                label="Pulse"
-                color="hsl(340 80% 58%)"
-                onPress={() => {
-                  handleLoadScene(SCENES.find((s) => s.id === 'pulse')!);
-                  done('pulse');
-                }}
-              />
-            )}
-            {step === 'air' && (
-              <CueButton
-                label="Air"
-                color="hsl(210 70% 55%)"
-                onPress={() => {
-                  updateTimbres(['pure', 'perc']);
-                  done('air');
-                }}
-              />
-            )}
           </div>
         )}
 
@@ -641,27 +629,29 @@ export const SonaPad: React.FC = () => {
             </div>
           </div>
 
-          <div className={`lg:col-span-4 space-y-6 ${step ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'air' ? 'hidden' : ''}`}>
             <div
               className="sona-panel p-5"
               style={{
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
-              <ScenePanel
-                onLoad={pickScene}
+              {step !== 'air' && <ScenePanel
+                onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
+                only={step === 'pulse' ? 'pulse' : undefined}
                 color={color}
-                open={scenesOpen}
+                open={scenesOpen || step === 'pulse'}
                 onToggle={() => setScenesOpen((o) => !o)}
                 activeScene={activeScene}
                 lastScene={lastScene}
                 texts={guided ? t : undefined}
-              />
-              <div className="my-5 h-px bg-border/30" />
-              {guided ? (
+              />}
+              {!step && <div className="my-5 h-px bg-border/30" />}
+              {step === 'pulse' ? null : guided ? (
                 <TimbrePicker
                   timbres={timbres}
-                  onChange={updateTimbres}
+                  onChange={step === 'air' ? () => { updateTimbres(['pure', 'perc']); done('air'); } : updateTimbres}
+                  only={step === 'air' ? 'pure' : undefined}
                   color={color}
                   scaleZoned={scaleZoned}
                   title={t.timbres}

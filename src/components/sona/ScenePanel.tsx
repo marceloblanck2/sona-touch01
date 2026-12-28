@@ -17,7 +17,9 @@ interface ScenePanelProps {
   /** The last scene loaded, even if it was changed afterwards. Used for the collapsed title. */
   lastScene: Scene | null;
   /** Level 1: translated labels, and no recipe with the advanced parameters. */
-  texts?: { scenes: string; hide: string; show: string; blurbs: Record<string, string> };
+  texts?: { scenes: string; scenesHint: string; hide: string; show: string; blurbs: Record<string, string> };
+  /** Guide step: only this scene can be tapped, and it blinks where it lives. */
+  only?: string;
 }
 
 export const ScenePanel: React.FC<ScenePanelProps> = ({
@@ -28,6 +30,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
   activeScene,
   lastScene,
   texts,
+  only,
 }) => (
   <div className="space-y-2">
     <button
@@ -36,7 +39,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
       aria-expanded={open}
       className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
     >
-      <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+      <span className={texts ? 'text-sm font-semibold uppercase tracking-[0.14em] text-foreground' : 'text-[10px] uppercase tracking-[0.18em] text-muted-foreground'}>
         {texts?.scenes ?? 'Scenes'}
         {!open && lastScene && (
           <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
@@ -53,6 +56,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
 
     {open && (
       <>
+        {texts && <p className="text-xs text-muted-foreground">{texts.scenesHint}</p>}
         <div className="grid grid-cols-2 gap-2">
           {SCENES.map((scene) => {
             const active = activeScene?.id === scene.id;
@@ -61,8 +65,9 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
                 key={scene.id}
                 type="button"
                 onClick={() => onLoad(scene)}
+                disabled={!!only && only !== scene.id}
                 aria-pressed={active}
-                className="min-h-[52px] rounded-lg px-3 py-2 text-left transition-colors hover:brightness-125 active:brightness-150"
+                className={`min-h-[52px] rounded-lg px-3 py-2 text-left transition-colors hover:brightness-125 active:brightness-150 ${!only ? '' : only === scene.id ? 'ring-4 ring-foreground animate-pulse' : 'opacity-30'}`}
                 style={{
                   background: active ? 'hsl(220 15% 15%)' : 'hsl(220 15% 11%)',
                   border: `1px solid hsl(${scene.color.h} ${scene.color.s}% ${scene.color.l}% / ${active ? 0.55 : 0.12})`,
