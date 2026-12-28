@@ -11,7 +11,7 @@ interface HeaderProps {
   onLang?: (lang: 'pt' | 'en') => void;
 }
 
-const BUILD_TAG = 'build 91 (timbres before scenes)';
+const BUILD_TAG = 'build 92 (timbres above scenes)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

@@ -158,7 +158,7 @@ export const TEXTS: Record<Lang, Texts> = {
     subtitle: 'A SØM prototype: sound, light and gesture.',
     scenes: 'Scenes',
     scenesHint: 'Ready-made sounds, each with its own colour and effect.',
-    timbres: 'Sounds',
+    timbres: 'Timbres',
     timbreHint: '4 kinds of sound. Pick more than one to split the screen.',
     timbreZones: 'Each part of the screen has its own sound.',
     timbreScaleZoned: 'This scene is already split. To split by sound, pick Glide first.',

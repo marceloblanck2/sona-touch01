@@ -35,6 +35,8 @@ interface ControlPanelProps {
   fieldSelector?: React.ReactNode;
   /** True when the pad is split by scale: timbre zones are off and one timbre is chosen. */
   scaleZoned?: boolean;
+  /** The page shows the timbres on their own, above the scenes. */
+  hideTimbre?: boolean;
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -167,6 +169,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onModeChange,
   fieldSelector,
   scaleZoned = false,
+  hideTimbre = false,
 }) => {
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
@@ -327,7 +330,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   return (
     <div className="space-y-4">
       {modeBlock}
-      {timbreBlock}
+      {!hideTimbre && timbreBlock}
       {!isTonal && colorBlock}
       {levelsBlock}
       {isTonal && colorBlock}

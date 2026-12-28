@@ -649,18 +649,8 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
-              {!TIMBRE_STEPS.includes(step!) && <ScenePanel
-                onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
-                only={step === 'pulse' ? 'pulse' : undefined}
-                color={color}
-                open={scenesOpen || step === 'pulse'}
-                onToggle={() => setScenesOpen((o) => !o)}
-                activeScene={activeScene}
-                lastScene={lastScene}
-                texts={guided ? t : undefined}
-              />}
-              {!step && <div className="my-5 h-px bg-border/30" />}
-              {step === 'pulse' ? null : guided ? (
+              {/* timbres first: the basic sounds, then the scenes made with them */}
+              {step !== 'pulse' && (
                 <TimbrePicker
                   timbres={timbres}
                   onChange={
@@ -672,11 +662,25 @@ export const SonaPad: React.FC = () => {
                   locked={step === 'sides' || step === 'four'}
                   color={color}
                   scaleZoned={scaleZoned}
-                  title={t.timbres}
+                  title={guided ? t.timbres : 'Timbre'}
                   hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
                 />
-              ) : (
+              )}
+              {!step && <div className="my-5 h-px bg-border/30" />}
+              {!TIMBRE_STEPS.includes(step!) && <ScenePanel
+                onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
+                only={step === 'pulse' ? 'pulse' : undefined}
+                color={color}
+                open={scenesOpen || step === 'pulse'}
+                onToggle={() => setScenesOpen((o) => !o)}
+                activeScene={activeScene}
+                lastScene={lastScene}
+                texts={guided ? t : undefined}
+              />}
+              {!guided && <div className="my-5 h-px bg-border/30" />}
+              {!guided && (
               <ControlPanel
+                hideTimbre
                 timbres={timbres}
                 onTimbresChange={updateTimbres}
                 mappingX={mappings.x}
