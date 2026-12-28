@@ -88,7 +88,7 @@ const TONAL_GAIN_SLOPE = 0.5;
 const TONAL_GAIN_MAX = 1.1;
 const tonalGainScale = (intensity: number) =>
   Math.min(TONAL_GAIN_MAX, TONAL_GAIN_FLOOR + TONAL_GAIN_SLOPE * intensity);
-const PURE_LEVEL = 0.8; // matched by ear-level (RMS) to the current timbre
+const PURE_LEVEL = 0.6; // below the RMS match: by ear it covered the hit
 // Tone timbres ('light', 'heavy'): one PeriodicWave oscillator + one low-pass.
 // The oscillator runs BELOW the note (octave), so the harmonics of the wave map to the note
 // like this ('light', octave 0.5): harmonic 2 of the wave is the note, 6 is its 3rd, 10 its 5th.
@@ -131,8 +131,8 @@ const PERC = {
   BODY_MAX: 420,
   NOISE_MIN: 1200,
   NOISE_MAX: 4500,
-  NOISE_LEVEL: 0.9,
-  BODY_LEVEL: 0.7,
+  NOISE_LEVEL: 1.6,
+  BODY_LEVEL: 1.25,
   LENGTH: 0.45, // seconds before the sources are stopped
   RELEASE: 0.6, // seconds the voice fades after lifting the finger (the hit rings out)
   BURSTS: [
