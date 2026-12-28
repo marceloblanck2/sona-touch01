@@ -1,5 +1,6 @@
 // SØNA Pad v2 - XY Mapping Selector Component
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { MAPPING_OPTIONS, MappingOption } from '../../utils/constants';
 import { HSLColor } from '../../utils/colorUtils';
@@ -24,6 +25,7 @@ export const MappingSelector: React.FC<MappingSelectorProps> = ({
   onChange,
   color,
 }) => {
+  const tr = useTr();
   return (
     <div className="flex items-center gap-3">
       <span 
@@ -39,7 +41,7 @@ export const MappingSelector: React.FC<MappingSelectorProps> = ({
             borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.3)`,
           }}
         >
-          <SelectValue placeholder="Select mapping" />
+          <SelectValue placeholder={tr('Select mapping')} />
         </SelectTrigger>
         <SelectContent className="bg-card border-border">
           {MAPPING_OPTIONS.map((option) => (
@@ -48,7 +50,7 @@ export const MappingSelector: React.FC<MappingSelectorProps> = ({
               value={option.value}
               className="text-foreground focus:bg-muted focus:text-foreground"
             >
-              {option.label}
+              {tr(option.label)}
             </SelectItem>
           ))}
         </SelectContent>

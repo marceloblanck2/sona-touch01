@@ -1,5 +1,6 @@
 // Holds the current note in the background, like a sustain pedal.
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { Pin, PinOff } from 'lucide-react';
 import { HSLColor } from '../../utils/colorUtils';
@@ -11,6 +12,7 @@ interface LockButtonProps {
 }
 
 export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, color }) => {
+  const tr = useTr();
   const Icon = lockedNote ? Pin : PinOff;
 
   return (
@@ -38,10 +40,10 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, co
           ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
           : '1px solid hsl(220 15% 18%)',
       }}
-      title="Hold the note after you lift your finger, press again to release (space bar)"
+      title={tr('Hold the note after you lift your finger, press again to release (space bar)')}
     >
       <Icon size={14} />
-      <span>{lockedNote ? `Holding ${lockedNote}` : 'Hold'}</span>
+      <span>{lockedNote ? `${tr('Holding')} ${lockedNote}` : tr('Hold')}</span>
     </button>
   );
 };

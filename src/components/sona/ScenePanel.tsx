@@ -2,6 +2,7 @@
 // The panel can be hidden, and the loaded scene shows its recipe: the settings it applied,
 // written with the names the control panel uses.
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SCENES, Scene, sceneRecipe } from '../../presets/scenes';
@@ -25,7 +26,9 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
   onToggle,
   activeScene,
   lastScene,
-}) => (
+}) => {
+  const tr = useTr();
+  return (
   <div className="space-y-2">
     <button
       type="button"
@@ -34,16 +37,16 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
       className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
     >
       <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-        Scenes
+        {tr('Scenes')}
         {!open && lastScene && (
           <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
             {lastScene.name}
-            {activeScene ? '' : ' (changed)'}
+            {activeScene ? '' : tr(' (changed)')}
           </span>
         )}
       </span>
       <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
-        {open ? 'Hide' : 'Show'}
+        {tr(open ? 'Hide' : 'Show')}
         <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </span>
     </button>
@@ -73,7 +76,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
                   <span className="text-sm font-medium text-foreground truncate">{scene.name}</span>
                 </span>
                 <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground/75">
-                  {scene.blurb}
+                  {tr(scene.blurb)}
                 </span>
               </button>
             );
@@ -89,20 +92,21 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
             }}
           >
             <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-              How {activeScene.name} is set
+              {tr('How {name} is set', { name: activeScene.name })}
             </div>
             <ul className="space-y-0.5 text-[11px] leading-snug text-foreground/85">
-              {sceneRecipe(activeScene).map((line) => (
+              {sceneRecipe(activeScene, tr).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           </div>
         ) : (
           <p className="text-[10px] text-muted-foreground/70">
-            Starting points. Pick one to see how it is set, then change anything.
+            {tr('Starting points. Pick one to see how it is set, then change anything.')}
           </p>
         )}
       </>
     )}
   </div>
-);
+  );
+};

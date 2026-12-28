@@ -1,4 +1,5 @@
 // Compose mode: the loop button, its controls and the recorded line.
+import { useTr } from '../../i18n';
 import React, { useEffect, useState } from 'react';
 import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X, Pencil } from 'lucide-react';
 import { Looper, BPM, METERS, MAX_LINES, Meter, LoopEvent } from '../../loop/looper';
@@ -27,6 +28,7 @@ const plain = { borderColor: 'hsl(220 15% 18%)', background: 'hsl(220 15% 12%)',
 
 export const LoopButton: React.FC<{ looper: Looper; onPress: () => void }> = ({ looper, onPress }) => {
   useFrame();
+  const tr = useTr();
   const { countBeat } = looper.progress();
   const [Icon, label] = {
     empty: [Circle, 'Rec'],
@@ -49,21 +51,22 @@ export const LoopButton: React.FC<{ looper: Looper; onPress: () => void }> = ({ 
         : plain}
     >
       <Icon size={14} />
-      <span>{label}</span>
+      <span>{tr(label)}</span>
     </button>
   );
 };
 
 /** −, BPM, + and Tap. One tempo for the loop and for the echo; fixed while something is recorded. */
 const TempoButtons: React.FC<{ looper: Looper }> = ({ looper }) => {
+  const tr = useTr();
   const empty = looper.state === 'empty';
   return (
     <>
-      <button type="button" aria-label="Slower" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm - BPM.STEP)}>
+      <button type="button" aria-label={tr('Slower')} className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm - BPM.STEP)}>
         <Minus size={14} />
       </button>
       <span className="w-16 text-center tabular-nums">{looper.bpm} BPM</span>
-      <button type="button" aria-label="Faster" className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm + BPM.STEP)}>
+      <button type="button" aria-label={tr('Faster')} className={box} style={plain} disabled={!empty} onClick={() => looper.setBpm(looper.bpm + BPM.STEP)}>
         <Plus size={14} />
       </button>
       <button type="button" className={box} style={plain} disabled={!empty}
@@ -78,6 +81,7 @@ const TempoButtons: React.FC<{ looper: Looper }> = ({ looper }) => {
 
 /** The tempo row under Echo Time, outside Compose's panel. */
 export const TempoControl: React.FC<{ looper: Looper }> = ({ looper }) => {
+  const tr = useTr();
   useFrame();
   return (
     <div className="space-y-1">
@@ -85,7 +89,7 @@ export const TempoControl: React.FC<{ looper: Looper }> = ({ looper }) => {
         <TempoButtons looper={looper} />
       </div>
       {looper.state !== 'empty' && (
-        <p className="text-right text-[10px] text-muted-foreground/70">Tempo fixed by the loop. Clear it in Compose to change.</p>
+        <p className="text-right text-[10px] text-muted-foreground/70">{tr('Tempo fixed by the loop. Clear it in Compose to change.')}</p>
       )}
     </div>
   );
@@ -108,6 +112,7 @@ function strokes(events: LoopEvent[], length: number): string[] {
 }
 
 export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: () => void; color: HSLColor }> = ({ looper, onPress, onEdit, color }) => {
+  const tr = useTr();
   useFrame();
   const bars = looper.getBars();
   const { clicks, accents, name } = looper.meter;
@@ -122,35 +127,35 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
       <div className="flex flex-wrap items-center gap-2">
         <LoopButton looper={looper} onPress={onPress} />
         <button type="button" className={box} style={plain} disabled={empty} onClick={() => looper.clear()}>
-          <Trash2 size={14} /> Clear
+          <Trash2 size={14} /> {tr('Clear')}
         </button>
         <button type="button" className={box} aria-pressed={looper.grid !== 0} onClick={() => looper.cycleGrid()}
           style={looper.grid ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}>
-          Quantize {GRID_LABELS[looper.grid]}
+          {tr('Quantize {v}', { v: tr(GRID_LABELS[looper.grid]) })}
         </button>
         <button type="button" className={box} style={plain} disabled={!looper.lineCount || looper.dub !== 'off'} onClick={onEdit}>
-          <Pencil size={14} /> Edit
+          <Pencil size={14} /> {tr('Edit')}
         </button>
         {looper.lineCount > 0 && looper.lineCount < MAX_LINES && looper.dub === 'off' && (
           <button type="button" className={box} style={plain} disabled={looper.state !== 'playing' || !!region}
             onPointerDown={(e) => { e.preventDefault(); looper.addLine(); }}
             onClick={(e) => { if (e.detail === 0) looper.addLine(); }}>
-            <Plus size={14} /> Line {looper.lineCount + 1}
+            <Plus size={14} /> {tr('Line {n}', { n: looper.lineCount + 1 })}
           </button>
         )}
         {(looper.lineCount > 1 || looper.dub !== 'off') && (
           <button type="button" className={box} style={looper.dub === 'recording' ? recordingStyle : plain} onClick={() => looper.removeLine()}>
             <X size={14} />
-            {looper.dub === 'armed' ? `Line ${looper.lineCount + 1} in ${looper.beatsToRestart()}` : looper.dub === 'recording' ? `Recording line ${looper.lineCount + 1}` : `Line ${looper.lineCount}`}
+            {looper.dub === 'armed' ? tr('Line {n} in {beats}', { n: looper.lineCount + 1, beats: looper.beatsToRestart() }) : looper.dub === 'recording' ? tr('Recording line {n}', { n: looper.lineCount + 1 }) : tr('Line {n}', { n: looper.lineCount })}
           </button>
         )}
         {looper.canUndo && (
           <button type="button" className={box} style={plain} onClick={() => looper.undo()}>
-            <Undo2 size={14} /> Undo
+            <Undo2 size={14} /> {tr('Undo')}
           </button>
         )}
         <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
-          <select aria-label="Time signature" className={box} style={plain} disabled={!empty} value={name}
+          <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
             // blur so the space bar goes back to the loop button
             onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
             {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
@@ -159,7 +164,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
         </div>
       </div>
       {(looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
-        <div className="flex gap-1" role="group" aria-label="Bars that repeat">
+        <div className="flex gap-1" role="group" aria-label={tr('Bars that repeat')}>
           {Array.from({ length: bars }, (_, i) => {
             const on = !region || (i >= region.from && i <= region.to);
             return (
@@ -171,12 +176,12 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
               </button>
             );
           })}
-          <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>All</button>
+          <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>{tr('All')}</button>
         </div>
       )}
       {Array.from({ length: lines }, (_, line) => (
       <div key={line} className="flex items-center gap-2">
-      <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={`flex-1 min-w-0 rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={`Loop line ${line + 1}`}>
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={`flex-1 min-w-0 rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={tr('Loop line {n}', { n: line + 1 })}>
         {Array.from({ length: beats - 1 }, (_, i) => (
           <line key={i} x1={((i + 1) / beats) * 100} x2={((i + 1) / beats) * 100} y1="0" y2="60" vectorEffect="non-scaling-stroke"
             stroke="hsl(220 15% 40%)" strokeOpacity={(i + 1) % clicks === 0 ? 0.9 : accents.includes((i + 1) % clicks) ? 0.55 : 0.2} />
@@ -192,13 +197,13 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
         )}
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
-        <input type="range" min="0" max="100" step="5" aria-label={`Volume of line ${line + 1}`} className="w-16 shrink-0 h-8"
+        <input type="range" min="0" max="100" step="5" aria-label={tr('Volume of line {n}', { n: line + 1 })} className="w-16 shrink-0 h-8"
           style={{ accentColor: lineColor(line, ink) }} disabled={line >= looper.lineCount}
           value={Math.round(looper.getVolume(line) * 100)} onChange={(e) => looper.setVolume(line, Number(e.target.value) / 100)} />
       </div>
       ))}
       <p className="text-xs text-muted-foreground">
-        Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (8 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.
+        {tr('Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (8 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.')}
       </p>
     </div>
   );

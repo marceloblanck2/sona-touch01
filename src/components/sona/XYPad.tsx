@@ -1,4 +1,5 @@
 import React, { useRef, useCallback, useState, useEffect } from 'react';
+import { useTr } from '../../i18n';
 import { HSLColor } from '../../utils/colorUtils';
 import { TrailCanvas } from './TrailCanvas';
 import { audioEngine, NoteMarker } from '../../audio/AudioEngine';
@@ -147,6 +148,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   frequencyAxis = 'x',
   zones,
 }) => {
+  const tr = useTr();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [touchPoints, setTouchPoints] = useState<Map<number, TouchPoint>>(new Map());
@@ -1086,7 +1088,7 @@ export const XYPad: React.FC<XYPadProps> = ({
               className="mt-2 text-[10px] sm:text-[11px] tracking-[0.35em] uppercase"
               style={{ opacity: 0.81, color: `hsl(${bgHue} ${bgSat}% ${bgLight}%)` }}
             >
-              a SØM prototype
+              {tr('A SØM PROTOTYPE')}
             </div>
 
             <div
@@ -1100,7 +1102,7 @@ export const XYPad: React.FC<XYPadProps> = ({
             className="absolute bottom-6 left-0 right-0 text-center text-xs sm:text-sm text-muted-foreground/60 select-none"
             aria-hidden
           >
-            Touch and drag to play
+            {tr('Touch and drag to play')}
           </div>
         </div>
       )}

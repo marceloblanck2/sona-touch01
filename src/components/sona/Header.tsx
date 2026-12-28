@@ -1,4 +1,5 @@
 import React from 'react';
+import { setLang, useLang, useTr } from '../../i18n';
 import { HSLColor } from '../../utils/colorUtils';
 import { HelpDialog } from './HelpDialog';
 
@@ -6,11 +7,13 @@ interface HeaderProps {
   color: HSLColor;
 }
 
-const BUILD_TAG = 'build 70 (app name)';
+const BUILD_TAG = 'build 71 (português and English, timbres on top)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
 export const Header: React.FC<HeaderProps> = ({ color }) => {
+  const tr = useTr();
+  const lang = useLang();
   return (
     <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
@@ -32,7 +35,7 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
           className="text-[11px] text-muted-foreground tracking-wide"
           style={{ textShadow: '0 1px 1px rgba(0,0,0,0.2)' }}
         >
-          A SØM prototype: sound, light and gesture.
+          {tr('A SØM prototype: sound, light and gesture.')}
         </span>
         </div>
 
@@ -51,7 +54,17 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
         )}
       </div>
 
-      <HelpDialog color={color} />
+      <div className="flex shrink-0 items-start gap-2">
+        <HelpDialog color={color} />
+        <button
+          type="button"
+          aria-label={lang === 'pt' ? 'Switch to English' : 'Mudar para português'}
+          className="min-h-11 min-w-11 rounded-md border border-border/60 text-xs uppercase text-foreground touch-manipulation"
+          onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}
+        >
+          {lang === 'pt' ? 'en' : 'pt'}
+        </button>
+      </div>
     </header>
   );
 };

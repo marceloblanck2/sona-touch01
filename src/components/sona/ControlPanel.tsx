@@ -1,5 +1,6 @@
 // SØNA Pad v2 - Control Panel Component
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
 import { ColorPicker } from './ColorPicker';
@@ -61,13 +62,14 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
   onPlus,
   disabled = false,
 }) => {
+  const tr = useTr();
   return (
     <div
       className="grid grid-cols-[104px_32px_52px_32px] items-center gap-2 justify-start"
       style={disabled ? { opacity: 0.35, pointerEvents: 'none' } : undefined}
     >
       <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground text-left">
-        {label}
+        {tr(label)}
       </div>
 
       <button
@@ -79,13 +81,13 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
           color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
           background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.05)`,
         }}
-        aria-label={`Decrease ${label}`}
+        aria-label={tr('Decrease {label}', { label: tr(label) })}
       >
         –
       </button>
 
       <div className="text-sm text-center text-foreground/90">
-        {value}
+        {tr(value)}
       </div>
 
       <button
@@ -97,7 +99,7 @@ const InlineStepper: React.FC<InlineStepperProps> = ({
           color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
           background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.05)`,
         }}
-        aria-label={`Increase ${label}`}
+        aria-label={tr('Increase {label}', { label: tr(label) })}
       >
         +
       </button>
@@ -118,6 +120,7 @@ const PillButton: React.FC<PillButtonProps> = ({
   color,
   onClick,
 }) => {
+  const tr = useTr();
   return (
     <button
       type="button"
@@ -135,8 +138,72 @@ const PillButton: React.FC<PillButtonProps> = ({
           : `hsl(${color.h} ${color.s}% ${color.l}% / 0.04)`,
       }}
     >
-      {label}
+      {tr(label)}
     </button>
+  );
+};
+
+/** The timbres, on their own: they come first on the page, above the scenes. */
+export const TimbreSection: React.FC<Pick<ControlPanelProps, 'timbres' | 'onTimbresChange' | 'color' | 'scaleZoned'>> = ({
+  timbres,
+  onTimbresChange,
+  color,
+  scaleZoned = false,
+}) => {
+  const tr = useTr();
+  const zoned = timbres.length > 1;
+
+  // Fixed left to right order; at least one timbre stays selected
+  const toggleTimbre = (option: Timbre) => {
+    if (scaleZoned) {
+      onTimbresChange([option]); // scale zones: a single timbre, chosen here
+      return;
+    }
+    const next = timbres.includes(option)
+      ? timbres.filter((t) => t !== option)
+      : TIMBRE_ORDER.filter((t) => t === option || timbres.includes(t));
+    if (next.length > 0) onTimbresChange(next);
+  };
+
+  return (
+    <>
+      <div className="space-y-1">
+        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          {tr('Timbre')}
+        </label>
+        <div className="grid grid-cols-4 gap-2">
+          {TIMBRE_ORDER.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => toggleTimbre(option)}
+              aria-pressed={timbres.includes(option)}
+              className="h-9 [@media(pointer:coarse)]:h-11 rounded-lg text-xs font-medium transition-all"
+              style={{
+                background:
+                  timbres.includes(option)
+                    ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`
+                    : 'hsl(220 15% 12%)',
+                border:
+                  timbres.includes(option)
+                    ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
+                    : '1px solid hsl(220 15% 18%)',
+              }}
+            >
+              {TIMBRE_LABELS[option]}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-muted-foreground/70">
+          {scaleZoned
+            ? tr('Scale zones are on: one timbre for the whole pad.')
+            : zoned
+            ? tr('{n} zones, left to right. Pan is locked per zone, intensity is the same, pitch is on the Y axis.', { n: timbres.length })
+            : tr('Select more than one timbre to split the pad into zones.')}
+        </p>
+      </div>
+
+    </>
   );
 };
 
@@ -168,6 +235,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   fieldSelector,
   scaleZoned = false,
 }) => {
+  const tr = useTr();
   // Below the shortest repeat time the stepper turns the echo off.
   const stepEcho = (direction: 1 | -1) => {
     const steps: number[] = [...ECHO.DIVISIONS];
@@ -178,25 +246,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const zoned = timbres.length > 1;
   const onlyPerc = timbres.length === 1 && timbres[0] === 'perc';
 
-  // Fixed left to right order; at least one timbre stays selected
-  const toggleTimbre = (option: Timbre) => {
-    if (scaleZoned) {
-      onTimbresChange([option]); // scale zones: a single timbre, chosen here
-      return;
-    }
-    const next = timbres.includes(option)
-      ? timbres.filter((t) => t !== option)
-      : TIMBRE_ORDER.filter((t) => t === option || timbres.includes(t));
-    if (next.length > 0) onTimbresChange(next);
-  };
-
   // Panel order: mode, timbres, the colour (under the timbres in Free, under the levels in
   // Tonal, where it only tints the background), the levels, and the mapping at the end.
   const modeBlock = (
     <>
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Mode
+          {tr('Mode')}
         </label>
         <div className="flex gap-2">
           <PillButton
@@ -213,52 +269,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           />
         </div>
         <p className="text-[10px] text-muted-foreground/70">
-          {isTonal
+          {tr(isTonal
             ? 'Notes snap to a scale, so every touch sounds musical.'
-            : 'The pitch glides with your finger, like a string or a theremin.'}
+            : 'The pitch glides with your finger, like a string or a theremin.')}
         </p>
         {isTonal && fieldSelector}
-      </div>
-
-    </>
-  );
-
-  const timbreBlock = (
-    <>
-      <div className="space-y-1">
-        <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Timbre
-        </label>
-        <div className="grid grid-cols-4 gap-2">
-          {TIMBRE_ORDER.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => toggleTimbre(option)}
-              aria-pressed={timbres.includes(option)}
-              className="h-9 [@media(pointer:coarse)]:h-11 rounded-lg text-xs font-medium transition-all"
-              style={{
-                background:
-                  timbres.includes(option)
-                    ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`
-                    : 'hsl(220 15% 12%)',
-                border:
-                  timbres.includes(option)
-                    ? `1px solid hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`
-                    : '1px solid hsl(220 15% 18%)',
-              }}
-            >
-              {TIMBRE_LABELS[option]}
-            </button>
-          ))}
-        </div>
-        <p className="text-[10px] text-muted-foreground/70">
-          {scaleZoned
-            ? 'Scale zones are on: one timbre for the whole pad.'
-            : zoned
-            ? `${timbres.length} zones, left to right. Pan is locked per zone, intensity is the same, pitch is on the Y axis.`
-            : 'Select more than one timbre to split the pad into zones.'}
-        </p>
       </div>
 
     </>
@@ -305,8 +320,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
         {tempoControl}
         <p className="pt-1 text-[10px] leading-snug text-muted-foreground/70">
-          Trail/Reverb: how long the light trail and the room reverb last. Echo Time: the note value
-          between the repeats of a quick tap, at {tempo} BPM (the same tempo as in Compose).
+          {tr('Trail/Reverb: how long the light trail and the room reverb last. Echo Time: the note value between the repeats of a quick tap, at {tempo} BPM (the same tempo as in Compose).', { tempo })}
         </p>
       </div>
     </>
@@ -317,7 +331,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       <div className="space-y-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           {/* In Tonal the notes have their own colours: this one only tints the background */}
-          {isTonal ? 'Background' : 'Brush Color'}
+          {tr(isTonal ? 'Background' : 'Brush Color')}
         </label>
         <ColorPicker color={color} onChange={onColorChange} />
       </div>
@@ -327,30 +341,28 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   return (
     <div className="space-y-4">
       {modeBlock}
-      {timbreBlock}
       {!isTonal && colorBlock}
       {levelsBlock}
       {isTonal && colorBlock}
       <details className="pt-2 border-t border-border/30">
         <summary className="cursor-pointer select-none py-1 [@media(pointer:coarse)]:py-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground hover:text-foreground">
-          Advanced: axes and mapping
+          {tr('Advanced: axes and mapping')}
         </summary>
         <div className="space-y-4 pt-3">
 {zoned ? (
             <p className="text-[10px] text-muted-foreground/70">
-              With zones, pan and intensity are locked and pitch is on the Y axis. Axis, expression and
-              mapping return with a single timbre.
+              {tr('With zones, pan and intensity are locked and pitch is on the Y axis. Axis, expression and mapping return with a single timbre.')}
             </p>
           ) : isTonal ? (
 <>
       <div className="space-y-2 pt-1">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Tonal axis and expression
+          {tr('Tonal axis and expression')}
         </label>
 
         <div className="space-y-1">
           <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Tonal Axis
+            {tr('Tonal Axis')}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -372,7 +384,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <div className="space-y-1 pt-1">
           <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Expression
+            {tr('Expression')}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -405,7 +417,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 <>
       <div className="space-y-2">
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Free mapping
+          {tr('Free mapping')}
         </label>
 
         <MappingSelector

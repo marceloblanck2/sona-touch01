@@ -3,6 +3,7 @@
 // scale zones. Every other scale is under "More scales".
 // "Fluid glissando" is the free mode (no scale), the same as the Free switch.
 
+import { useTr } from '../../i18n';
 import React from 'react';
 import {
   TonalField,
@@ -38,6 +39,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   onScaleZones,
   accentColor,
 }) => {
+  const tr = useTr();
   const zoned = scaleZones.length > 1;
   const zoneSet = zoned ? scaleZoneSetOf(scaleZones) : null;
   const rootPc = currentField ? currentField.rootMidi % 12 : 2;
@@ -95,7 +97,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className={labelClass}>Key</span>
+          <span className={labelClass}>{tr('Key')}</span>
           <select
             className={selectClass}
             style={selectStyle}
@@ -111,7 +113,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
         </label>
 
         <div className="space-y-1">
-          <span className={labelClass}>Mood</span>
+          <span className={labelClass}>{tr('Mood')}</span>
           <div className="grid grid-cols-2 gap-2">
             {(['major', 'minor'] as const).map((m) => (
               <button
@@ -122,7 +124,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
                 className={pillClass}
                 style={pill(mood === m)}
               >
-                {m === 'major' ? 'Major' : 'Minor'}
+                {tr(m === 'major' ? 'Major' : 'Minor')}
               </button>
             ))}
           </div>
@@ -131,7 +133,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
 
       {onScaleZones && (
         <div className="space-y-1">
-          <span className={labelClass}>Split the pad in 4 scales</span>
+          <span className={labelClass}>{tr('Split the pad in 4 scales')}</span>
           <div className="grid grid-cols-2 gap-2">
             {([false, true] as const).map((on) => (
               <button
@@ -142,7 +144,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
                 className={pillClass}
                 style={pill(zoned === on)}
               >
-                {on ? 'On' : 'Off'}
+                {tr(on ? 'On' : 'No')}
               </button>
             ))}
           </div>
@@ -151,21 +153,21 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
 
       <p className="text-[11px] leading-snug text-muted-foreground/75">
         {zoned
-          ? `${SCALE_ZONE_SETS[mood ?? 'major']
-              .map((k) => SCALE_CHOICES.find((c) => c.key === k)?.label ?? k)
-              .join(', ')}, left to right. Where a touch starts picks the scale; then drag freely. One timbre.`
+          ? tr('{v}, left to right. Where a touch starts picks the scale; then drag freely. One timbre.', {
+              v: SCALE_ZONE_SETS[mood ?? 'major'].map((k) => tr(SCALE_CHOICES.find((c) => c.key === k)?.label ?? k)).join(', '),
+            })
           : scaleInfo
-          ? `${scaleInfo.label}: ${scaleInfo.character}.`
-          : 'No scale: the pitch glides.'}
+          ? `${tr(scaleInfo.label)}: ${tr(scaleInfo.character)}.`
+          : tr('No scale: the pitch glides.')}
       </p>
 
       {!zoned && (
         <details className="group">
           <summary className="cursor-pointer select-none text-[11px] text-muted-foreground/80 hover:text-foreground py-1 [@media(pointer:coarse)]:py-3">
-            More scales
+            {tr('More scales')}
           </summary>
           <label className="block space-y-1 pt-1">
-            <span className={labelClass}>Scale</span>
+            <span className={labelClass}>{tr('Scale')}</span>
             <select
               className={selectClass}
               style={selectStyle}
@@ -174,10 +176,10 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
             >
               {SCALE_CHOICES.map((scale) => (
                 <option key={scale.key} value={scale.key}>
-                  {scale.label}
+                  {tr(scale.label)}
                 </option>
               ))}
-              <option value={GLISSANDO}>Fluid glissando</option>
+              <option value={GLISSANDO}>{tr('Fluid glissando')}</option>
             </select>
           </label>
         </details>

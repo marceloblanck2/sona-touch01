@@ -1,8 +1,9 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { useTr } from '../../i18n';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
 import { XYPad } from './XYPad';
-import { ControlPanel, TIMBRE_LABELS } from './ControlPanel';
+import { ControlPanel, TimbreSection, TIMBRE_LABELS } from './ControlPanel';
 import { PresetPanel } from './PresetPanel';
 
 // The Visual presets only change color, size and trail now. Hidden until they become scenes.
@@ -43,6 +44,7 @@ const SHORT_SCALE_LABELS: Record<string, string> = {
 };
 
 export const SonaPad: React.FC = () => {
+  const tr = useTr();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [trailDuration, setTrailDuration] = useState(3);
   const [glowSize, setGlowSize] = useState(0.75);
@@ -269,7 +271,7 @@ export const SonaPad: React.FC = () => {
   const scaleZoned = scaleZones.length > 1;
   const zoned = timbres.length > 1 || scaleZoned;
   const zoneLabels = scaleZoned
-    ? scaleZones.map((f) => SHORT_SCALE_LABELS[f.scaleKey] ?? SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey)
+    ? scaleZones.map((f) => tr(SHORT_SCALE_LABELS[f.scaleKey] ?? SCALE_CHOICES.find((c) => c.key === f.scaleKey)?.label ?? f.scaleKey))
     : zoned
     ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
     : undefined;
@@ -346,11 +348,11 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
                 background: 'hsl(220 15% 12% / 0.9)',
               }}
-              title="Back to controls"
+              title={tr('Controls')}
               aria-label="Back to controls"
             >
               <SlidersHorizontal size={14} />
-              <span>Controls</span>
+              <span>{tr('Controls')}</span>
             </button>
             {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
@@ -398,7 +400,7 @@ export const SonaPad: React.FC = () => {
                   }}
                   className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
                 >
-                  {name}
+                  {tr(name)}
                 </button>
               ))}
             </div>
@@ -423,10 +425,10 @@ export const SonaPad: React.FC = () => {
                   aria-label="Enter fullscreen"
                   className="absolute top-2 right-2 z-20 flex min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-background/40 hover:bg-background/60 transition-colors backdrop-blur-sm touch-manipulation"
                   style={{ color: `hsl(${color.h} ${color.s}% ${color.l}%)` }}
-                  title="Enter Fullscreen"
+                  title={tr('Fullscreen')}
                 >
                   <Maximize2 className="w-4 h-4" />
-                  <span className="text-xs font-medium hidden sm:inline">Fullscreen</span>
+                  <span className="text-xs font-medium hidden sm:inline">{tr('Fullscreen')}</span>
                 </button>
 
                 <XYPad
@@ -473,6 +475,9 @@ export const SonaPad: React.FC = () => {
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
             >
+              {/* timbres first: the basic sounds, then the scenes made with them */}
+              <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
+              <div className="my-5 h-px bg-border/30" />
               <ScenePanel
                 onLoad={handleLoadScene}
                 color={color}
@@ -544,7 +549,7 @@ export const SonaPad: React.FC = () => {
         <footer className="mt-8 pt-4 border-t border-border/50">
           <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
             <p className="opacity-60">
-              Multitouch • Synesthesia • Gesture • Sound • Color
+              {tr('Multitouch • Synesthesia • Gesture • Sound • Color')}
             </p>
           </div>
         </footer>
