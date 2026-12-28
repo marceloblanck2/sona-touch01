@@ -453,6 +453,24 @@ export const SonaPad: React.FC = () => {
                 {guideBar}
               </div>
             )}
+              {!guided && (
+                <button
+                  type="button"
+                  className="min-h-11 px-4 rounded-lg border border-border/60 text-sm text-foreground"
+                  onClick={() => {
+                    looper.stop();
+                    setComposing(false);
+                    setEditing(false);
+                    // level 1 is always vertical, whatever was set in the full app
+                    applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
+                    updateTonalAxis('y');
+                    setPicked(null);
+                    setProgress((p) => ({ ...p, level: 1, step: 0 }));
+                  }}
+                >
+                  {TEXTS[progress.lang].restart}
+                </button>
+              )}
             {!guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
               {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
                 <button
@@ -605,24 +623,6 @@ export const SonaPad: React.FC = () => {
                   />
                 }
               />
-              )}
-              {!guided && (
-                <button
-                  type="button"
-                  className="mt-4 min-h-11 text-xs underline text-muted-foreground"
-                  onClick={() => {
-                    looper.stop();
-                    setComposing(false);
-                    setEditing(false);
-                    // level 1 is always vertical, whatever was set in the full app
-                    applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
-                    updateTonalAxis('y');
-                    setPicked(null);
-                    setProgress((p) => ({ ...p, level: 1, step: 0 }));
-                  }}
-                >
-                  {TEXTS[progress.lang].restart}
-                </button>
               )}
             </div>
 
