@@ -8,7 +8,7 @@ interface HeaderProps {
   showHelp: boolean;
 }
 
-const BUILD_TAG = 'build 75 (shorter guide bar)';
+const BUILD_TAG = 'build 76 (guide with a mouse)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

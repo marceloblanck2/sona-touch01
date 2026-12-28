@@ -6,6 +6,7 @@ import { TEXTS } from '../../levels/texts';
 
 interface GuideBarProps {
   progress: Progress;
+  mouse: boolean;
   onSkip: () => void;
   onBack: () => void;
   onAgain: () => void;
@@ -27,7 +28,7 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, scene, onBack, onAgain, onSkip, onUnlock, onLang }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBack, onAgain, onSkip, onUnlock, onLang }) => {
   const t = TEXTS[progress.lang];
   const step = STEPS[progress.step];
   return (
@@ -35,7 +36,8 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, scene, onBack, onA
       <p className="text-sm font-medium text-foreground" aria-live="polite">
         {step && <span className="mr-2 text-muted-foreground">{progress.step + 1}/{STEPS.length}</span>}
         {!step && t.finished}
-        {step && (t.narrow[step] ? (
+        {step && mouse && t.mouse[step]}
+        {step && !(mouse && t.mouse[step]) && (t.narrow[step] ? (
           <>
             <span className="lg:hidden">{t.narrow[step]}</span>
             <span className="hidden lg:inline">{t.steps[step]}</span>

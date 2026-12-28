@@ -103,6 +103,8 @@ export const SonaPad: React.FC = () => {
   const t = TEXTS[guided ? progress.lang : 'en'];
   useEffect(() => saveProgress(progress), [progress]);
   const done = useCallback((step: Step) => setProgress((p) => complete(p, step)), []);
+  // no touch screen: a mouse has one pointer
+  const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
   const touches = useRef(new Map<number, number>()); // touch id -> where it started (y)
 
   // Compose mode: a loop of recorded gestures
@@ -130,8 +132,9 @@ export const SonaPad: React.FC = () => {
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
     touches.current.set(id, y);
-    if (touches.current.size > 1) done('twoFingers');
-  }, [handleTouchStart, looper, done]);
+    // with a mouse, the second sound is a held note plus a new click
+    if (touches.current.size > 1 || (mouse && lockedNote)) done('twoFingers');
+  }, [handleTouchStart, looper, done, mouse, lockedNote]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
@@ -311,6 +314,7 @@ export const SonaPad: React.FC = () => {
   const guideBar = guided && (
     <GuideBar
       progress={progress}
+      mouse={mouse}
       scene={isFullscreen ? undefined : picked ?? undefined}
       onAgain={() => {
         setIsFullscreen(false);
@@ -373,7 +377,7 @@ export const SonaPad: React.FC = () => {
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
             zones={zoneLabels}
-            hint={t.padHint}
+            hint={mouse ? t.mousePadHint : t.padHint}
             onTouchStart={padTouchStart}
             onTouchMove={padTouchMove}
             onTouchEnd={padTouchEnd}
@@ -529,7 +533,7 @@ export const SonaPad: React.FC = () => {
                   noteMarkers={noteMarkers}
                   frequencyAxis={frequencyAxis}
                   zones={zoneLabels}
-                  hint={t.padHint}
+                  hint={mouse ? t.mousePadHint : t.padHint}
                   onTouchStart={padTouchStart}
                   onTouchMove={padTouchMove}
                   onTouchEnd={padTouchEnd}

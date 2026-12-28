@@ -4,6 +4,9 @@ interface Texts {
   steps: Record<Step, string>;
   /** Phone and tablet, where the controls are below the pad: say where to go. */
   narrow: Partial<Record<Step, string>>;
+  /** Computer with a mouse: one pointer only, so "click" and Hold instead of two fingers. */
+  mouse: Partial<Record<Step, string>>;
+  mousePadHint: string;
   finished: string;
   back: string;
   again: string;
@@ -33,7 +36,7 @@ export const TEXTS: Record<Lang, Texts> = {
   pt: {
     steps: {
       drag: 'Toque e arraste. Para cima fica mais agudo.',
-      twoFingers: 'Agora use dois dedos.',
+      twoFingers: 'Agora use dois dedos ou mais.',
       scene: 'Toque em Pulse, a percussão.',
       timbre: 'Toque em outro timbre. A tela se divide.',
       fullscreen: 'Abra a tela cheia.',
@@ -44,6 +47,15 @@ export const TEXTS: Record<Lang, Texts> = {
       timbre: 'Em Timbres, toque em outro. A tela se divide.',
       fullscreen: 'Volte para cima e toque nas setas ⤢ para abrir a tela cheia.',
     },
+    mouse: {
+      drag: 'Clique e arraste. Para cima fica mais agudo.',
+      twoFingers: 'Clique numa nota e aperte a barra de espaço. Ela continua soando: clique em outra.',
+      scene: 'Clique em Pulse, a percussão.',
+      timbre: 'Em Timbres, clique em outro. A tela se divide.',
+      fullscreen: 'Clique nas setas ⤢ para abrir a tela cheia.',
+      back: 'Toque o som. "Segurar" mantém a nota. "Controles" traz você de volta.',
+    },
+    mousePadHint: 'Clique e arraste',
     finished: 'Pronto. Você já sabe o básico.',
     skip: 'Pular',
     back: 'Voltar',
@@ -53,8 +65,8 @@ export const TEXTS: Record<Lang, Texts> = {
       bells: 'Sinos. Toque curto e ouça o eco.',
       dream: 'Som longo e flutuante. Arraste devagar.',
       pulse: 'Percussão. Bata para fazer ritmo, não melodia.',
-      drone: 'Som grave e contínuo, como um cello. Segure o dedo.',
-      'two-hands': 'Batida à esquerda, metal à direita. Use as duas mãos.',
+      drone: 'Som grave e contínuo, como um cello. Segure para o som continuar.',
+      'two-hands': 'Batida à esquerda, metal à direita.',
       'bright-day': 'Três escalas claras, lado a lado.',
       'dark-minor': 'Quatro escalas sombrias, lado a lado.',
     },
@@ -88,7 +100,7 @@ export const TEXTS: Record<Lang, Texts> = {
   en: {
     steps: {
       drag: 'Touch and drag. Higher up, higher sound.',
-      twoFingers: 'Now use two fingers.',
+      twoFingers: 'Now use two fingers or more.',
       scene: 'Tap Pulse, the percussion.',
       timbre: 'Tap another sound. The screen splits.',
       fullscreen: 'Go fullscreen.',
@@ -99,6 +111,15 @@ export const TEXTS: Record<Lang, Texts> = {
       timbre: 'Under Sounds, tap another. The screen splits.',
       fullscreen: 'Scroll back up and tap the arrows ⤢ to go fullscreen.',
     },
+    mouse: {
+      drag: 'Click and drag. Higher up, higher sound.',
+      twoFingers: 'Click a note and press the space bar. It keeps sounding: click another.',
+      scene: 'Click Pulse, the percussion.',
+      timbre: 'Under Sounds, click another. The screen splits.',
+      fullscreen: 'Click the arrows ⤢ to go fullscreen.',
+      back: 'Play. "Hold" keeps the note. "Controls" brings you back.',
+    },
+    mousePadHint: 'Click and drag to play',
     finished: 'Done. You know the basics.',
     skip: 'Skip',
     back: 'Back',
@@ -108,8 +129,8 @@ export const TEXTS: Record<Lang, Texts> = {
       bells: 'Bells. Tap briefly and hear the echo.',
       dream: 'Long, floating sound. Drag slowly.',
       pulse: 'Percussion. Tap rhythms, not melodies.',
-      drone: 'Low, sustained sound, like a cello. Keep your finger down.',
-      'two-hands': 'Drum on the left, metal on the right. Use both hands.',
+      drone: 'Low, sustained sound, like a cello. Hold to keep it going.',
+      'two-hands': 'Drum on the left, metal on the right.',
       'bright-day': 'Three bright scales, side by side.',
       'dark-minor': 'Four dark scales, side by side.',
     },
