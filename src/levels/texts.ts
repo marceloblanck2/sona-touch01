@@ -7,6 +7,8 @@ interface Texts {
   mousePadHint: string;
   /** Shown for a moment after each step. */
   praise: string;
+  /** Touch screens only let sound start when the first finger is lifted. */
+  soundOn: string;
   next: string;
   finished: string;
   back: string;
@@ -36,7 +38,7 @@ interface Texts {
 export const TEXTS: Record<Lang, Texts> = {
   pt: {
     steps: {
-      finger: 'Toque no círculo.',
+      finger: 'Toque no círculo e solte.',
       up: 'Arraste para cima.',
       twoFingers: 'Toque com dois dedos ou mais.',
       pulse: 'Aperte o botão que pisca.',
@@ -61,6 +63,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mousePadHint: 'Clique e arraste',
     praise: 'Isso! Brinque mais.',
+    soundOn: 'O som ligou! Toque de novo.',
     next: 'Próximo ➜',
     finished: 'Muito bem! Agora brinque.',
     skip: 'Pular',
@@ -105,7 +108,7 @@ export const TEXTS: Record<Lang, Texts> = {
   },
   en: {
     steps: {
-      finger: 'Touch the circle.',
+      finger: 'Touch the circle and let go.',
       up: 'Slide it up.',
       twoFingers: 'Touch with two fingers or more.',
       pulse: 'Press the blinking button.',
@@ -130,6 +133,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mousePadHint: 'Click and drag to play',
     praise: 'Yes! Keep playing.',
+    soundOn: 'Sound is on! Touch again.',
     next: 'Next ➜',
     finished: 'Well done! Now play.',
     skip: 'Skip',

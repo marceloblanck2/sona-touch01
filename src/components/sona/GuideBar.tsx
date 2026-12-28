@@ -38,7 +38,7 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, read
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-lg font-semibold text-foreground" aria-live="polite">
-        {ready && step && <span className="mr-2">{t.praise}</span>}
+        {ready && step && <span className="mr-2">{step === 'finger' && !mouse ? t.soundOn : t.praise}</span>}
         {(!ready || !step) && (
           <>
             {!step && !scene && t.finished}
