@@ -438,7 +438,7 @@ export const SonaPad: React.FC = () => {
               isLandscape ? 'top-3 left-3' : 'top-3 right-3'
             }`}
           >
-            {(!step || step === 'controls') && <button
+            <button
               type="button"
               onPointerDown={(e) => {
                 e.preventDefault();
@@ -446,7 +446,7 @@ export const SonaPad: React.FC = () => {
                 done('controls');
                 setIsFullscreen(false);
               }}
-              className={`flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg border text-sm font-medium touch-manipulation ${step === 'controls' ? 'ring-4 ring-foreground animate-pulse' : ''}`}
+              className={`flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg border text-sm font-medium touch-manipulation ${step === 'controls' ? 'ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}`}
               style={{
                 color: `hsl(${color.h} ${color.s}% ${color.l}%)`,
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)`,
@@ -457,16 +457,14 @@ export const SonaPad: React.FC = () => {
             >
               <SlidersHorizontal size={14} />
               <span>{t.controls}</span>
-            </button>}
-            {(!step || step === 'hold') && (
-              <span className={step === 'hold' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : ''}>
+            </button>
+              {/* the guide shows one at a time, each in its usual place */}
+              <span className={step === 'hold' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
               {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
               : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} label={t.hold} holdingLabel={t.holding} />}
               </span>
-            )}
-            {(!step || step === 'stop') && (
-              <span className={step === 'stop' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : ''}>
+              <span className={step === 'stop' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
             <StopButton
               label={t.stop}
               onStop={() => {
@@ -477,7 +475,6 @@ export const SonaPad: React.FC = () => {
               activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
             />
               </span>
-            )}
           </div>
 
           {guided && STEPS[progress.step] && (
