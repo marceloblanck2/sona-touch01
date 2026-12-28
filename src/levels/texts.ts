@@ -2,6 +2,8 @@ import type { Lang, Step } from './levels';
 
 interface Texts {
   steps: Record<Step, string>;
+  /** Phone and tablet, where the controls are below the pad: say where to go. */
+  narrow: Partial<Record<Step, string>>;
   finished: string;
   skip: string;
   unlock: string;
@@ -32,6 +34,11 @@ export const TEXTS: Record<Lang, Texts> = {
       timbre: 'Toque em outro timbre. A tela se divide.',
       fullscreen: 'Abra a tela cheia.',
       back: 'Toque na tela. "Segurar" mantém o som. "Controles" traz você de volta.',
+    },
+    narrow: {
+      scene: 'Role para baixo e escolha outra cena. Cada uma tem seu jeito.',
+      timbre: 'Embaixo, em Timbres, toque em outro. A tela se divide.',
+      fullscreen: 'Volte para cima e toque nas setas ⤢ para abrir a tela cheia.',
     },
     finished: 'Pronto. Você já sabe o básico.',
     skip: 'Pular',
@@ -70,6 +77,11 @@ export const TEXTS: Record<Lang, Texts> = {
       timbre: 'Tap another sound. The screen splits.',
       fullscreen: 'Go fullscreen.',
       back: 'Play. "Hold" keeps the sound. "Controls" brings you back.',
+    },
+    narrow: {
+      scene: 'Scroll down and try another scene. Each has its own feel.',
+      timbre: 'Below, under Sounds, tap another one. The screen splits.',
+      fullscreen: 'Scroll back up and tap the arrows ⤢ to go fullscreen.',
     },
     finished: 'Done. You know the basics.',
     skip: 'Skip',

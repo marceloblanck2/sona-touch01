@@ -30,7 +30,13 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, onSkip, onUnlock, 
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10% / 0.92)' }}>
       <p className="text-sm font-medium text-foreground" aria-live="polite">
         {step && <span className="mr-2 text-muted-foreground">{progress.step + 1}/{STEPS.length}</span>}
-        {step ? t.steps[step] : t.finished}
+        {!step && t.finished}
+        {step && (t.narrow[step] ? (
+          <>
+            <span className="lg:hidden">{t.narrow[step]}</span>
+            <span className="hidden lg:inline">{t.steps[step]}</span>
+          </>
+        ) : t.steps[step])}
       </p>
       <div className="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
         {step && (

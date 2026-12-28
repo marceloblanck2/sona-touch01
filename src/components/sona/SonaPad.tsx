@@ -410,7 +410,7 @@ export const SonaPad: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen w-full px-4 py-4 md:px-8 md:py-6"
+      className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${guided ? 'pb-36 md:pb-36 lg:pb-6' : ''}`}
       style={{
         background: `
           radial-gradient(ellipse at 30% 20%, hsl(${color.h} ${color.s}% ${color.l}% / 0.05) 0%, transparent 50%),
@@ -426,7 +426,12 @@ export const SonaPad: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
-            {guideBar}
+            {/* phone and tablet: stays at the bottom while the page scrolls */}
+            {guided && (
+              <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-40 mx-auto max-w-md lg:static lg:max-w-none">
+                {guideBar}
+              </div>
+            )}
             {!guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
               {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
                 <button
