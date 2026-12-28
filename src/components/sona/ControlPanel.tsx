@@ -37,7 +37,7 @@ interface ControlPanelProps {
   /** True when the pad is split by scale: timbre zones are off and one timbre is chosen. */
   scaleZoned?: boolean;
   /** Guide: one control of phase 2, ringed, or all four once the phase is done. */
-  only?: 'size' | 'trail' | 'echo' | 'color' | 'params';
+  only?: 'size' | 'trail' | 'echo' | 'color' | 'volume' | 'params';
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -282,13 +282,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     </>
   );
 
-  const show = (name: 'size' | 'trail' | 'echo') => !only || only === 'params' || only === name;
+  const show = (name: 'size' | 'trail' | 'echo' | 'volume') => !only || only === 'params' || only === name;
   const ring = (name: string) => (only === name ? 'w-fit rounded-lg py-1 pl-1 pr-4 ring-4 ring-foreground' : '');
 
   const levelsBlock = (
     <>
       <div className="space-y-2 pt-1">
-        {!only && (
+        {show('volume') && (
+        <div className={ring('volume')}>
         <InlineStepper
           label="Volume"
           value={`${Math.round(volume * 100)}%`}
@@ -296,6 +297,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           onMinus={() => onVolumeChange(clamp(volume - 0.08, 0, 1))}
           onPlus={() => onVolumeChange(clamp(volume + 0.08, 0, 1))}
         />
+        </div>
         )}
 
         {show('size') && (
@@ -318,10 +320,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           color={color}
           onMinus={() => {
             if (trailDuration <= 0) return;
-            const next = trailDuration - 0.35;
+            const next = trailDuration - 1.5;
             onTrailDurationChange(next < 0.5 ? 0 : clamp(next, 0.5, 8));
           }}
-          onPlus={() => onTrailDurationChange(trailDuration <= 0 ? 0.5 : clamp(trailDuration + 0.35, 0.5, 8))}
+          onPlus={() => onTrailDurationChange(trailDuration <= 0 ? 0.5 : clamp(trailDuration + 1.5, 0.5, 8))}
         />
         </div>
         )}

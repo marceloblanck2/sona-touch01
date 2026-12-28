@@ -7,6 +7,7 @@ interface Texts {
   mousePadHint: string;
   /** Shown for a moment after each step. */
   praise: string;
+  echoDone: string;
   /** Touch screens only let sound start when the first finger is lifted. */
   soundOn: string;
   next: string;
@@ -52,14 +53,16 @@ export const TEXTS: Record<Lang, Texts> = {
       controls: 'Aperte Controles para voltar.',
       size: 'Este é o Pincel: o tamanho da luz. Aperte + e toque.',
       trail: 'Este é o Rastro: quanto a luz e o som demoram a sumir. Aperte + e toque.',
-      echo: 'Este é o Eco: o som se repete. Aperte + e dê um toque curto.',
+      echo: 'Este é o Eco: o som se repete. Aperte + e toque uma vez só, sem arrastar.',
       color: 'Esta é a Cor do pincel. Escolha outra e toque.',
+      volume: 'Este é o Volume: mais alto ou mais baixo. Aperte + e toque.',
     },
     mouse: {
       size: 'Este é o Pincel: o tamanho da luz. Aperte + e clique.',
       trail: 'Este é o Rastro: quanto a luz e o som demoram a sumir. Aperte + e clique.',
-      echo: 'Este é o Eco: o som se repete. Aperte + e dê um clique curto.',
+      echo: 'Este é o Eco: o som se repete. Aperte + e clique uma vez só, sem arrastar.',
       color: 'Esta é a Cor do pincel. Escolha outra e clique.',
+      volume: 'Este é o Volume: mais alto ou mais baixo. Aperte + e clique.',
       sides: 'Clique nos dois lados.',
       four: 'Clique nas quatro partes.',
       finger: 'Clique no círculo.',
@@ -71,6 +74,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mousePadHint: 'Clique e arraste',
     praise: 'Muito bem!',
+    echoDone: 'Muito bem! O Hit não tem eco.',
     soundOn: 'O som ligou! Toque de novo.',
     next: 'Quero mais ➜',
     finished: 'Muito bem!',
@@ -121,14 +125,16 @@ export const TEXTS: Record<Lang, Texts> = {
       controls: 'Press Controls to go back.',
       size: 'This is the Brush: the size of the light. Press + and touch.',
       trail: 'This is the Trail: how long light and sound take to fade. Press + and touch.',
-      echo: 'This is the Echo: the sound repeats. Press + and tap once.',
+      echo: 'This is the Echo: the sound repeats. Press + and tap just once, without dragging.',
       color: 'This is the Brush Color. Pick another and touch.',
+      volume: 'This is the Volume: louder or softer. Press + and touch.',
     },
     mouse: {
       size: 'This is the Brush: the size of the light. Press + and click.',
       trail: 'This is the Trail: how long light and sound take to fade. Press + and click.',
-      echo: 'This is the Echo: the sound repeats. Press + and click once.',
+      echo: 'This is the Echo: the sound repeats. Press + and click just once, without dragging.',
       color: 'This is the Brush Color. Pick another and click.',
+      volume: 'This is the Volume: louder or softer. Press + and click.',
       sides: 'Click both sides.',
       four: 'Click all four parts.',
       finger: 'Click the circle.',
@@ -140,6 +146,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mousePadHint: 'Click and drag to play',
     praise: 'Well done!',
+    echoDone: 'Well done! Hit has no echo.',
     soundOn: 'Sound is on! Touch again.',
     next: 'Show me more ➜',
     finished: 'Well done!',

@@ -176,6 +176,7 @@ export const SonaPad: React.FC = () => {
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
     touches.current.delete(id);
+    const echoes = handleTouchEnd(id); // only a short, still tap leaves an echo
     if (touches.current.size === 0) {
       const now = played.current;
       reached('finger');
@@ -185,10 +186,10 @@ export const SonaPad: React.FC = () => {
       if (now.left && now.right) reached('sides');
       if (now.quarters.size === 4) reached('four');
       // a parameter step: change the control, then play and hear the difference
-      if (now.changed && paramStep) reached(paramStep);
+      if (now.changed && paramStep && (paramStep !== 'echo' || echoes)) reached(paramStep);
       if (now.changed) reached('scene');
     }
-    return handleTouchEnd(id);
+    return echoes;
   }, [handleTouchEnd, looper, reached, paramStep]);
 
   const stopEverything = useCallback(() => {
@@ -323,7 +324,7 @@ export const SonaPad: React.FC = () => {
   }, [updateVolume]);
 
   const handleAdjustTrail = useCallback((delta: number) => {
-    setTrailDuration((prev) => clamp(prev + delta * 0.35, 0.5, 8));
+    setTrailDuration((prev) => clamp(prev + delta * 1.5, 0.5, 8));
   }, []);
 
   const handleAdjustVolume = useCallback((delta: number) => {
@@ -350,6 +351,11 @@ export const SonaPad: React.FC = () => {
     else if (step === 'drum') handleLoadScene(pulse);
     else if (step === 'size') handleLoadScene(SCENES[0]);
     else if (step === 'air') handleLoadScene(SCENES[0]);
+    else if (step === 'echo') {
+      // a sound that can echo, and a time long enough that the first + is clearly heard
+      handleLoadScene(SCENES[0]);
+      setEchoTime(0.5);
+    }
     else if (step === 'sides' || step === 'more') updateTimbres(['pure', 'light']);
     else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
@@ -730,7 +736,7 @@ export const SonaPad: React.FC = () => {
                 onTonalAxisChange={updateTonalAxis}
                 onExpressionModeChange={updateExpressionMode}
                 onColorChange={tried(updateColor)}
-                onVolumeChange={updateVolume}
+                onVolumeChange={tried(updateVolume)}
                 onTrailDurationChange={tried(setTrailDuration)}
                 onGlowSizeChange={tried(setGlowSize)}
                 echoTime={echoTime}

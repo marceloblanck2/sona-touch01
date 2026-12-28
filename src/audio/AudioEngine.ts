@@ -211,6 +211,14 @@ export class AudioEngine {
   }
 
   /**
+   * How much goes into a comb. (1 - g) would keep every size equally loud at its peak, which makes
+   * a long tail too quiet to notice; the softer exponent lets long reverbs be heard.
+   */
+  static reverbInputFor(feedback: number): number {
+    return Math.pow(1 - feedback, 0.75);
+  }
+
+  /**
    * Reverb on or off. Off cuts the tail at once (a short fade on the output) and then unplugs the
    * whole reverb, so a slow machine does not keep computing it. Trail Off in the panel calls this.
    */
@@ -257,7 +265,7 @@ export class AudioEngine {
       const g = AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], seconds);
       fb.gain.setTargetAtTime(g, ctx.currentTime, 0.12);
       // A comb boosts a note that lands on its peak by 1/(1-g): scale the input so the peak stays at 1
-      this.reverbCombInput[i].gain.setTargetAtTime(1 - g, ctx.currentTime, 0.12);
+      this.reverbCombInput[i].gain.setTargetAtTime(AudioEngine.reverbInputFor(g), ctx.currentTime, 0.12);
     });
   }
 
@@ -296,7 +304,7 @@ export class AudioEngine {
         const fb = ctx.createGain();
         fb.gain.setValueAtTime(g0, ctx.currentTime);
         const cin = ctx.createGain();
-        cin.gain.setValueAtTime(1 - g0, ctx.currentTime);
+        cin.gain.setValueAtTime(AudioEngine.reverbInputFor(g0), ctx.currentTime);
         this.reverbSend!.connect(cin);
         cin.connect(delay);
         delay.connect(damp);

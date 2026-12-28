@@ -12,7 +12,7 @@ export const STEPS = [
   'finger', 'up', 'twoFingers', 'air', 'sides', 'more', 'four', 'off', 'pulse', 'drum', 'scene', 'fullscreen', 'hold', 'stop', 'controls',
 ] as const;
 /** Phase 2: the parameters, one at a time. */
-export const PARAM_STEPS = ['size', 'trail', 'echo', 'color'] as const;
+export const PARAM_STEPS = ['size', 'trail', 'echo', 'color', 'volume'] as const;
 export const PHASE_STEPS = { 1: STEPS, 2: PARAM_STEPS } as const;
 export type Step = (typeof STEPS)[number] | (typeof PARAM_STEPS)[number];
 
