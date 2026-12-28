@@ -1,12 +1,14 @@
 // The guide of level 1: one instruction at a time, always with a way out.
 
 import React from 'react';
-import { STEPS, type Progress } from '../../levels/levels';
+import { STEPS, type Progress, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 
 interface GuideBarProps {
   progress: Progress;
   mouse: boolean;
+  /** Where the step really is: in the last steps, outside fullscreen, ask for the arrows again. */
+  shown?: Step;
   onSkip: () => void;
   onBack: () => void;
   onAgain: () => void;
@@ -27,26 +29,32 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBack, onAgain, onSkip, onUnlock }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, scene, onBack, onAgain, onSkip, onUnlock }) => {
   const t = TEXTS[progress.lang];
-  const step = STEPS[progress.step];
+  const step = shown ?? STEPS[progress.step];
+  // "Yes!" for a moment each time the player moves forward
+  const [praise, setPraise] = React.useState(false);
+  const last = React.useRef(progress.step);
+  React.useEffect(() => {
+    const forward = progress.step === last.current + 1;
+    last.current = progress.step;
+    setPraise(forward);
+    if (!forward) return;
+    const timer = setTimeout(() => setPraise(false), 900);
+    return () => clearTimeout(timer);
+  }, [progress.step]);
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
-      <p className="text-sm font-medium text-foreground" aria-live="polite">
-        {step && <span className="mr-2 text-muted-foreground">{progress.step + 1}/{STEPS.length}</span>}
-        {!step && !scene && t.finished}
-        {!step && scene && (
+      <p className="text-lg font-semibold text-foreground" aria-live="polite">
+        {praise ? t.praise : (
           <>
-            <span className="font-semibold">{scene.name}:</span> {t.about[scene.id]}
+            {!step && !scene && t.finished}
+            {!step && scene && (
+              <span className="text-sm">{scene.name}: {t.about[scene.id]}</span>
+            )}
+            {step && ((mouse && t.mouse[step]) || t.steps[step])}
           </>
         )}
-        {step && mouse && t.mouse[step]}
-        {step && !(mouse && t.mouse[step]) && (t.narrow[step] ? (
-          <>
-            <span className="lg:hidden">{t.narrow[step]}</span>
-            <span className="hidden lg:inline">{t.steps[step]}</span>
-          </>
-        ) : t.steps[step])}
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (

@@ -7,12 +7,12 @@ const start: Progress = { level: 1, step: 0, lang: 'pt' };
 
 describe('guide progression', () => {
   it('advances only on the current step', () => {
-    expect(complete(start, 'scene')).toBe(start);
-    expect(complete(start, 'drag').step).toBe(1);
+    expect(complete(start, 'pulse')).toBe(start);
+    expect(complete(start, 'finger').step).toBe(1);
   });
   it('does nothing once everything is unlocked', () => {
     const all: Progress = { ...start, level: 'all' };
-    expect(complete(all, 'drag')).toBe(all);
+    expect(complete(all, 'finger')).toBe(all);
   });
   it('skip stops at the end', () => {
     let p = start;

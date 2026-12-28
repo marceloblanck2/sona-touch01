@@ -2,15 +2,15 @@ import type { Lang, Step } from './levels';
 
 interface Texts {
   steps: Record<Step, string>;
-  /** Phone and tablet, where the controls are below the pad: say where to go. */
-  narrow: Partial<Record<Step, string>>;
-  /** Computer with a mouse: one pointer only, so "click" and Hold instead of two fingers. */
+  /** Computer with a mouse: one pointer only, so "click" and the space bar. */
   mouse: Partial<Record<Step, string>>;
   mousePadHint: string;
+  /** Shown for a moment after each step. */
+  praise: string;
   finished: string;
   back: string;
   again: string;
-  /** What each scene is, shown when the player picks it. */
+  /** What each scene is, shown when the player picks it at the end. */
   about: Record<string, string>;
   skip: string;
   unlock: string;
@@ -35,32 +35,30 @@ interface Texts {
 export const TEXTS: Record<Lang, Texts> = {
   pt: {
     steps: {
-      drag: 'Toque e arraste. Para cima fica mais agudo.',
-      twoFingers: 'Agora use dois dedos ou mais.',
-      scene: 'Toque em Pulse.',
-      rhythm: 'Pulse é percussão. Bata na tela e faça um ritmo.',
-      timbre: 'Em Timbres, toque em outro.',
-      split: 'A tela se dividiu. Toque nos dois lados.',
-      fullscreen: 'Abra a tela cheia.',
-      back: 'Toque na tela. "Segurar" mantém o som. "Controles" traz você de volta.',
-    },
-    narrow: {
-      scene: 'Role para baixo e toque em Pulse.',
-      timbre: 'Role para baixo. Em Timbres, toque em outro.',
-      fullscreen: 'Volte para cima e toque nas setas ⤢ para abrir a tela cheia.',
+      finger: 'Ponha o dedo aqui.',
+      up: 'Arraste para cima.',
+      twoFingers: 'Agora use dois dedos.',
+      pulse: 'Aperte o botão que pisca.',
+      drum: 'É um tambor. Bata!',
+      air: 'Aperte o botão que pisca.',
+      left: 'Toque deste lado.',
+      right: 'Agora do outro lado.',
+      fullscreen: 'Aperte as setas.',
+      hold: 'Toque e aperte Segurar.',
+      stop: 'O som ficou! Aperte Parar.',
+      controls: 'Aperte Controles para voltar.',
     },
     mouse: {
-      drag: 'Clique e arraste. Para cima fica mais agudo.',
-      twoFingers: 'Clique numa nota e aperte a barra de espaço. Ela continua soando: clique em outra.',
-      scene: 'Clique em Pulse.',
-      rhythm: 'Pulse é percussão. Clique várias vezes e faça um ritmo.',
-      timbre: 'Em Timbres, clique em outro.',
-      split: 'A tela se dividiu. Clique nos dois lados.',
-      fullscreen: 'Clique nas setas ⤢ para abrir a tela cheia.',
-      back: 'Toque o som. "Segurar" mantém a nota. "Controles" traz você de volta.',
+      finger: 'Clique aqui.',
+      up: 'Clique e arraste para cima.',
+      twoFingers: 'Clique, aperte a barra de espaço e clique de novo.',
+      drum: 'É um tambor. Clique várias vezes!',
+      left: 'Clique deste lado.',
+      hold: 'Clique e aperte Segurar.',
     },
     mousePadHint: 'Clique e arraste',
-    finished: 'Pronto. Toque nas cenas para conhecer cada uma.',
+    praise: 'Isso!',
+    finished: 'Muito bem! Agora brinque.',
     skip: 'Pular',
     back: 'Voltar',
     again: 'Recomeçar',
@@ -103,32 +101,30 @@ export const TEXTS: Record<Lang, Texts> = {
   },
   en: {
     steps: {
-      drag: 'Touch and drag. Higher up, higher sound.',
-      twoFingers: 'Now use two fingers or more.',
-      scene: 'Tap Pulse.',
-      rhythm: 'Pulse is percussion. Tap the screen and build a rhythm.',
-      timbre: 'Under Sounds, tap another.',
-      split: 'The screen split. Play both sides.',
-      fullscreen: 'Go fullscreen.',
-      back: 'Play. "Hold" keeps the sound. "Controls" brings you back.',
-    },
-    narrow: {
-      scene: 'Scroll down and tap Pulse.',
-      timbre: 'Scroll down. Under Sounds, tap another.',
-      fullscreen: 'Scroll back up and tap the arrows ⤢ to go fullscreen.',
+      finger: 'Put your finger here.',
+      up: 'Slide it up.',
+      twoFingers: 'Now use two fingers.',
+      pulse: 'Press the blinking button.',
+      drum: 'It is a drum. Hit it!',
+      air: 'Press the blinking button.',
+      left: 'Tap this side.',
+      right: 'Now the other side.',
+      fullscreen: 'Press the arrows.',
+      hold: 'Touch, then press Hold.',
+      stop: 'The sound stayed! Press Stop.',
+      controls: 'Press Controls to go back.',
     },
     mouse: {
-      drag: 'Click and drag. Higher up, higher sound.',
-      twoFingers: 'Click a note and press the space bar. It keeps sounding: click another.',
-      scene: 'Click Pulse.',
-      rhythm: 'Pulse is percussion. Click several times to build a rhythm.',
-      timbre: 'Under Sounds, click another.',
-      split: 'The screen split. Click both sides.',
-      fullscreen: 'Click the arrows ⤢ to go fullscreen.',
-      back: 'Play. "Hold" keeps the note. "Controls" brings you back.',
+      finger: 'Click here.',
+      up: 'Click and drag up.',
+      twoFingers: 'Click, press the space bar, click again.',
+      drum: 'It is a drum. Click many times!',
+      left: 'Click this side.',
+      hold: 'Click, then press Hold.',
     },
     mousePadHint: 'Click and drag to play',
-    finished: 'Done. Tap the scenes to get to know each one.',
+    praise: 'Yes!',
+    finished: 'Well done! Now play.',
     skip: 'Skip',
     back: 'Back',
     again: 'Start over',
