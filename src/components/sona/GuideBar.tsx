@@ -9,6 +9,9 @@ interface GuideBarProps {
   mouse: boolean;
   /** Where the step really is: in the last steps, outside fullscreen, ask for the arrows again. */
   shown?: Step;
+  /** The task of the step is done: the player moves on when ready. */
+  ready: boolean;
+  onNext: () => void;
   onSkip: () => void;
   onBack: () => void;
   onAgain: () => void;
@@ -29,24 +32,14 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, scene, onBack, onAgain, onSkip, onUnlock }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock }) => {
   const t = TEXTS[progress.lang];
   const step = shown ?? STEPS[progress.step];
-  // "Yes!" for a moment each time the player moves forward
-  const [praise, setPraise] = React.useState(false);
-  const last = React.useRef(progress.step);
-  React.useEffect(() => {
-    const forward = progress.step === last.current + 1;
-    last.current = progress.step;
-    setPraise(forward);
-    if (!forward) return;
-    const timer = setTimeout(() => setPraise(false), 900);
-    return () => clearTimeout(timer);
-  }, [progress.step]);
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-lg font-semibold text-foreground" aria-live="polite">
-        {praise ? t.praise : (
+        {ready && step && <span className="mr-2">{t.praise}</span>}
+        {(!ready || !step) && (
           <>
             {!step && !scene && t.finished}
             {!step && scene && (
@@ -56,6 +49,15 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, scen
           </>
         )}
       </p>
+      {ready && step && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background ring-2 ring-foreground touch-manipulation"
+        >
+          {t.next}
+        </button>
+      )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (
           <button type="button" className="min-h-9 underline touch-manipulation" {...press(onBack)}>

@@ -5,7 +5,7 @@ export type Level = 1 | 'all';
 export type Lang = 'pt' | 'en';
 
 export const STEPS = [
-  'finger', 'up', 'twoFingers', 'pulse', 'drum', 'air', 'left', 'right', 'fullscreen', 'hold', 'stop', 'controls',
+  'finger', 'up', 'twoFingers', 'pulse', 'drum', 'air', 'left', 'right', 'both', 'fullscreen', 'hold', 'stop', 'controls',
 ] as const;
 export type Step = (typeof STEPS)[number];
 
@@ -16,7 +16,7 @@ export interface Progress {
   lang: Lang;
 }
 
-const KEY = 'sona-guide-v3';
+const KEY = 'sona-guide-v4';
 
 /** Moves on only when what the player did is the current step. */
 export const complete = (p: Progress, done: Step): Progress =>

@@ -110,13 +110,18 @@ export const SonaPad: React.FC = () => {
   // no touch screen: a mouse has one pointer
   const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
   const touches = useRef(new Map<number, number>()); // touch id -> where it started (y)
-  // What was played in this step. The next instruction waits until the finger is lifted.
-  const played = useRef({ finger: false, up: false, two: false, hits: 0, left: false, right: false });
-  const later = useRef<ReturnType<typeof setTimeout>>();
+  // What was played in this step. Nothing moves on by itself after playing: the guide shows
+  // "Next", and the player tries for as long as they like.
+  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, both: false });
+  const sides = useRef(new Map<number, boolean>()); // touch id -> is on the left half
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    played.current = { finger: false, up: false, two: false, hits: 0, left: false, right: false };
-    return () => clearTimeout(later.current);
+    played.current = { two: false, up: false, hits: 0, left: false, right: false, both: false };
+    setReady(false);
   }, [progress.step]);
+  const reached = useCallback((s: Step) => {
+    if (s === step) setReady(true);
+  }, [step]);
 
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
@@ -146,11 +151,13 @@ export const SonaPad: React.FC = () => {
     const now = played.current;
     // with a mouse, the second sound is a held note plus a new click
     if (touches.current.size > 1 || (mouse && lockedNote)) now.two = true;
-    now.finger = true;
     now.hits += 1;
     if (x < 0.5) now.left = true;
     else now.right = true;
-    clearTimeout(later.current); // still playing
+    sides.current.set(id, x < 0.5);
+    const held = [...sides.current.values()];
+    // a mouse cannot hold both sides: one click on each counts
+    if (mouse ? now.left && now.right : held.includes(true) && held.includes(false)) now.both = true;
   }, [handleTouchStart, looper, mouse, lockedNote]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
@@ -161,18 +168,19 @@ export const SonaPad: React.FC = () => {
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
     touches.current.delete(id);
+    sides.current.delete(id);
     if (touches.current.size === 0) {
       const now = played.current;
-      if (now.finger) done('finger');
-      if (now.up) done('up');
-      if (now.two) done('twoFingers');
-      // a short pause, so the text does not change in the middle of the playing
-      if (now.hits >= 4) later.current = setTimeout(() => done('drum'), 1200);
-      if (now.left) done('left');
-      else if (now.right) done('right');
+      reached('finger');
+      if (now.up) reached('up');
+      if (now.two) reached('twoFingers');
+      if (now.hits >= 4) reached('drum');
+      if (now.left) reached('left');
+      if (now.right) reached('right');
+      if (now.both) reached('both');
     }
     return handleTouchEnd(id);
-  }, [handleTouchEnd, looper, done]);
+  }, [handleTouchEnd, looper, reached]);
 
   const stopEverything = useCallback(() => {
     looper.stop();
@@ -353,6 +361,8 @@ export const SonaPad: React.FC = () => {
     <GuideBar
       progress={progress}
       mouse={mouse}
+      ready={ready}
+      onNext={() => setProgress(skip)}
       shown={(step === 'hold' || step === 'stop' || step === 'controls') && !isFullscreen ? 'fullscreen' : step}
       scene={finished && !isFullscreen ? picked ?? undefined : undefined}
       onAgain={() => {

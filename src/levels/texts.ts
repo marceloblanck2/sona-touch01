@@ -7,6 +7,7 @@ interface Texts {
   mousePadHint: string;
   /** Shown for a moment after each step. */
   praise: string;
+  next: string;
   finished: string;
   back: string;
   again: string;
@@ -43,6 +44,7 @@ export const TEXTS: Record<Lang, Texts> = {
       air: 'Aperte o botão que pisca.',
       left: 'Toque no lado que brilha.',
       right: 'Agora do outro lado.',
+      both: 'Agora os dois lados juntos!',
       fullscreen: 'Aperte as setas.',
       hold: 'Toque e aperte Segurar.',
       stop: 'O som ficou! Aperte Parar.',
@@ -54,10 +56,12 @@ export const TEXTS: Record<Lang, Texts> = {
       twoFingers: 'Clique, aperte a barra de espaço e clique de novo.',
       drum: 'É um tambor. Clique várias vezes!',
       left: 'Clique no lado que brilha.',
+      both: 'Clique num lado e depois no outro.',
       hold: 'Clique e aperte Segurar.',
     },
     mousePadHint: 'Clique e arraste',
-    praise: 'Isso!',
+    praise: 'Isso! Brinque mais.',
+    next: 'Próximo ➜',
     finished: 'Muito bem! Agora brinque.',
     skip: 'Pular',
     back: 'Voltar',
@@ -109,6 +113,7 @@ export const TEXTS: Record<Lang, Texts> = {
       air: 'Press the blinking button.',
       left: 'Tap the glowing side.',
       right: 'Now the other side.',
+      both: 'Now both sides together!',
       fullscreen: 'Press the arrows.',
       hold: 'Touch, then press Hold.',
       stop: 'The sound stayed! Press Stop.',
@@ -120,10 +125,12 @@ export const TEXTS: Record<Lang, Texts> = {
       twoFingers: 'Click, press the space bar, click again.',
       drum: 'It is a drum. Click many times!',
       left: 'Click the glowing side.',
+      both: 'Click one side, then the other.',
       hold: 'Click, then press Hold.',
     },
     mousePadHint: 'Click and drag to play',
-    praise: 'Yes!',
+    praise: 'Yes! Keep playing.',
+    next: 'Next ➜',
     finished: 'Well done! Now play.',
     skip: 'Skip',
     back: 'Back',
