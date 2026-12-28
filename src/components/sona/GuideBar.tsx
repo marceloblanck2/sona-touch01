@@ -47,7 +47,7 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, scene, onBack, onA
           <span className="font-semibold">{scene.name}:</span> {t.about[scene.id]}
         </p>
       )}
-      <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (
           <button type="button" className="min-h-9 underline touch-manipulation" {...press(onBack)}>
             {t.back}
@@ -66,19 +66,15 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, scene, onBack, onA
         <button type="button" className="min-h-9 underline touch-manipulation" {...press(onUnlock)}>
           {t.unlock}
         </button>
-        <span className="ml-auto flex gap-1">
-          {(['pt', 'en'] as const).map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              aria-pressed={progress.lang === lang}
-              className={`min-h-9 min-w-9 rounded-md uppercase touch-manipulation ${progress.lang === lang ? 'bg-background text-foreground' : ''}`}
-              {...press(() => onLang(lang))}
-            >
-              {lang}
-            </button>
-          ))}
-        </span>
+        {/* one button, with the other language, so the row fits a phone */}
+        <button
+          type="button"
+          aria-label={progress.lang === 'pt' ? 'Switch to English' : 'Mudar para português'}
+          className="ml-auto min-h-9 min-w-9 rounded-md border border-border/60 uppercase text-foreground touch-manipulation"
+          {...press(() => onLang(progress.lang === 'pt' ? 'en' : 'pt'))}
+        >
+          {progress.lang === 'pt' ? 'en' : 'pt'}
+        </button>
       </div>
     </div>
   );

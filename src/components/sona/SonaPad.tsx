@@ -431,7 +431,7 @@ export const SonaPad: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${guided ? 'pb-36 md:pb-36 lg:pb-6' : ''}`}
+      className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${guided ? 'pb-56 md:pb-56 lg:pb-6' : ''}`}
       style={{
         background: `
           radial-gradient(ellipse at 30% 20%, hsl(${color.h} ${color.s}% ${color.l}% / 0.05) 0%, transparent 50%),
