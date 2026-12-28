@@ -34,7 +34,12 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBa
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-sm font-medium text-foreground" aria-live="polite">
         {step && <span className="mr-2 text-muted-foreground">{progress.step + 1}/{STEPS.length}</span>}
-        {!step && t.finished}
+        {!step && !scene && t.finished}
+        {!step && scene && (
+          <>
+            <span className="font-semibold">{scene.name}:</span> {t.about[scene.id]}
+          </>
+        )}
         {step && mouse && t.mouse[step]}
         {step && !(mouse && t.mouse[step]) && (t.narrow[step] ? (
           <>
@@ -43,11 +48,6 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBa
           </>
         ) : t.steps[step])}
       </p>
-      {scene && (
-        <p className="mt-1 text-sm text-foreground/80">
-          <span className="font-semibold">{scene.name}:</span> {t.about[scene.id]}
-        </p>
-      )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (
           <button type="button" className="min-h-9 underline touch-manipulation" {...press(onBack)}>

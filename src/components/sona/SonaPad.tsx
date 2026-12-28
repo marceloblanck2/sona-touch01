@@ -106,6 +106,13 @@ export const SonaPad: React.FC = () => {
   // no touch screen: a mouse has one pointer
   const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
   const touches = useRef(new Map<number, number>()); // touch id -> where it started (y)
+  // What was played in this step. The next instruction waits until the finger is lifted.
+  const played = useRef({ drag: false, two: false, hits: 0, left: false, right: false });
+  const later = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    played.current = { drag: false, two: false, hits: 0, left: false, right: false };
+    return () => clearTimeout(later.current);
+  }, [progress.step]);
 
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
@@ -132,20 +139,33 @@ export const SonaPad: React.FC = () => {
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
     touches.current.set(id, y);
+    const now = played.current;
     // with a mouse, the second sound is a held note plus a new click
-    if (touches.current.size > 1 || (mouse && lockedNote)) done('twoFingers');
-  }, [handleTouchStart, looper, done, mouse, lockedNote]);
+    if (touches.current.size > 1 || (mouse && lockedNote)) now.two = true;
+    now.hits += 1;
+    if (x < 0.5) now.left = true;
+    else now.right = true;
+    clearTimeout(later.current); // still playing
+  }, [handleTouchStart, looper, mouse, lockedNote]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
     const from = touches.current.get(id);
-    if (from !== undefined && Math.abs(y - from) > 0.2) done('drag');
-  }, [handleTouchMove, looper, done]);
+    if (from !== undefined && Math.abs(y - from) > 0.2) played.current.drag = true;
+  }, [handleTouchMove, looper]);
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
     touches.current.delete(id);
+    if (touches.current.size === 0) {
+      const now = played.current;
+      if (now.drag) done('drag');
+      if (now.two) done('twoFingers');
+      // a short pause, so the text does not change in the middle of the playing
+      if (now.hits >= 4) later.current = setTimeout(() => done('rhythm'), 1500);
+      if (now.left && now.right) later.current = setTimeout(() => done('split'), 1500);
+    }
     return handleTouchEnd(id);
-  }, [handleTouchEnd, looper]);
+  }, [handleTouchEnd, looper, done]);
 
   const stopEverything = useCallback(() => {
     looper.stop();
@@ -304,6 +324,8 @@ export const SonaPad: React.FC = () => {
   // The scene the player tapped, explained in the guide. On a phone, go back up to the pad.
   const [picked, setPicked] = useState<Scene | null>(null);
   const padRef = useRef<HTMLDivElement>(null);
+  // at the end of the guide, say "done" first; scene texts come with the next tap
+  useEffect(() => setPicked(null), [progress.step]);
   const pickScene = useCallback((scene: Scene) => {
     handleLoadScene(scene);
     if (!guided) return;
