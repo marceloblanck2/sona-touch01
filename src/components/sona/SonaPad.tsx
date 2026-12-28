@@ -114,11 +114,10 @@ export const SonaPad: React.FC = () => {
   const [touched, setTouched] = useState(false);
   // What was played in this step. Nothing moves on by itself after playing: the guide shows
   // "Next", and the player tries for as long as they like.
-  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, both: false });
-  const sides = useRef(new Map<number, boolean>()); // touch id -> is on the left half
+  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    played.current = { two: false, up: false, hits: 0, left: false, right: false, both: false };
+    played.current = { two: false, up: false, hits: 0, left: false, right: false };
     setReady(false);
     setTouched(false);
   }, [progress.step]);
@@ -158,10 +157,6 @@ export const SonaPad: React.FC = () => {
     now.hits += 1;
     if (x < 0.5) now.left = true;
     else now.right = true;
-    sides.current.set(id, x < 0.5);
-    const held = [...sides.current.values()];
-    // a mouse cannot hold both sides: one click on each counts
-    if (mouse ? now.left && now.right : held.includes(true) && held.includes(false)) now.both = true;
   }, [handleTouchStart, looper, mouse, lockedNote]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
@@ -172,16 +167,13 @@ export const SonaPad: React.FC = () => {
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
     touches.current.delete(id);
-    sides.current.delete(id);
     if (touches.current.size === 0) {
       const now = played.current;
       reached('finger');
       if (now.up) reached('up');
       if (now.two) reached('twoFingers');
       if (now.hits >= 4) reached('drum');
-      if (now.left) reached('left');
-      if (now.right) reached('right');
-      if (now.both) reached('both');
+      if (now.left && now.right) reached('sides');
     }
     return handleTouchEnd(id);
   }, [handleTouchEnd, looper, reached]);
@@ -343,7 +335,7 @@ export const SonaPad: React.FC = () => {
     const pulse = SCENES.find((s) => s.id === 'pulse')!;
     if (step === 'finger' || step === 'up' || step === 'twoFingers' || step === 'fullscreen') handleLoadScene(SCENES[0]);
     else if (step === 'drum') handleLoadScene(pulse);
-    else if (step === 'left') updateTimbres(['pure', 'perc']);
+    else if (step === 'sides') updateTimbres(['pure', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
   useEffect(() => {
     if (lockedNote) done('hold');

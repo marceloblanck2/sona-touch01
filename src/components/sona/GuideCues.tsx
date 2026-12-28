@@ -10,20 +10,10 @@ export const PadCue: React.FC<{ step: Step }> = ({ step }) => (
     {(step === 'finger' || step === 'up') && <span className={dot} style={{ left: '50%', top: '50%' }} />}
     {step === 'twoFingers' && (
       <>
-        <span className={dot} style={{ left: '30%', top: '50%' }} />
-        <span className={dot} style={{ left: '70%', top: '50%' }} />
+        {/* one higher, one lower, so the two notes differ */}
+        <span className={dot} style={{ left: '30%', top: '30%' }} />
+        <span className={dot} style={{ left: '70%', top: '70%' }} />
       </>
-    )}
-    {step === 'both' && (
-      <>
-        <span className={dot} style={{ left: '25%', top: '50%' }} />
-        <span className={dot} style={{ left: '75%', top: '50%' }} />
-      </>
-    )}
-    {(step === 'left' || step === 'right') && (
-      <span
-        className={`absolute inset-y-0 w-1/2 rounded-lg border-4 border-foreground/70 bg-foreground/10 animate-pulse ${step === 'left' ? 'left-0' : 'right-0'}`}
-      />
     )}
   </div>
 );
