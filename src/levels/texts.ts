@@ -37,7 +37,7 @@ export const TEXTS: Record<Lang, Texts> = {
     steps: {
       finger: 'Toque no círculo.',
       up: 'Arraste para cima.',
-      twoFingers: 'Agora use dois dedos.',
+      twoFingers: 'Toque com dois dedos ou mais.',
       pulse: 'Aperte o botão que pisca.',
       drum: 'É um tambor. Bata!',
       air: 'Aperte o botão que pisca.',
@@ -103,7 +103,7 @@ export const TEXTS: Record<Lang, Texts> = {
     steps: {
       finger: 'Touch the circle.',
       up: 'Slide it up.',
-      twoFingers: 'Now use two fingers.',
+      twoFingers: 'Touch with two fingers or more.',
       pulse: 'Press the blinking button.',
       drum: 'It is a drum. Hit it!',
       air: 'Press the blinking button.',
