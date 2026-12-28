@@ -11,13 +11,19 @@ interface Texts {
   soundOn: string;
   next: string;
   finished: string;
+  playNow: string;
+  nextPhase: string;
+  discover: string;
+  discoverStart: string;
+  iKnow: string;
+  phases: string[];
+  soon: string;
   back: string;
   again: string;
   /** What each scene is, shown when the player picks it at the end. */
   about: Record<string, string>;
   skip: string;
   unlock: string;
-  restart: string;
   subtitle: string;
   scenes: string;
   scenesHint: string;
@@ -67,7 +73,14 @@ export const TEXTS: Record<Lang, Texts> = {
     praise: 'Muito bem!',
     soundOn: 'O som ligou! Toque de novo.',
     next: 'Quero mais ➜',
-    finished: 'Muito bem! Agora brinque.',
+    finished: 'Muito bem!',
+    playNow: 'Brincar agora ➜',
+    nextPhase: 'Próxima fase: Parâmetros (em breve)',
+    discover: 'Descubra',
+    discoverStart: 'Quero descobrir',
+    iKnow: 'Já conheço',
+    phases: ['Tocar, timbres e cenas', 'Parâmetros', 'Tonal', 'Compose'],
+    soon: 'em breve',
     skip: 'Pular',
     back: 'Voltar',
     again: 'Recomeçar',
@@ -81,8 +94,7 @@ export const TEXTS: Record<Lang, Texts> = {
       'bright-day': 'Três escalas claras, lado a lado.',
       'dark-minor': 'Quatro escalas sombrias, lado a lado.',
     },
-    unlock: 'Liberar tudo',
-    restart: 'Recomeçar o guia',
+    unlock: 'Ver tudo',
     subtitle: 'Um protótipo do SØM: som, luz e gesto.',
     scenes: 'Cenas',
     scenesHint: 'Sons prontos, cada um com sua cor e efeito.',
@@ -139,7 +151,14 @@ export const TEXTS: Record<Lang, Texts> = {
     praise: 'Well done!',
     soundOn: 'Sound is on! Touch again.',
     next: 'Show me more ➜',
-    finished: 'Well done! Now play.',
+    finished: 'Well done!',
+    playNow: 'Play now ➜',
+    nextPhase: 'Next phase: Parameters (soon)',
+    discover: 'Discover',
+    discoverStart: 'Let me discover',
+    iKnow: 'I know it already',
+    phases: ['Play, timbres and scenes', 'Parameters', 'Tonal', 'Compose'],
+    soon: 'soon',
     skip: 'Skip',
     back: 'Back',
     again: 'Start over',
@@ -153,8 +172,7 @@ export const TEXTS: Record<Lang, Texts> = {
       'bright-day': 'Three bright scales, side by side.',
       'dark-minor': 'Four dark scales, side by side.',
     },
-    unlock: 'Unlock all',
-    restart: 'Restart guide',
+    unlock: 'See everything',
     subtitle: 'A SØM prototype: sound, light and gesture.',
     scenes: 'Scenes',
     scenesHint: 'Ready-made sounds, each with its own colour and effect.',

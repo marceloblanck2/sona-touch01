@@ -26,6 +26,7 @@ import { back, complete, loadProgress, saveProgress, skip, STEPS, type Step } fr
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
 import { PadCue } from './GuideCues';
+import { DiscoverMenu, Welcome } from './Discover';
 import { TimbrePicker } from './TimbrePicker';
 
 const clamp = (value: number, min: number, max: number) =>
@@ -103,7 +104,7 @@ export const SonaPad: React.FC = () => {
 
   // Level 1 of the guide, or everything ('all')
   const [progress, setProgress] = useState(loadProgress);
-  const guided = progress.level === 1;
+  const guided = progress.level !== 'all';
   const t = TEXTS[guided ? progress.lang : 'en'];
   useEffect(() => saveProgress(progress), [progress]);
   const done = useCallback((step: Step) => setProgress((p) => complete(p, step)), []);
@@ -374,6 +375,20 @@ export const SonaPad: React.FC = () => {
     if (step === 'drum') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [step]);
 
+  const startGuide = () => {
+    setIsFullscreen(false);
+    stopEverything();
+    setComposing(false);
+    setEditing(false);
+    // level 1 is always vertical, whatever was set in the full app
+    applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
+    updateTonalAxis('y');
+    handleLoadScene(SCENES[0]);
+    setPicked(null);
+    setProgress((p) => ({ ...p, level: 1, step: 0, playing: false }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const guideBar = guided && (
     <GuideBar
       progress={progress}
@@ -387,7 +402,7 @@ export const SonaPad: React.FC = () => {
         stopEverything();
         setPicked(null);
         handleLoadScene(SCENES[0]);
-        setProgress((p) => ({ ...p, step: 0 }));
+        setProgress((p) => ({ ...p, step: 0, playing: false }));
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       onBack={() => {
@@ -395,6 +410,7 @@ export const SonaPad: React.FC = () => {
         setProgress(back);
       }}
       onSkip={() => setProgress(skip)}
+      onPlay={() => setProgress((p) => ({ ...p, playing: true }))}
       onUnlock={() => setProgress((p) => ({ ...p, level: 'all' }))}
     />
   );
@@ -524,9 +540,25 @@ export const SonaPad: React.FC = () => {
           color={color}
           subtitle={t.subtitle}
           showHelp={!guided}
+          menu={
+            <DiscoverMenu
+              lang={progress.lang}
+              onStart={startGuide}
+              onSeeAll={guided ? () => setProgress((p) => ({ ...p, level: 'all' })) : undefined}
+            />
+          }
           lang={guided ? progress.lang : undefined}
           onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
         />
+
+        {progress.level === 'welcome' && (
+          <Welcome
+            lang={progress.lang}
+            onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
+            onDiscover={() => setProgress((p) => ({ ...p, level: 1, step: 0 }))}
+            onKnow={() => setProgress((p) => ({ ...p, level: 'all' }))}
+          />
+        )}
 
         {/* phone and tablet: under the title, and stays at the top while the page scrolls */}
         {guided && (
@@ -537,24 +569,6 @@ export const SonaPad: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
-            {!guided && (
-                <button
-                  type="button"
-                  className="min-h-11 px-4 rounded-lg border border-border/60 text-sm text-foreground"
-                  onClick={() => {
-                    looper.stop();
-                    setComposing(false);
-                    setEditing(false);
-                    // level 1 is always vertical, whatever was set in the full app
-                    applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
-                    updateTonalAxis('y');
-                    setPicked(null);
-                    setProgress((p) => ({ ...p, level: 1, step: 0 }));
-                  }}
-                >
-                  {TEXTS[progress.lang].restart}
-                </button>
-              )}
             {!guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
               {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
                 <button

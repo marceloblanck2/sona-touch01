@@ -1,0 +1,67 @@
+// The way into the guide: the question on the first visit, and the menu of phases at the top.
+
+import React, { useState } from 'react';
+import type { Lang } from '../../levels/levels';
+import { TEXTS } from '../../levels/texts';
+
+const langButton = 'min-h-11 min-w-11 rounded-md border border-border/60 text-xs uppercase text-foreground touch-manipulation';
+
+export const Welcome: React.FC<{
+  lang: Lang;
+  onLang: (lang: Lang) => void;
+  onDiscover: () => void;
+  onKnow: () => void;
+}> = ({ lang, onLang, onDiscover, onKnow }) => {
+  const t = TEXTS[lang];
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" style={{ background: 'hsl(220 20% 6%)' }} role="dialog" aria-modal="true" aria-label="SØNA Touch">
+      <button type="button" className={`absolute right-4 top-4 ${langButton}`} aria-label={lang === 'pt' ? 'Switch to English' : 'Mudar para português'} onClick={() => onLang(lang === 'pt' ? 'en' : 'pt')}>
+        {lang === 'pt' ? 'en' : 'pt'}
+      </button>
+      <div className="w-full max-w-sm space-y-4 text-center">
+        <h2 className="text-3xl font-semibold tracking-[0.2em] text-foreground">SØNA Touch</h2>
+        <p className="text-muted-foreground">{t.subtitle}</p>
+        <button type="button" className="min-h-14 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation" onClick={onDiscover}>
+          {t.discoverStart}
+        </button>
+        <button type="button" className="min-h-14 w-full rounded-lg border border-border text-lg text-foreground touch-manipulation" onClick={onKnow}>
+          {t.iKnow}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export const DiscoverMenu: React.FC<{ lang: Lang; onStart: () => void; onSeeAll?: () => void }> = ({ lang, onStart, onSeeAll }) => {
+  const t = TEXTS[lang];
+  const [open, setOpen] = useState(false);
+  const item = 'block min-h-11 w-full rounded-md px-3 text-left text-sm touch-manipulation';
+  const choose = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="relative">
+      <button type="button" aria-expanded={open} className="min-h-11 px-3 rounded-md border border-border/60 text-sm text-foreground touch-manipulation" onClick={() => setOpen((o) => !o)}>
+        {t.discover}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-50 mt-1 w-64 rounded-lg border border-border p-1" style={{ background: 'hsl(220 15% 10%)' }}>
+          <button type="button" className={`${item} text-foreground`} onClick={choose(onStart)}>
+            1. {t.phases[0]}
+          </button>
+          {t.phases.slice(1).map((name, i) => (
+            <button key={name} type="button" disabled className={`${item} text-muted-foreground/60`}>
+              {i + 2}. {name} ({t.soon})
+            </button>
+          ))}
+          {onSeeAll && (
+            <button type="button" className={`${item} text-foreground underline`} onClick={choose(onSeeAll)}>
+              {t.unlock}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

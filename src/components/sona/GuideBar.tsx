@@ -18,6 +18,7 @@ interface GuideBarProps {
   /** The scene the player just picked. */
   scene?: { id: string; name: string };
   onUnlock: () => void;
+  onPlay: () => void;
 }
 
 // pointerdown so it also answers while another finger is on the pad
@@ -32,9 +33,17 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
   const t = TEXTS[progress.lang];
   const step = shown ?? STEPS[progress.step];
+  // playing: the bar only comes back to say what a scene is
+  if (!step && progress.playing) {
+    return scene ? (
+      <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
+        <p className="text-sm font-semibold text-foreground" aria-live="polite">{scene.name}: {t.about[scene.id]}</p>
+      </div>
+    ) : null;
+  }
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-lg font-semibold text-foreground" aria-live="polite">
@@ -57,6 +66,14 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, shown, read
         >
           {t.next}
         </button>
+      )}
+      {!step && (
+        <>
+          <button type="button" onClick={onPlay} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+            {t.playNow}
+          </button>
+          <p className="mt-2 text-xs text-muted-foreground">{t.nextPhase}</p>
+        </>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (

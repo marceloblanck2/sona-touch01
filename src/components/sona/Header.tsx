@@ -9,13 +9,15 @@ interface HeaderProps {
   /** Guide language; with it, a button for the other one. */
   lang?: 'pt' | 'en';
   onLang?: (lang: 'pt' | 'en') => void;
+  /** The guide menu. */
+  menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 92 (timbres above scenes)';
+const BUILD_TAG = 'build 93 (discover or already know)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
-export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang, onLang }) => {
+export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang, onLang, menu }) => {
   return (
     <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
@@ -56,6 +58,8 @@ export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang,
         )}
       </div>
 
+      <div className="flex shrink-0 items-start gap-2">
+      {menu}
       {showHelp && <HelpDialog color={color} />}
       {lang && (
         <button
@@ -67,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang,
           {lang === 'pt' ? 'en' : 'pt'}
         </button>
       )}
+      </div>
     </header>
   );
 };
