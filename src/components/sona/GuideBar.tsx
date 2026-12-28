@@ -1,7 +1,7 @@
 // The guide of level 1: one instruction at a time, always with a way out.
 
 import React from 'react';
-import { STEPS, type Lang, type Progress } from '../../levels/levels';
+import { STEPS, type Progress } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 
 interface GuideBarProps {
@@ -13,7 +13,6 @@ interface GuideBarProps {
   /** The scene the player just picked. */
   scene?: { id: string; name: string };
   onUnlock: () => void;
-  onLang: (lang: Lang) => void;
 }
 
 // pointerdown so it also answers while another finger is on the pad
@@ -28,11 +27,11 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBack, onAgain, onSkip, onUnlock, onLang }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBack, onAgain, onSkip, onUnlock }) => {
   const t = TEXTS[progress.lang];
   const step = STEPS[progress.step];
   return (
-    <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10% / 0.92)' }}>
+    <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-sm font-medium text-foreground" aria-live="polite">
         {step && <span className="mr-2 text-muted-foreground">{progress.step + 1}/{STEPS.length}</span>}
         {!step && t.finished}
@@ -67,15 +66,6 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, mouse, scene, onBa
         )}
         <button type="button" className="min-h-9 underline touch-manipulation" {...press(onUnlock)}>
           {t.unlock}
-        </button>
-        {/* one button, with the other language, so the row fits a phone */}
-        <button
-          type="button"
-          aria-label={progress.lang === 'pt' ? 'Switch to English' : 'Mudar para português'}
-          className="ml-auto min-h-9 min-w-9 rounded-md border border-border/60 uppercase text-foreground touch-manipulation"
-          {...press(() => onLang(progress.lang === 'pt' ? 'en' : 'pt'))}
-        >
-          {progress.lang === 'pt' ? 'en' : 'pt'}
         </button>
       </div>
     </div>

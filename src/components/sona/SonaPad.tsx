@@ -330,7 +330,6 @@ export const SonaPad: React.FC = () => {
       }}
       onSkip={() => setProgress(skip)}
       onUnlock={() => setProgress((p) => ({ ...p, level: 'all' }))}
-      onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
     />
   );
 
@@ -435,7 +434,7 @@ export const SonaPad: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${guided ? 'pb-56 md:pb-56 lg:pb-6' : ''}`}
+      className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${''}`}
       style={{
         background: `
           radial-gradient(ellipse at 30% 20%, hsl(${color.h} ${color.s}% ${color.l}% / 0.05) 0%, transparent 50%),
@@ -447,17 +446,20 @@ export const SonaPad: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         <DebugOverlay />
 
-        <Header color={color} subtitle={t.subtitle} showHelp={!guided} />
+        <Header
+          color={color}
+          subtitle={t.subtitle}
+          showHelp={!guided}
+          lang={guided ? progress.lang : undefined}
+          onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
+        />
+
+        {/* phone and tablet: under the title, and stays at the top while the page scrolls */}
+        {guided && <div className="sticky top-1 z-40 lg:static">{guideBar}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
-            {/* phone and tablet: stays at the bottom while the page scrolls */}
-            {guided && (
-              <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-40 mx-auto max-w-md lg:static lg:max-w-none">
-                {guideBar}
-              </div>
-            )}
-              {!guided && (
+            {!guided && (
                 <button
                   type="button"
                   className="min-h-11 px-4 rounded-lg border border-border/60 text-sm text-foreground"
@@ -500,7 +502,7 @@ export const SonaPad: React.FC = () => {
             ) : (
               <div
                 ref={padRef}
-                className="sona-panel p-4 relative scroll-mt-2"
+                className={`sona-panel p-4 relative ${guided ? 'scroll-mt-44 lg:scroll-mt-2' : ''}`}
                 style={{
                   borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}

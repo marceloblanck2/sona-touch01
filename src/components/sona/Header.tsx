@@ -6,13 +6,16 @@ interface HeaderProps {
   color: HSLColor;
   subtitle: string;
   showHelp: boolean;
+  /** Guide language; with it, a button for the other one. */
+  lang?: 'pt' | 'en';
+  onLang?: (lang: 'pt' | 'en') => void;
 }
 
-const BUILD_TAG = 'build 76 (guide with a mouse)';
+const BUILD_TAG = 'build 77 (guide on top)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
-export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp }) => {
+export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp, lang, onLang }) => {
   return (
     <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
@@ -54,6 +57,16 @@ export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp }) => 
       </div>
 
       {showHelp && <HelpDialog color={color} />}
+      {lang && (
+        <button
+          type="button"
+          aria-label={lang === 'pt' ? 'Switch to English' : 'Mudar para português'}
+          className="shrink-0 min-h-11 min-w-11 rounded-md border border-border/60 text-xs uppercase text-foreground touch-manipulation"
+          onClick={() => onLang?.(lang === 'pt' ? 'en' : 'pt')}
+        >
+          {lang === 'pt' ? 'en' : 'pt'}
+        </button>
+      )}
     </header>
   );
 };
