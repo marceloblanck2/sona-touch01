@@ -5,6 +5,10 @@ interface Texts {
   /** Phone and tablet, where the controls are below the pad: say where to go. */
   narrow: Partial<Record<Step, string>>;
   finished: string;
+  back: string;
+  again: string;
+  /** What each scene is, shown when the player picks it. */
+  about: Record<string, string>;
   skip: string;
   unlock: string;
   restart: string;
@@ -30,18 +34,30 @@ export const TEXTS: Record<Lang, Texts> = {
     steps: {
       drag: 'Toque e arraste. Para cima fica mais agudo.',
       twoFingers: 'Agora use dois dedos.',
-      scene: 'Escolha outra cena. Cada uma tem seu jeito.',
+      scene: 'Toque em Pulse, a percussão.',
       timbre: 'Toque em outro timbre. A tela se divide.',
       fullscreen: 'Abra a tela cheia.',
       back: 'Toque na tela. "Segurar" mantém o som. "Controles" traz você de volta.',
     },
     narrow: {
-      scene: 'Role para baixo e escolha outra cena. Cada uma tem seu jeito.',
+      scene: 'Role para baixo e toque em Pulse, a percussão.',
       timbre: 'Embaixo, em Timbres, toque em outro. A tela se divide.',
       fullscreen: 'Volte para cima e toque nas setas ⤢ para abrir a tela cheia.',
     },
     finished: 'Pronto. Você já sabe o básico.',
     skip: 'Pular',
+    back: 'Voltar',
+    again: 'Recomeçar',
+    about: {
+      glide: 'O som desliza com o dedo, como uma corda.',
+      bells: 'Sinos. Toque curto e ouça o eco.',
+      dream: 'Som longo e flutuante. Arraste devagar.',
+      pulse: 'Percussão. Bata com o dedo e faça um ritmo. Arrastar não muda nada; bater mais alto ou mais baixo muda o tom.',
+      drone: 'Som grave e contínuo, como um cello. Segure o dedo.',
+      'two-hands': 'Batida à esquerda, metal à direita. Use as duas mãos.',
+      'bright-day': 'Três escalas claras, lado a lado.',
+      'dark-minor': 'Quatro escalas sombrias, lado a lado.',
+    },
     unlock: 'Liberar tudo',
     restart: 'Ver o guia',
     subtitle: 'Um protótipo do SØM: som, luz e gesto.',
@@ -73,18 +89,30 @@ export const TEXTS: Record<Lang, Texts> = {
     steps: {
       drag: 'Touch and drag. Higher up, higher sound.',
       twoFingers: 'Now use two fingers.',
-      scene: 'Try another scene. Each has its own feel.',
+      scene: 'Tap Pulse, the percussion.',
       timbre: 'Tap another sound. The screen splits.',
       fullscreen: 'Go fullscreen.',
       back: 'Play. "Hold" keeps the sound. "Controls" brings you back.',
     },
     narrow: {
-      scene: 'Scroll down and try another scene. Each has its own feel.',
+      scene: 'Scroll down and tap Pulse, the percussion.',
       timbre: 'Below, under Sounds, tap another one. The screen splits.',
       fullscreen: 'Scroll back up and tap the arrows ⤢ to go fullscreen.',
     },
     finished: 'Done. You know the basics.',
     skip: 'Skip',
+    back: 'Back',
+    again: 'Start over',
+    about: {
+      glide: 'The sound slides with your finger, like a string.',
+      bells: 'Bells. Tap briefly and hear the echo.',
+      dream: 'Long, floating sound. Drag slowly.',
+      pulse: 'Percussion. Tap to build a rhythm. Dragging changes nothing; tapping higher or lower changes the pitch.',
+      drone: 'Low, sustained sound, like a cello. Keep your finger down.',
+      'two-hands': 'Drum on the left, metal on the right. Use both hands.',
+      'bright-day': 'Three bright scales, side by side.',
+      'dark-minor': 'Four dark scales, side by side.',
+    },
     unlock: 'Unlock all',
     restart: 'Show guide',
     subtitle: 'A SØM prototype: sound, light and gesture.',

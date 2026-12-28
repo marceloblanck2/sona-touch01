@@ -7,6 +7,10 @@ import { TEXTS } from '../../levels/texts';
 interface GuideBarProps {
   progress: Progress;
   onSkip: () => void;
+  onBack: () => void;
+  onAgain: () => void;
+  /** The scene the player just picked. */
+  scene?: { id: string; name: string };
   onUnlock: () => void;
   onLang: (lang: Lang) => void;
 }
@@ -23,7 +27,7 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ progress, onSkip, onUnlock, onLang }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ progress, scene, onBack, onAgain, onSkip, onUnlock, onLang }) => {
   const t = TEXTS[progress.lang];
   const step = STEPS[progress.step];
   return (
@@ -38,7 +42,22 @@ export const GuideBar: React.FC<GuideBarProps> = ({ progress, onSkip, onUnlock, 
           </>
         ) : t.steps[step])}
       </p>
-      <div className="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
+      {scene && (
+        <p className="mt-1 text-sm text-foreground/80">
+          <span className="font-semibold">{scene.name}:</span> {t.about[scene.id]}
+        </p>
+      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+        {progress.step > 0 && (
+          <button type="button" className="min-h-9 underline touch-manipulation" {...press(onBack)}>
+            {t.back}
+          </button>
+        )}
+        {progress.step > 0 && (
+          <button type="button" className="min-h-9 underline touch-manipulation" {...press(onAgain)}>
+            {t.again}
+          </button>
+        )}
         {step && (
           <button type="button" className="min-h-9 underline touch-manipulation" {...press(onSkip)}>
             {t.skip}

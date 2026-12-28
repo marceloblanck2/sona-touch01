@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { complete, defaultLang, skip, STEPS, type Progress } from './levels';
+import { back, complete, defaultLang, skip, STEPS, type Progress } from './levels';
 import { TEXTS } from './texts';
 import { SCENES } from '../presets/scenes';
 
@@ -18,6 +18,16 @@ describe('guide progression', () => {
     let p = start;
     for (let i = 0; i < 20; i++) p = skip(p);
     expect(p.step).toBe(STEPS.length);
+  });
+  it('goes back one step, never before the first', () => {
+    expect(back({ ...start, step: 3 }).step).toBe(2);
+    expect(back(start).step).toBe(0);
+  });
+  it('explains every scene in both languages', () => {
+    for (const scene of SCENES) {
+      expect(TEXTS.pt.about[scene.id]).toBeTruthy();
+      expect(TEXTS.en.about[scene.id]).toBeTruthy();
+    }
   });
   it('picks the language of the device', () => {
     expect(defaultLang('pt-BR')).toBe('pt');

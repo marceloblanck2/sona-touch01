@@ -14,7 +14,7 @@ import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
 import { LoopEditor } from './LoopEditor';
 import { Looper, BPM } from '../../loop/looper';
 import { ScenePanel } from './ScenePanel';
-import { sceneMatches, type Scene } from '../../presets/scenes';
+import { SCENES, sceneMatches, type Scene } from '../../presets/scenes';
 import { VoiceIndicator } from './VoiceIndicator';
 import { TonalFieldSelector } from './TonalFieldSelector';
 import { TonalField, buildTonalField, SCALE_CHOICES, buildScaleZoneFields, buildScaleZoneFieldsFromKeys } from '../../audio/scales/MUSICAL_PRESETS';
@@ -22,7 +22,7 @@ import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
-import { complete, loadProgress, saveProgress, skip, STEPS, type Step } from '../../levels/levels';
+import { back, complete, loadProgress, saveProgress, skip, STEPS, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
 import { TimbrePicker } from './TimbrePicker';
@@ -247,7 +247,7 @@ export const SonaPad: React.FC = () => {
   const handleLoadScene = useCallback(
     (picked: Scene) => {
       const scene: Scene = guided ? { ...picked, tonalAxis: 'y' } : picked;
-      if (guided && scene.id !== lastScene?.id) done('scene');
+      if (guided && scene.id === 'pulse') done('scene');
       setLastScene(scene);
       applySettings({ mappingX: 'pan', mappingY: 'frequency', color: scene.color });
       updateTimbres(scene.timbres);
@@ -265,7 +265,7 @@ export const SonaPad: React.FC = () => {
       setTrailDuration(scene.trailDuration);
       setEchoTime(scene.echoTime);
     },
-    [applySettings, updateTimbres, updateTonalField, updateScaleZones, updateTonalAxis, guided, lastScene, done]
+    [applySettings, updateTimbres, updateTonalField, updateScaleZones, updateTonalAxis, guided, done]
   );
 
   const handleAdjustGlow = useCallback((delta: number) => {
@@ -293,16 +293,37 @@ export const SonaPad: React.FC = () => {
     ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
     : undefined;
 
+  // Level 1 starts on Glide, shown as selected, so the player knows there are scenes
   useEffect(() => {
-    if (timbres.length > 1) done('timbre');
-  }, [timbres, done, progress.step]);
-  useEffect(() => {
-    if (isFullscreen) done('fullscreen');
-  }, [isFullscreen, done, progress.step]);
+    if (guided) handleLoadScene(SCENES[0]);
+  }, [guided, handleLoadScene]);
+
+  // The scene the player tapped, explained in the guide. On a phone, go back up to the pad.
+  const [picked, setPicked] = useState<Scene | null>(null);
+  const padRef = useRef<HTMLDivElement>(null);
+  const pickScene = useCallback((scene: Scene) => {
+    handleLoadScene(scene);
+    if (!guided) return;
+    setPicked(scene);
+    if (window.innerWidth < 1024) padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [handleLoadScene, guided]);
 
   const guideBar = guided && (
     <GuideBar
       progress={progress}
+      scene={isFullscreen ? undefined : picked ?? undefined}
+      onAgain={() => {
+        setIsFullscreen(false);
+        stopEverything();
+        setPicked(null);
+        handleLoadScene(SCENES[0]);
+        setProgress((p) => ({ ...p, step: 0 }));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      onBack={() => {
+        setIsFullscreen(false);
+        setProgress(back);
+      }}
       onSkip={() => setProgress(skip)}
       onUnlock={() => setProgress((p) => ({ ...p, level: 'all' }))}
       onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
@@ -456,7 +477,8 @@ export const SonaPad: React.FC = () => {
               </div>
             ) : (
               <div
-                className="sona-panel p-4 relative"
+                ref={padRef}
+                className="sona-panel p-4 relative scroll-mt-2"
                 style={{
                   borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}
@@ -466,6 +488,7 @@ export const SonaPad: React.FC = () => {
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
+                    done('fullscreen');
                     setIsFullscreen(true);
                   }}
                   aria-label="Enter fullscreen"
@@ -524,7 +547,7 @@ export const SonaPad: React.FC = () => {
               }}
             >
               <ScenePanel
-                onLoad={handleLoadScene}
+                onLoad={pickScene}
                 color={color}
                 open={scenesOpen}
                 onToggle={() => setScenesOpen((o) => !o)}
@@ -536,7 +559,10 @@ export const SonaPad: React.FC = () => {
               {guided ? (
                 <TimbrePicker
                   timbres={timbres}
-                  onChange={updateTimbres}
+                  onChange={(next) => {
+                    updateTimbres(next);
+                    if (next.length > 1) done('timbre');
+                  }}
                   color={color}
                   scaleZoned={scaleZoned}
                   title={t.timbres}
@@ -591,6 +617,7 @@ export const SonaPad: React.FC = () => {
                     // level 1 is always vertical, whatever was set in the full app
                     applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
                     updateTonalAxis('y');
+                    setPicked(null);
                     setProgress((p) => ({ ...p, level: 1, step: 0 }));
                   }}
                 >

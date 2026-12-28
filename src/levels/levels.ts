@@ -22,6 +22,8 @@ export const complete = (p: Progress, done: Step): Progress =>
 
 export const skip = (p: Progress): Progress => ({ ...p, step: Math.min(STEPS.length, p.step + 1) });
 
+export const back = (p: Progress): Progress => ({ ...p, step: Math.max(0, p.step - 1) });
+
 export const defaultLang = (language?: string): Lang =>
   language?.toLowerCase().startsWith('pt') ? 'pt' : 'en';
 
