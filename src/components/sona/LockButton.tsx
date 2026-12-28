@@ -8,9 +8,11 @@ interface LockButtonProps {
   lockedNote: string | null;
   onToggle: () => void;
   color: HSLColor;
+  label?: string;
+  holdingLabel?: string;
 }
 
-export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, color }) => {
+export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, color, label = 'Hold', holdingLabel = 'Holding' }) => {
   const Icon = lockedNote ? Pin : PinOff;
 
   return (
@@ -41,7 +43,7 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNote, onToggle, co
       title="Hold the note after you lift your finger, press again to release (space bar)"
     >
       <Icon size={14} />
-      <span>{lockedNote ? `Holding ${lockedNote}` : 'Hold'}</span>
+      <span>{lockedNote ? `${holdingLabel} ${lockedNote}` : label}</span>
     </button>
   );
 };

@@ -4,13 +4,15 @@ import { HelpDialog } from './HelpDialog';
 
 interface HeaderProps {
   color: HSLColor;
+  subtitle: string;
+  showHelp: boolean;
 }
 
-const BUILD_TAG = 'build 70 (app name)';
+const BUILD_TAG = 'build 71 (guide, level 1)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
-export const Header: React.FC<HeaderProps> = ({ color }) => {
+export const Header: React.FC<HeaderProps> = ({ color, subtitle, showHelp }) => {
   return (
     <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
@@ -32,7 +34,7 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
           className="text-[11px] text-muted-foreground tracking-wide"
           style={{ textShadow: '0 1px 1px rgba(0,0,0,0.2)' }}
         >
-          A SØM prototype: sound, light and gesture.
+          {subtitle}
         </span>
         </div>
 
@@ -51,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({ color }) => {
         )}
       </div>
 
-      <HelpDialog color={color} />
+      {showHelp && <HelpDialog color={color} />}
     </header>
   );
 };

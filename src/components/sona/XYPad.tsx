@@ -36,6 +36,7 @@ interface XYPadProps {
   /** Touches played by the loop: they are drawn like the player's own. */
   watchLoop?: (watch: (touch: LoopTouch) => void) => () => void;
   isFullscreen?: boolean;
+  hint?: string;
   noteMarkers?: NoteMarker[];
   frequencyAxis?: 'x' | 'y';
   /** Names of the zones, left to right, when the pad is split by timbre. */
@@ -143,6 +144,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   onInteractionStart,
   watchLoop,
   isFullscreen = false,
+  hint = 'Touch and drag to play',
   noteMarkers = [],
   frequencyAxis = 'x',
   zones,
@@ -1100,7 +1102,7 @@ export const XYPad: React.FC<XYPadProps> = ({
             className="absolute bottom-6 left-0 right-0 text-center text-xs sm:text-sm text-muted-foreground/60 select-none"
             aria-hidden
           >
-            Touch and drag to play
+            {hint}
           </div>
         </div>
       )}

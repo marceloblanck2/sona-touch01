@@ -8,12 +8,14 @@ interface StopButtonProps {
   onStop: () => void;
   color: HSLColor;
   activeVoices: number;
+  label?: string;
 }
 
 export const StopButton: React.FC<StopButtonProps> = ({
   onStop,
   color,
   activeVoices,
+  label = 'Stop',
 }) => {
   const hasActiveAudio = activeVoices > 0;
 
@@ -48,7 +50,7 @@ export const StopButton: React.FC<StopButtonProps> = ({
       title="Stop all sound"
     >
       <Square size={14} fill={hasActiveAudio ? 'currentColor' : 'none'} />
-      <span>Stop</span>
+      <span>{label}</span>
     </button>
   );
 };

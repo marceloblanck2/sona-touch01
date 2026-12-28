@@ -22,6 +22,10 @@ import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
+import { complete, loadProgress, saveProgress, skip, STEPS, type Step } from '../../levels/levels';
+import { TEXTS } from '../../levels/texts';
+import { GuideBar } from './GuideBar';
+import { TimbrePicker } from './TimbrePicker';
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -93,6 +97,14 @@ export const SonaPad: React.FC = () => {
     getResolvedState,
   } = useAudioEngine();
 
+  // Level 1 of the guide, or everything ('all')
+  const [progress, setProgress] = useState(loadProgress);
+  const guided = progress.level === 1;
+  const t = TEXTS[guided ? progress.lang : 'en'];
+  useEffect(() => saveProgress(progress), [progress]);
+  const done = useCallback((step: Step) => setProgress((p) => complete(p, step)), []);
+  const touches = useRef(new Map<number, number>()); // touch id -> where it started (y)
+
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
   const [looper] = useState(() => new Looper(audioEngine));
@@ -117,13 +129,18 @@ export const SonaPad: React.FC = () => {
   const padTouchStart = useCallback((id: number, x: number, y: number) => {
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
-  }, [handleTouchStart, looper]);
+    touches.current.set(id, y);
+    if (touches.current.size > 1) done('twoFingers');
+  }, [handleTouchStart, looper, done]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
-  }, [handleTouchMove, looper]);
+    const from = touches.current.get(id);
+    if (from !== undefined && Math.abs(y - from) > 0.2) done('drag');
+  }, [handleTouchMove, looper, done]);
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
+    touches.current.delete(id);
     return handleTouchEnd(id);
   }, [handleTouchEnd, looper]);
 
@@ -228,7 +245,9 @@ export const SonaPad: React.FC = () => {
 
   // A scene sets everything that gives a sound its character. The volume stays as the player set it.
   const handleLoadScene = useCallback(
-    (scene: Scene) => {
+    (picked: Scene) => {
+      const scene: Scene = guided ? { ...picked, tonalAxis: 'y' } : picked;
+      if (guided && scene.id !== lastScene?.id) done('scene');
       setLastScene(scene);
       applySettings({ mappingX: 'pan', mappingY: 'frequency', color: scene.color });
       updateTimbres(scene.timbres);
@@ -246,7 +265,7 @@ export const SonaPad: React.FC = () => {
       setTrailDuration(scene.trailDuration);
       setEchoTime(scene.echoTime);
     },
-    [applySettings, updateTimbres, updateTonalField, updateScaleZones, updateTonalAxis]
+    [applySettings, updateTimbres, updateTonalField, updateScaleZones, updateTonalAxis, guided, lastScene, done]
   );
 
   const handleAdjustGlow = useCallback((delta: number) => {
@@ -273,6 +292,22 @@ export const SonaPad: React.FC = () => {
     : zoned
     ? timbres.map((t) => TIMBRE_LABELS[t as keyof typeof TIMBRE_LABELS] ?? t)
     : undefined;
+
+  useEffect(() => {
+    if (timbres.length > 1) done('timbre');
+  }, [timbres, done, progress.step]);
+  useEffect(() => {
+    if (isFullscreen) done('fullscreen');
+  }, [isFullscreen, done, progress.step]);
+
+  const guideBar = guided && (
+    <GuideBar
+      progress={progress}
+      onSkip={() => setProgress(skip)}
+      onUnlock={() => setProgress((p) => ({ ...p, level: 'all' }))}
+      onLang={(lang) => setProgress((p) => ({ ...p, lang }))}
+    />
+  );
 
   const frequencyAxis = zoned
     ? 'y'
@@ -317,6 +352,7 @@ export const SonaPad: React.FC = () => {
             noteMarkers={noteMarkers}
             frequencyAxis={frequencyAxis}
             zones={zoneLabels}
+            hint={t.padHint}
             onTouchStart={padTouchStart}
             onTouchMove={padTouchMove}
             onTouchEnd={padTouchEnd}
@@ -338,6 +374,7 @@ export const SonaPad: React.FC = () => {
               onPointerDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                done('back');
                 setIsFullscreen(false);
               }}
               className="flex items-center gap-2 px-4 py-2 [@media(pointer:coarse)]:min-h-11 rounded-lg border text-sm font-medium touch-manipulation"
@@ -350,17 +387,22 @@ export const SonaPad: React.FC = () => {
               aria-label="Back to controls"
             >
               <SlidersHorizontal size={14} />
-              <span>Controls</span>
+              <span>{t.controls}</span>
             </button>
             {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
-              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />}
+              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} label={t.hold} holdingLabel={t.holding} />}
             <StopButton
+              label={t.stop}
               onStop={stopEverything}
               color={color}
               activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
             />
           </div>
+
+          {guided && STEPS[progress.step] && (
+            <div className="absolute inset-x-3 bottom-3 z-30 mx-auto max-w-md">{guideBar}</div>
+          )}
         </div>
       </div>
     );
@@ -380,11 +422,12 @@ export const SonaPad: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         <DebugOverlay />
 
-        <Header color={color} />
+        <Header color={color} subtitle={t.subtitle} showHelp={!guided} />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
           <div className="lg:col-span-8 space-y-4">
-            <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
+            {guideBar}
+            {!guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
               {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
                 <button
                   key={name}
@@ -401,7 +444,7 @@ export const SonaPad: React.FC = () => {
                   {name}
                 </button>
               ))}
-            </div>
+            </div>}
             {composing && editing ? (
               <div className="sona-panel p-3">
                 <LoopEditor looper={looper} color={color} onPress={pressLoop} onDone={() => setEditing(false)} />
@@ -426,7 +469,7 @@ export const SonaPad: React.FC = () => {
                   title="Enter Fullscreen"
                 >
                   <Maximize2 className="w-4 h-4" />
-                  <span className="text-xs font-medium hidden sm:inline">Fullscreen</span>
+                  <span className="text-xs font-medium hidden sm:inline">{t.fullscreen}</span>
                 </button>
 
                 <XYPad
@@ -440,6 +483,7 @@ export const SonaPad: React.FC = () => {
                   noteMarkers={noteMarkers}
                   frequencyAxis={frequencyAxis}
                   zones={zoneLabels}
+                  hint={t.padHint}
                   onTouchStart={padTouchStart}
                   onTouchMove={padTouchMove}
                   onTouchEnd={padTouchEnd}
@@ -456,8 +500,9 @@ export const SonaPad: React.FC = () => {
 
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className="flex items-center justify-between gap-4 px-1">
-              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
+              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} label={t.hold} holdingLabel={t.holding} />
               <StopButton
+                label={t.stop}
                 onStop={stopEverything}
                 color={color}
                 activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
@@ -480,8 +525,19 @@ export const SonaPad: React.FC = () => {
                 onToggle={() => setScenesOpen((o) => !o)}
                 activeScene={activeScene}
                 lastScene={lastScene}
+                texts={guided ? t : undefined}
               />
               <div className="my-5 h-px bg-border/30" />
+              {guided ? (
+                <TimbrePicker
+                  timbres={timbres}
+                  onChange={updateTimbres}
+                  color={color}
+                  scaleZoned={scaleZoned}
+                  title={t.timbres}
+                  hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
+                />
+              ) : (
               <ControlPanel
                 timbres={timbres}
                 onTimbresChange={updateTimbres}
@@ -518,6 +574,24 @@ export const SonaPad: React.FC = () => {
                   />
                 }
               />
+              )}
+              {!guided && (
+                <button
+                  type="button"
+                  className="mt-4 min-h-11 text-xs underline text-muted-foreground"
+                  onClick={() => {
+                    looper.stop();
+                    setComposing(false);
+                    setEditing(false);
+                    // level 1 is always vertical, whatever was set in the full app
+                    applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
+                    updateTonalAxis('y');
+                    setProgress((p) => ({ ...p, level: 1, step: 0 }));
+                  }}
+                >
+                  {TEXTS[progress.lang].restart}
+                </button>
+              )}
             </div>
 
             {SHOW_VISUAL_PRESETS && (

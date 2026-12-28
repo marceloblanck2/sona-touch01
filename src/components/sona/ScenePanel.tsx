@@ -16,6 +16,8 @@ interface ScenePanelProps {
   activeScene: Scene | null;
   /** The last scene loaded, even if it was changed afterwards. Used for the collapsed title. */
   lastScene: Scene | null;
+  /** Level 1: translated labels, and no recipe with the advanced parameters. */
+  texts?: { scenes: string; hide: string; show: string; blurbs: Record<string, string> };
 }
 
 export const ScenePanel: React.FC<ScenePanelProps> = ({
@@ -25,6 +27,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
   onToggle,
   activeScene,
   lastScene,
+  texts,
 }) => (
   <div className="space-y-2">
     <button
@@ -34,7 +37,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
       className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
     >
       <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-        Scenes
+        {texts?.scenes ?? 'Scenes'}
         {!open && lastScene && (
           <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
             {lastScene.name}
@@ -43,7 +46,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
         )}
       </span>
       <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
-        {open ? 'Hide' : 'Show'}
+        {open ? (texts?.hide ?? 'Hide') : (texts?.show ?? 'Show')}
         <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </span>
     </button>
@@ -73,14 +76,14 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
                   <span className="text-sm font-medium text-foreground truncate">{scene.name}</span>
                 </span>
                 <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground/75">
-                  {scene.blurb}
+                  {texts?.blurbs[scene.id] ?? scene.blurb}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {activeScene ? (
+        {texts ? null : activeScene ? (
           <div
             className="rounded-lg px-3 py-2.5"
             style={{
