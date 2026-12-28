@@ -11,7 +11,7 @@ interface HeaderProps {
   onLang?: (lang: 'pt' | 'en') => void;
 }
 
-const BUILD_TAG = 'build 88 (buttons keep their place)';
+const BUILD_TAG = 'build 89 (well done, show me more)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
