@@ -21,6 +21,8 @@ interface ScenePanelProps {
   guided?: boolean;
   /** Guide step: only this scene can be tapped, and it blinks where it lives. */
   only?: string;
+  /** Guide step: every scene but this one can be tapped. */
+  except?: string;
 }
 
 export const ScenePanel: React.FC<ScenePanelProps> = ({
@@ -32,6 +34,7 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
   lastScene,
   guided,
   only,
+  except,
 }) => {
   const tr = useTr();
   return (
@@ -68,9 +71,9 @@ export const ScenePanel: React.FC<ScenePanelProps> = ({
                 key={scene.id}
                 type="button"
                 onClick={() => onLoad(scene)}
-                disabled={!!only && only !== scene.id}
+                disabled={(!!only && only !== scene.id) || except === scene.id}
                 aria-pressed={active}
-                className={`min-h-[52px] rounded-lg px-3 py-2 text-left transition-colors hover:brightness-125 active:brightness-150 ${!only ? '' : only === scene.id ? 'ring-4 ring-foreground animate-pulse' : 'opacity-30'}`}
+                className={`min-h-[52px] rounded-lg px-3 py-2 text-left transition-colors hover:brightness-125 active:brightness-150 ${except === scene.id ? 'opacity-30' : !only ? '' : only === scene.id ? 'ring-4 ring-foreground animate-pulse' : 'opacity-30'}`}
                 style={{
                   background: active ? 'hsl(220 15% 15%)' : 'hsl(220 15% 11%)',
                   border: `1px solid hsl(${scene.color.h} ${scene.color.s}% ${scene.color.l}% / ${active ? 0.55 : 0.12})`,

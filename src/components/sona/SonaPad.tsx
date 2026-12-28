@@ -186,6 +186,7 @@ export const SonaPad: React.FC = () => {
       if (now.quarters.size === 4) reached('four');
       // a parameter step: change the control, then play and hear the difference
       if (now.changed && paramStep) reached(paramStep);
+      if (now.changed) reached('scene');
     }
     return handleTouchEnd(id);
   }, [handleTouchEnd, looper, reached, paramStep]);
@@ -382,7 +383,7 @@ export const SonaPad: React.FC = () => {
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (window.innerWidth >= 1024) return;
-    if (step === 'pulse') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (step === 'pulse' || step === 'scene') panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // the timbres sit right under the pad: both stay on screen, to press and to play
     if (paramStep || TIMBRE_STEPS.includes(step!)) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     if (step === 'drum') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -667,7 +668,7 @@ export const SonaPad: React.FC = () => {
             </div>
           </div>
 
-          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             <div
               className="sona-panel p-5"
               style={{
@@ -675,7 +676,7 @@ export const SonaPad: React.FC = () => {
               }}
             >
               {/* timbres first: the basic sounds, then the scenes made with them */}
-              {guided && step !== 'pulse' && !paramStep && (
+              {guided && step !== 'pulse' && step !== 'scene' && !paramStep && (
                 <TimbrePicker
                   timbres={timbres}
                   onChange={
@@ -694,10 +695,15 @@ export const SonaPad: React.FC = () => {
               {!guided && <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />}
               {!step && <div className="my-5 h-px bg-border/30" />}
               {!paramStep && !TIMBRE_STEPS.includes(step!) && <ScenePanel
-                onLoad={step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); } : pickScene}
+                onLoad={
+                  step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); }
+                  : step === 'scene' ? (scene) => { played.current.changed = true; pickScene(scene); }
+                  : pickScene
+                }
+                except={step === 'scene' ? 'pulse' : undefined}
                 only={step === 'pulse' ? 'pulse' : undefined}
                 color={color}
-                open={scenesOpen || step === 'pulse'}
+                open={scenesOpen || step === 'pulse' || step === 'scene'}
                 onToggle={() => setScenesOpen((o) => !o)}
                 activeScene={activeScene}
                 lastScene={lastScene}
