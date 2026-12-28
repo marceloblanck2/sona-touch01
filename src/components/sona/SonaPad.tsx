@@ -109,7 +109,9 @@ export const SonaPad: React.FC = () => {
   const finished = guided && !step;
   // no touch screen: a mouse has one pointer
   const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
-  const touches = useRef(new Map<number, number>()); // touch id -> where it started (y)
+  const touches = useRef(new Map<number, { x: number; y: number }>()); // touch id -> where it started
+  // the drawing on the pad only says where to start: it goes away at the first touch of the step
+  const [touched, setTouched] = useState(false);
   // What was played in this step. Nothing moves on by itself after playing: the guide shows
   // "Next", and the player tries for as long as they like.
   const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, both: false });
@@ -118,6 +120,7 @@ export const SonaPad: React.FC = () => {
   useEffect(() => {
     played.current = { two: false, up: false, hits: 0, left: false, right: false, both: false };
     setReady(false);
+    setTouched(false);
   }, [progress.step]);
   const reached = useCallback((s: Step) => {
     if (s === step) setReady(true);
@@ -147,7 +150,8 @@ export const SonaPad: React.FC = () => {
   const padTouchStart = useCallback((id: number, x: number, y: number) => {
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
-    touches.current.set(id, y);
+    touches.current.set(id, { x, y });
+    setTouched(true);
     const now = played.current;
     // with a mouse, the second sound is a held note plus a new click
     if (touches.current.size > 1 || (mouse && lockedNote)) now.two = true;
@@ -163,7 +167,7 @@ export const SonaPad: React.FC = () => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
     const from = touches.current.get(id);
-    if (from !== undefined && from - y > 0.2) played.current.up = true;
+    if (from && Math.hypot(x - from.x, y - from.y) > 0.2) played.current.up = true; // any direction
   }, [handleTouchMove, looper]);
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
@@ -591,7 +595,7 @@ export const SonaPad: React.FC = () => {
                   borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}
               >
-                {step && <PadCue step={step} />}
+                {step && !touched && <PadCue step={step} />}
                 {(!step || ['fullscreen', 'hold', 'stop', 'controls'].includes(step)) && <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}

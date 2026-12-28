@@ -39,7 +39,7 @@ export const TEXTS: Record<Lang, Texts> = {
   pt: {
     steps: {
       finger: 'Toque no círculo e solte.',
-      up: 'Arraste para cima.',
+      up: 'Segure e arraste.',
       twoFingers: 'Toque com dois dedos ou mais.',
       pulse: 'Aperte o botão que pisca.',
       drum: 'É um tambor. Bata!',
@@ -54,7 +54,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mouse: {
       finger: 'Clique no círculo.',
-      up: 'Clique e arraste para cima.',
+      up: 'Clique, segure e arraste.',
       twoFingers: 'Clique, aperte a barra de espaço e clique de novo.',
       drum: 'É um tambor. Clique várias vezes!',
       left: 'Clique no lado que brilha.',
@@ -109,7 +109,7 @@ export const TEXTS: Record<Lang, Texts> = {
   en: {
     steps: {
       finger: 'Touch the circle and let go.',
-      up: 'Slide it up.',
+      up: 'Hold and drag.',
       twoFingers: 'Touch with two fingers or more.',
       pulse: 'Press the blinking button.',
       drum: 'It is a drum. Hit it!',
@@ -124,7 +124,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
     mouse: {
       finger: 'Click the circle.',
-      up: 'Click and drag up.',
+      up: 'Click, hold and drag.',
       twoFingers: 'Click, press the space bar, click again.',
       drum: 'It is a drum. Click many times!',
       left: 'Click the glowing side.',

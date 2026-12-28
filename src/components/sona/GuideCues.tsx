@@ -7,10 +7,7 @@ const dot = 'absolute h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full b
 
 export const PadCue: React.FC<{ step: Step }> = ({ step }) => (
   <div className="pointer-events-none absolute inset-4 z-10" aria-hidden>
-    {step === 'finger' && <span className={dot} style={{ left: '50%', top: '50%' }} />}
-    {step === 'up' && (
-      <span className="absolute inset-0 flex items-center justify-center text-8xl text-foreground/70 animate-bounce">↑</span>
-    )}
+    {(step === 'finger' || step === 'up') && <span className={dot} style={{ left: '50%', top: '50%' }} />}
     {step === 'twoFingers' && (
       <>
         <span className={dot} style={{ left: '30%', top: '50%' }} />
