@@ -379,7 +379,7 @@ export const SonaPad: React.FC = () => {
       handleLoadScene(SCENES[0]);
       setEchoTime(0.5);
     }
-    else if (step === 'sides' || step === 'more') updateTimbres(['pure', 'light']);
+    else if (step === 'sides' || step === 'more') updateTimbres(['pure', 'heavy']);
     else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
   useEffect(() => {
@@ -387,7 +387,7 @@ export const SonaPad: React.FC = () => {
   }, [lockedNote, done, progress.step]);
 
   useEffect(() => {
-    if (timbres.includes('heavy') && timbres.includes('perc')) done('more');
+    if (timbres.includes('light') && timbres.includes('perc')) done('more');
   }, [timbres, done, progress.step]);
 
   // a guide change of a parameter: remember it, so the next touch completes the step
@@ -725,11 +725,11 @@ export const SonaPad: React.FC = () => {
                 <TimbrePicker
                   timbres={timbres}
                   onChange={
-                    step === 'air' ? () => { updateTimbres(['pure', 'light']); done('air'); }
+                    step === 'air' ? () => { updateTimbres(['pure', 'heavy']); done('air'); }
                     : step === 'off' ? (next) => { if (next.length < timbres.length) setReady(true); updateTimbres(next); }
                     : updateTimbres
                   }
-                  only={step === 'air' ? ['pure'] : step === 'more' ? (['heavy', 'perc'] as const).filter((o) => !timbres.includes(o)) : undefined}
+                  only={step === 'air' ? ['heavy'] : step === 'more' ? (['light', 'perc'] as const).filter((o) => !timbres.includes(o)) : undefined}
                   locked={step === 'sides' || step === 'four'}
                   color={color}
                   scaleZoned={scaleZoned}
