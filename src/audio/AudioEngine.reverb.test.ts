@@ -12,19 +12,15 @@ describe('reverb size follows the trail', () => {
     }
   });
 
-  it('stays between half a second and four seconds, in quarter-second steps', () => {
-    expect(AudioEngine.reverbSizeForTrail(0.5)).toBe(0.5);
-    expect(AudioEngine.reverbSizeForTrail(8)).toBe(4);
-    for (const t of [0.5, 1.2, 3, 5.7, 8]) {
-      const size = AudioEngine.reverbSizeForTrail(t);
-      expect(size).toBeGreaterThanOrEqual(0.5);
-      expect(size).toBeLessThanOrEqual(4);
-      expect(size * 4).toBeCloseTo(Math.round(size * 4));
+  it('has no short ceiling: every step of the control changes the time, up to 9 s', () => {
+    for (let t = 1.2; t <= 9; t += 0.6) {
+      expect(AudioEngine.reverbSizeForTrail(t)).toBeGreaterThan(AudioEngine.reverbSizeForTrail(t - 0.6));
     }
+    expect(AudioEngine.reverbSizeForTrail(9)).toBe(13.5);
   });
 
-  it('the default trail (3 s) gives a room of about two seconds', () => {
-    expect(AudioEngine.reverbSizeForTrail(3)).toBe(2);
+  it('decays more slowly than the trail alone, because the close ends it on time', () => {
+    expect(AudioEngine.reverbSizeForTrail(3)).toBe(4.5);
   });
 });
 
