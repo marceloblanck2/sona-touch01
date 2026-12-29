@@ -385,7 +385,7 @@ export const SonaPad: React.FC = () => {
     else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
   useEffect(() => {
-    if (held) done('hold');
+    if (held === 3) done('hold');
   }, [held, done, progress.step]);
 
   useEffect(() => {
@@ -455,6 +455,7 @@ export const SonaPad: React.FC = () => {
     <GuideBar
       progress={progress}
       moment={moment}
+      held={held}
       lang={lang}
       onContinue={() => startGuide((progress.phase + 1) as Phase)}
       mouse={mouse}

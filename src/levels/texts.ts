@@ -12,6 +12,9 @@ interface Texts {
   /** Second half of the first step, after the first tap. */
   tap: string;
   tapMouse: string;
+  /** Hold step: the second and third notes. */
+  hold2: string;
+  hold3: string;
   drag: string;
   dragMouse: string;
   next: string;
@@ -52,7 +55,7 @@ export const TEXTS: Record<Lang, Texts> = {
       four: 'Teste os quatro.',
       off: 'Aperte um aceso. Ele sai.',
       fullscreen: 'Aperte as setas para ter uma área maior.',
-      hold: 'Toque e depois aperte 1, em Segurar. O som continua sozinho.',
+      hold: 'Toque e depois aperte 1, em Segurar.',
       stop: 'O som ficou! Aperte Parar.',
       controls: 'Aperte Controles para voltar.',
       size: 'Este é o Pincel: o tamanho da luz. Aperte + e toque.',
@@ -83,13 +86,15 @@ export const TEXTS: Record<Lang, Texts> = {
       twoFingers: 'Clique, aperte a barra de espaço e clique de novo.',
       drum: 'Esta cena usa o som do Hit. Clique várias vezes!',
       scene: 'Agora escolha outra cena e clique.',
-      hold: 'Clique e depois aperte 1, em Segurar. O som continua sozinho.',
+      hold: 'Clique e depois aperte 1, em Segurar.',
     },
     mousePadHint: 'Clique e arraste',
     praise: 'Muito bem!',
     echoDone: 'Muito bem! O Hit não tem eco.',
     tap: 'O som ligou! Toque e solte.',
     tapMouse: 'O som ligou! Clique e solte.',
+    hold2: 'Agora toque outra nota e aperte 2.',
+    hold3: 'Mais uma nota: aperte 3.',
     drag: 'Agora toque e arraste.',
     dragMouse: 'Agora clique e arraste.',
     next: 'Quero mais ➜',
@@ -136,7 +141,7 @@ export const TEXTS: Record<Lang, Texts> = {
       four: 'Try all four.',
       off: 'Press a lit one. It goes away.',
       fullscreen: 'Press the arrows for a bigger area.',
-      hold: 'Touch, then press 1 under Hold. The sound keeps playing.',
+      hold: 'Touch, then press 1 under Hold.',
       stop: 'The sound stayed! Press Stop.',
       controls: 'Press Controls to go back.',
       size: 'This is the Brush: the size of the light. Press + and touch.',
@@ -167,13 +172,15 @@ export const TEXTS: Record<Lang, Texts> = {
       twoFingers: 'Click, press the space bar, click again.',
       drum: 'This scene uses the Hit sound. Click many times!',
       scene: 'Now pick another scene and click.',
-      hold: 'Click, then press 1 under Hold. The sound keeps playing.',
+      hold: 'Click, then press 1 under Hold.',
     },
     mousePadHint: 'Click and drag to play',
     praise: 'Well done!',
     echoDone: 'Well done! Hit has no echo.',
     tap: 'Sound is on! Touch and let go.',
     tapMouse: 'Sound is on! Click and let go.',
+    hold2: 'Now touch another note and press 2.',
+    hold3: 'One more note: press 3.',
     drag: 'Now touch and drag.',
     dragMouse: 'Now click and drag.',
     next: 'Show me more ➜',

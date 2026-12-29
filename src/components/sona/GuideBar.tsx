@@ -15,6 +15,8 @@ interface GuideBarProps {
   ready: boolean;
   /** First step, after the sound is on: ask for a tap, then for a drag. */
   moment?: 'start' | 'tap' | 'drag';
+  /** Notes held so far. */
+  held?: number;
   onNext: () => void;
   onSkip: () => void;
   onBack: () => void;
@@ -37,7 +39,7 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, moment, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, moment, held, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
   const t = TEXTS[lang];
   const step = shown ?? stepsOf(progress)[progress.step];
   // playing: the bar only comes back to say what a scene is
@@ -58,7 +60,7 @@ export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, 
             {!step && scene && (
               <span className="text-sm">{scene.name}: {t.about[scene.id]}</span>
             )}
-            {step && (step === 'finger' && moment === 'tap' ? (mouse ? t.tapMouse : t.tap) : step === 'finger' && moment === 'drag' ? (mouse ? t.dragMouse : t.drag) : (mouse && t.mouse[step]) || t.steps[step])}
+            {step && (step === 'hold' && held === 1 ? (mouse ? t.hold2.replace('toque', 'clique').replace('touch', 'click') : t.hold2) : step === 'hold' && held === 2 ? t.hold3 : step === 'finger' && moment === 'tap' ? (mouse ? t.tapMouse : t.tap) : step === 'finger' && moment === 'drag' ? (mouse ? t.dragMouse : t.drag) : (mouse && t.mouse[step]) || t.steps[step])}
           </>
         )}
       </p>
