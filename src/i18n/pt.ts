@@ -16,7 +16,7 @@ export const PT: Record<string, string> = {
   'Timbres': 'Timbres',
   'Pick one timbre for the whole pad, or select two or more to split the pad into timbre zones.': 'Escolha um timbre para o quadro todo, ou dois ou mais para dividir o quadro em áreas.',
   'Hold and Stop': 'Segurar e Parar',
-  'Hold keeps the note sounding (Space bar on a keyboard). Stop silences everything.': 'Segurar mantém a nota soando (barra de espaço no teclado). Parar silencia tudo.',
+  'Hold keeps up to three notes sounding, one per button (Space bar on a keyboard). Stop silences everything.': 'Segurar mantém até três notas soando, uma por botão (barra de espaço no teclado). Parar silencia tudo.',
   'Scenes': 'Cenas',
   'One tap to a starting point with its own sound. Pick one, then change anything.': 'Um toque e você tem um ponto de partida com som próprio. Escolha uma e mude o que quiser.',
   // main screen

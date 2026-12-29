@@ -19,7 +19,7 @@ const LINES: { title: string; text: string }[] = [
   { title: 'Free or Tonal', text: 'Free glides through every pitch. Tonal snaps to a scale: pick a Key and a Mood, Major or Minor.' },
   { title: 'Split the pad in 4 scales', text: 'In Tonal, four scales sit side by side. Where a touch starts picks its scale, then drag freely across the pad.' },
   { title: 'Timbres', text: 'Pick one timbre for the whole pad, or select two or more to split the pad into timbre zones.' },
-  { title: 'Hold and Stop', text: 'Hold keeps the note sounding (Space bar on a keyboard). Stop silences everything.' },
+  { title: 'Hold and Stop', text: 'Hold keeps up to three notes sounding, one per button (Space bar on a keyboard). Stop silences everything.' },
   { title: 'Scenes', text: 'One tap to a starting point with its own sound. Pick one, then change anything.' },
 ];
 

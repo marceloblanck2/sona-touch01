@@ -344,7 +344,8 @@ export class AudioEngine {
   private expressionMode: ExpressionMode = 'pan';
   private isInitialized = false;
   private activePointers: Set<number> = new Set();
-  private lock: { oscillators: OscillatorNode[]; gain: GainNode } | null = null;
+  private locks: ({ oscillators: OscillatorNode[]; gain: GainNode; key: string } | null)[] =
+    Array(LOCK.SLOTS).fill(null);
   private lastPlayedFrequency: number | null = null;
   private masterVolume = 0.5;
   private timbre: Timbre = 'current';
@@ -1714,12 +1715,12 @@ export class AudioEngine {
 
   /**
    * Lock the note that is sounding (or the last one played) as a soft
-   * background note. Calling it again releases it.
-   * Returns the locked note name, or null when nothing is locked.
+   * background note, in one of the hold slots. Calling it again on that slot releases it.
+   * Returns the note now held in the slot, or null when the slot is empty.
    */
-  toggleNoteLock(): string | null {
-    if (this.lock) {
-      this.releaseNoteLock();
+  toggleNoteLock(slot = 0): string | null {
+    if (this.locks[slot]) {
+      this.releaseNoteLock(slot);
       return null;
     }
     if (!this.audioContext || !this.masterGain) return null;
@@ -1742,6 +1743,12 @@ export class AudioEngine {
     // The lock keeps the timbre of the voice it holds: Leve and Pesado hold their own wave,
     // at the same octave and with the same low-pass, so only the volume changes.
     const lockTimbre = this.timbreOf(sounding);
+    // the same note held twice would only make it louder
+    const key = `${lockTimbre}:${frequency.toFixed(1)}`;
+    if (this.locks.some((l) => l?.key === key)) {
+      gain.disconnect();
+      return null;
+    }
     const spec = this.tone(lockTimbre);
     let oscillators: OscillatorNode[];
     if (spec) {
@@ -1774,17 +1781,21 @@ export class AudioEngine {
       });
     }
 
-    this.lock = { oscillators, gain };
+    this.locks[slot] = { oscillators, gain, key };
     return freqToNoteLabel(frequency);
   }
 
-  releaseNoteLock(): void {
-    if (!this.lock || !this.audioContext) return;
+  /** Releases one hold slot, or all of them. */
+  releaseNoteLock(slot?: number): void {
+    if (!this.audioContext) return;
 
     const time = this.audioContext.currentTime;
-    this.lock.gain.gain.setTargetAtTime(0, time, LOCK.RELEASE);
-    this.lock.oscillators.forEach((osc) => osc.stop(time + LOCK.RELEASE * 6));
-    this.lock = null;
+    this.locks.forEach((lock, i) => {
+      if (!lock || (slot !== undefined && i !== slot)) return;
+      lock.gain.gain.setTargetAtTime(0, time, LOCK.RELEASE);
+      lock.oscillators.forEach((osc) => osc.stop(time + LOCK.RELEASE * 6));
+      this.locks[i] = null;
+    });
   }
 
   stopAllSound(): void {
@@ -2321,7 +2332,7 @@ export class AudioEngine {
     if (!AudioContextClass) return;
 
     this.audioContext = new AudioContextClass();
-    this.lock = null;
+    this.locks.fill(null);
 
     try {
       const buffer = this.audioContext.createBuffer(1, 1, 22050);
@@ -2360,7 +2371,7 @@ export class AudioEngine {
   dispose(): void {
     this.stopAllSound();
     this.audioContext?.close();
-    this.lock = null;
+    this.locks.fill(null);
     this.isInitialized = false;
   }
 }

@@ -89,7 +89,7 @@ export const SonaPad: React.FC = () => {
     handleTouchEnd,
     applySettings,
     stopAllSound,
-    lockedNote,
+    lockedNotes,
     toggleNoteLock,
     timbres,
     updateTimbres,
@@ -103,6 +103,7 @@ export const SonaPad: React.FC = () => {
     noteMarkers,
     getResolvedState,
   } = useAudioEngine();
+  const held = lockedNotes.filter(Boolean).length;
 
   // Level 1 of the guide, or everything ('all')
   const [progress, setProgress] = useState(loadProgress);
@@ -168,12 +169,12 @@ export const SonaPad: React.FC = () => {
     setTouched(true);
     const now = played.current;
     // with a mouse, the second sound is a held note plus a new click
-    if (touches.current.size > 1 || (mouse && lockedNote)) now.two = true;
+    if (touches.current.size > 1 || (mouse && held > 0)) now.two = true;
     now.hits += 1;
     if (x < 0.5) now.left = true;
     else now.right = true;
     now.quarters.add(Math.min(3, Math.floor(x * 4))); // four timbres = four columns
-  }, [handleTouchStart, looper, mouse, lockedNote]);
+  }, [handleTouchStart, looper, mouse, held]);
   const padTouchMove = useCallback((id: number, x: number, y: number) => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
@@ -383,8 +384,8 @@ export const SonaPad: React.FC = () => {
     else if (step === 'four' || step === 'off') updateTimbres(['pure', 'light', 'heavy', 'perc']);
   }, [step, handleLoadScene, updateTimbres]);
   useEffect(() => {
-    if (lockedNote) done('hold');
-  }, [lockedNote, done, progress.step]);
+    if (held) done('hold');
+  }, [held, done, progress.step]);
 
   useEffect(() => {
     if (timbres.includes('light') && timbres.includes('perc')) done('more');
@@ -561,7 +562,7 @@ export const SonaPad: React.FC = () => {
               <span className={step === 'hold' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
               {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
-              : <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />}
+              : <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />}
               </span>
               <span className={step === 'stop' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
             <StopButton
@@ -570,7 +571,7 @@ export const SonaPad: React.FC = () => {
                 done('stop');
               }}
               color={color}
-              activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
+              activeVoices={activeVoices + held}
             />
               </span>
           </div>
@@ -703,11 +704,11 @@ export const SonaPad: React.FC = () => {
 
             {/* Hold, Stop and the voice counter sit right under the pad */}
             <div className={`flex items-center justify-between gap-4 px-1 ${step ? 'hidden' : ''}`}>
-              <LockButton lockedNote={lockedNote} onToggle={toggleNoteLock} color={color} />
+              <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />
               <StopButton
                 onStop={stopEverything}
                 color={color}
-                activeVoices={lockedNote ? activeVoices + 1 : activeVoices}
+                activeVoices={activeVoices + held}
               />
               <VoiceIndicator activeVoices={activeVoices} color={color} />
             </div>

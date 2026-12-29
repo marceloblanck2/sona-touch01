@@ -13,7 +13,7 @@ import {
 } from '../audio/AudioEngine';
 import { TonalField } from '../audio/scales/MUSICAL_PRESETS';
 import { HSLColor, colorToAudioParams, applySynthColor } from '../utils/colorUtils';
-import { MappingOption } from '../utils/constants';
+import { MappingOption, LOCK } from '../utils/constants';
 
 export interface TouchPoint {
   id: number;
@@ -22,6 +22,8 @@ export interface TouchPoint {
   active: boolean;
 }
  
+const NO_LOCKS: (string | null)[] = Array(LOCK.SLOTS).fill(null);
+
 export function useAudioEngine() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -123,10 +125,23 @@ export function useAudioEngine() {
     audioEngine.setExpressionMode(mode);
   }, []);
 
-  const [lockedNote, setLockedNote] = useState<string | null>(null);
+  const [lockedNotes, setLockedNotes] = useState<(string | null)[]>(NO_LOCKS);
+  const lockedRef = useRef(lockedNotes);
+  lockedRef.current = lockedNotes;
+  const clearLocks = useCallback(() => setLockedNotes(NO_LOCKS), []);
 
-  const toggleNoteLock = useCallback(() => {
-    setLockedNote(audioEngine.toggleNoteLock());
+  // Without a slot (space bar): the next free one, or release all when they are full
+  const toggleNoteLock = useCallback((slot?: number) => {
+    const free = slot ?? lockedRef.current.indexOf(null);
+    if (free < 0) {
+      audioEngine.releaseNoteLock();
+      setLockedNotes(NO_LOCKS);
+      return;
+    }
+    const note = audioEngine.toggleNoteLock(free);
+    const next = lockedRef.current.map((n, i) => (i === free ? note : n));
+    lockedRef.current = next;
+    setLockedNotes(next);
   }, []);
 
   // One timbre = the whole pad; two to four = that many zones, left to right
@@ -142,7 +157,7 @@ export function useAudioEngine() {
     setTimbresState(audioEngine.getZones());
     setScaleZonesState(audioEngine.getScaleZones());
     requestAnimationFrame(() => setNoteMarkers(audioEngine.getNoteMarkers()));
-    setLockedNote(null);
+    clearLocks();
     setActiveVoices(0);
     setResolvedStates(new Map());
   }, []);
@@ -173,7 +188,7 @@ export function useAudioEngine() {
       setTonalFieldState(active[0]);
       setHueRange([active[0].hueStart, active[0].hueEnd]);
     }
-    setLockedNote(null);
+    clearLocks();
     setActiveVoices(0);
     setResolvedStates(new Map());
     requestAnimationFrame(() => setNoteMarkers(audioEngine.getNoteMarkers()));
@@ -196,7 +211,7 @@ export function useAudioEngine() {
     activeTouches.current.clear();
     pendingVoiceCreations.current.clear();
     audioEngine.stopAllSound();
-    setLockedNote(null);
+    clearLocks();
     setActiveVoices(0);
     setResolvedStates(new Map());
   }, []);
@@ -321,7 +336,7 @@ export function useAudioEngine() {
     color: HSLColor;
   }) => {
     audioEngine.resetAudioState();
-    setLockedNote(null);
+    clearLocks();
     setActiveVoices(0);
     setResolvedStates(new Map());
 
@@ -378,7 +393,7 @@ export function useAudioEngine() {
     handleTouchEnd,
     applySettings,
     stopAllSound,
-    lockedNote,
+    lockedNotes,
     toggleNoteLock,
     timbres,
     updateTimbre,

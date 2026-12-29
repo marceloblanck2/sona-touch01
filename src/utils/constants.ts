@@ -39,6 +39,7 @@ export const FLOW = {
 
 // Locked note: a soft sustained copy of one note, like a pedal
 export const LOCK = {
+  SLOTS: 3,
   LEVEL: 0.07,
   ATTACK: 0.15,
   RELEASE: 0.25,
