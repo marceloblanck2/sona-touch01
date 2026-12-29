@@ -3,6 +3,7 @@
 import { useTr } from '../../i18n';
 import { stepTrail } from '../../utils/trailSteps';
 import React from 'react';
+import { blockOrder, BlockId } from '../../utils/blockOrder';
 import { MappingSelector } from './MappingSelector';
 import { ColorPicker } from './ColorPicker';
 import { ECHO, echoLabel, MappingOption } from '../../utils/constants';
@@ -41,6 +42,8 @@ interface ControlPanelProps {
   only?: 'size' | 'trail' | 'echo' | 'color' | 'volume' | 'params' | 'tonal' | 'key' | 'mood' | 'split' | 'scales';
   /** In the guide: show the tonal controls with the parameters. */
   withTonal?: boolean;
+  /** Full app: blocks used recently, newest first. */
+  recent?: BlockId[];
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -241,6 +244,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   scaleZoned = false,
   only,
   withTonal = false,
+  recent = [],
 }) => {
   const tr = useTr();
   // Below the shortest repeat time the stepper turns the echo off.
@@ -374,13 +378,19 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     );
   }
 
+  // the blocks sit straight in the parent's column, so they can change places with scenes and timbres
+  const block = (id: BlockId, content: React.ReactNode) => (
+    <div data-block={id} className="border-b border-border/30 pb-4" style={{ order: blockOrder(recent, id, isTonal) }}>
+      {content}
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      {modeBlock}
-      {!isTonal && colorBlock}
-      {levelsBlock}
-      {isTonal && colorBlock}
-      <details className="pt-2 border-t border-border/30">
+    <div className="contents">
+      {block('mode', modeBlock)}
+      {block('color', colorBlock)}
+      {block('levels', levelsBlock)}
+      <details data-block="advanced" style={{ order: blockOrder(recent, 'advanced', isTonal) }}>
         <summary className="cursor-pointer select-none py-1 [@media(pointer:coarse)]:py-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground hover:text-foreground">
           {tr('Advanced: axes and mapping')}
         </summary>

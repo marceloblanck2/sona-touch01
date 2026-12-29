@@ -11,6 +11,7 @@ import { PresetPanel } from './PresetPanel';
 const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
+import { blockOrder, moveToTop, BlockId } from '../../utils/blockOrder';
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
 import { LoopEditor } from './LoopEditor';
@@ -142,6 +143,17 @@ export const SonaPad: React.FC = () => {
     if (s === step) setReady(true);
   }, [step]);
 
+  // Full app: the block used last moves up, under the pad. Only at the next touch on the pad,
+  // so the buttons never run away from the finger while a value is being adjusted.
+  const [recentBlocks, setRecentBlocks] = useState<BlockId[]>([]);
+  const usedBlock = useRef<BlockId | null>(null);
+  const noteBlock = useCallback((e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('summary')) return;
+    const id = target.closest('[data-block]')?.getAttribute('data-block') as BlockId | undefined;
+    if (id && id !== 'advanced' && target.closest('button, input, select, [role="slider"], [role="option"]')) usedBlock.current = id;
+  }, []);
+
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
   const [looper] = useState(() => new Looper(audioEngine));
@@ -164,6 +176,9 @@ export const SonaPad: React.FC = () => {
   }, [initialize, looper]);
 
   const padTouchStart = useCallback((id: number, x: number, y: number) => {
+    const used = usedBlock.current;
+    if (used) setRecentBlocks((r) => moveToTop(r, used));
+    usedBlock.current = null;
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
     touches.current.set(id, { x, y });
@@ -721,7 +736,8 @@ export const SonaPad: React.FC = () => {
 
           <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             <div
-              className="sona-panel p-5"
+              className={`sona-panel p-5 ${guided ? '' : 'flex flex-col gap-4'}`}
+              onClickCapture={guided ? undefined : noteBlock}
               style={{
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
@@ -743,9 +759,15 @@ export const SonaPad: React.FC = () => {
                   hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
                 />
               )}
-              {!guided && <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />}
-              {!step && <div className="my-5 h-px bg-border/30" />}
-              {!paramStep && !TIMBRE_STEPS.includes(step!) && <ScenePanel
+              {!guided && (
+                <div data-block="timbre" className="border-b border-border/30 pb-4" style={{ order: blockOrder(recentBlocks, 'timbre') }}>
+                  <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
+                </div>
+              )}
+              {guided && !step && <div className="my-5 h-px bg-border/30" />}
+              {!paramStep && !TIMBRE_STEPS.includes(step!) && (
+              <div data-block="scenes" className={guided ? undefined : 'border-b border-border/30 pb-4'} style={guided ? undefined : { order: blockOrder(recentBlocks, 'scenes') }}>
+              <ScenePanel
                 onLoad={
                   step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); }
                   : step === 'scene' ? (scene) => { played.current.changed = true; pickScene(scene); }
@@ -759,14 +781,17 @@ export const SonaPad: React.FC = () => {
                 activeScene={activeScene}
                 lastScene={lastScene}
                 guided={guided}
-              />}
+              />
+              </div>
+              )}
               {/* the full app, or in the guide the parameter being taught and then all four */}
               {(!guided || paramStep || (!step && progress.unlocked >= 2)) && (
               <>
-              {(!guided || !step) && <div className="my-5 h-px bg-border/30" />}
+              {guided && !step && <div className="my-5 h-px bg-border/30" />}
               <ControlPanel
                 only={guided ? paramStep ?? 'params' : undefined}
                 withTonal={progress.unlocked >= 3}
+                recent={recentBlocks}
                 timbres={timbres}
                 onTimbresChange={updateTimbres}
                 mappingX={mappings.x}
