@@ -1,10 +1,9 @@
 // SØNA Touch 01: Tonal Field Selector
-// Key + Mood (Major or Minor) are the quick choices. "Split the pad" turns the mood into four
-// scale zones. Every other scale is under "More scales".
-// "Fluid glissando" is the free mode (no scale), the same as the Free switch.
+// Key + Scale: Major and Minor are one tap, every other scale opens under "More scales".
+// "Split the pad" turns Major or Minor into four scale zones.
 
 import { useTr } from '../../i18n';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   TonalField,
   NOTE_NAMES,
@@ -52,6 +51,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   const ring = (part: (typeof ORDER)[number]) => (focus === part ? RING : '');
   const tr = useTr();
   const zoned = scaleZones.length > 1;
+  const [more, setMore] = useState(false);
   const zoneSet = zoned ? scaleZoneSetOf(scaleZones) : null;
   const rootPc = currentField ? currentField.rootMidi % 12 : 2;
   const scaleKey =
@@ -79,7 +79,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
 
   // Major or Minor: with the pad split it swaps the four zones, otherwise it sets the scale.
   const changeMood = (next: ScaleZoneSet) => {
-    if (next === mood) return;
+    if (zoned ? next === mood : scaleKey === MOOD_SCALE[next]) return;
     if (zoned && onScaleZones) onScaleZones(buildScaleZoneFields(rootPc, next));
     else onSelect(buildTonalField(rootPc, MOOD_SCALE[next]));
   };
@@ -95,7 +95,8 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   };
 
   const changeScale = (value: string) => {
-    onSelect(value === GLISSANDO ? null : buildTonalField(rootPc, value));
+    onSelect(buildTonalField(rootPc, value));
+    setMore(false);
   };
 
   const pill = (active: boolean): React.CSSProperties => ({
@@ -104,70 +105,68 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   });
   const pillClass = 'h-10 [@media(pointer:coarse)]:h-11 rounded-lg text-xs font-medium transition-all';
 
+  const others = SCALE_CHOICES.filter((c) => c.key !== MOOD_SCALE.major && c.key !== MOOD_SCALE.minor);
+  const other = zoned ? undefined : others.find((c) => c.key === scaleKey);
+  const moreOpen = !zoned && taught('scales') && (more || focus === 'scales');
+
+  const keySelect = (
+    <select aria-label={tr('Key')} className={selectClass} style={selectStyle} value={rootPc} onChange={(e) => changeNote(e.target.value)}>
+      {NOTE_NAMES.map((name, pc) => (
+        <option key={name} value={pc}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+
+  const scaleRow = (
+    <div className="space-y-2">
+      <div className={`grid gap-2 ${!zoned && taught('scales') ? 'grid-cols-[1fr_1fr_1.4fr]' : 'grid-cols-2'}`}>
+        {(['major', 'minor'] as const).map((m) => {
+          const active = zoned ? mood === m : scaleKey === MOOD_SCALE[m];
+          return (
+            <button key={m} type="button" onClick={() => changeMood(m)} aria-pressed={active} className={pillClass} style={pill(active)}>
+              {tr(m === 'major' ? 'Major' : 'Minor')}
+            </button>
+          );
+        })}
+        {!zoned && taught('scales') && (
+          <button type="button" onClick={() => setMore((o) => !o)} aria-expanded={moreOpen} className={`${pillClass} px-1 leading-tight ${focus === 'scales' ? 'ring-4 ring-foreground' : ''}`} style={pill(!!other)}>
+            {other ? tr(other.label) : tr('More scales')} ▾
+          </button>
+        )}
+      </div>
+      {moreOpen && (
+        <div className="grid grid-cols-2 gap-2">
+          {others.map((scale) => (
+            <button key={scale.key} type="button" onClick={() => changeScale(scale.key)} aria-pressed={scaleKey === scale.key} className={`${pillClass} px-1 leading-tight`} style={pill(scaleKey === scale.key)}>
+              {tr(scale.label)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   if (compact) {
     return (
-      <div className="grid grid-cols-[88px_1fr] gap-2">
-        <select aria-label={tr('Key')} className={selectClass} style={selectStyle} value={rootPc} onChange={(e) => changeNote(e.target.value)}>
-          {NOTE_NAMES.map((name, pc) => (
-            <option key={name} value={pc}>{name}</option>
-          ))}
-        </select>
-        {zoned ? (
-          <div className="grid grid-cols-2 gap-2">
-            {(['major', 'minor'] as const).map((m) => (
-              <button key={m} type="button" onClick={() => changeMood(m)} aria-pressed={mood === m} className={pillClass} style={pill(mood === m)}>
-                {tr(m === 'major' ? 'Major' : 'Minor')}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <select aria-label={tr('Scale')} className={selectClass} style={selectStyle} value={scaleKey} onChange={(e) => changeScale(e.target.value)}>
-            {SCALE_CHOICES.map((scale) => (
-              <option key={scale.key} value={scale.key}>{tr(scale.label)}</option>
-            ))}
-            <option value={GLISSANDO}>{tr('Fluid glissando')}</option>
-          </select>
-        )}
+      <div className="w-64 max-w-full space-y-2">
+        {keySelect}
+        {scaleRow}
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        <label className={`space-y-1 ${ring('key')}`}>
-          <span className={labelClass}>{tr('Key')}</span>
-          <select
-            className={selectClass}
-            style={selectStyle}
-            value={rootPc}
-            onChange={(e) => changeNote(e.target.value)}
-          >
-            {NOTE_NAMES.map((name, pc) => (
-              <option key={name} value={pc}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+      <label className={`block space-y-1 ${ring('key')}`}>
+        <span className={labelClass}>{tr('Key')}</span>
+        {keySelect}
+      </label>
 
-        <div className={`space-y-1 ${taught('mood') ? ring('mood') : 'invisible'}`}>
-          <span className={labelClass}>{tr('Mood')}</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(['major', 'minor'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => changeMood(m)}
-                aria-pressed={mood === m}
-                className={pillClass}
-                style={pill(mood === m)}
-              >
-                {tr(m === 'major' ? 'Major' : 'Minor')}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className={`space-y-1 ${taught('mood') ? ring('mood') : 'invisible'}`}>
+        <span className={labelClass}>{tr('Scale')}</span>
+        {scaleRow}
       </div>
 
       {onScaleZones && taught('split') && (
@@ -199,30 +198,6 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
           ? `${tr(scaleInfo.label)}: ${tr(scaleInfo.character)}.`
           : tr('No scale: the pitch glides.')}
       </p>
-
-      {!zoned && taught('scales') && (
-        <details className={`group ${ring('scales')}`} open={focus === 'scales' || undefined}>
-          <summary className="cursor-pointer select-none text-[11px] text-muted-foreground/80 hover:text-foreground py-1 [@media(pointer:coarse)]:py-3">
-            {tr('More scales')}
-          </summary>
-          <label className="block space-y-1 pt-1">
-            <span className={labelClass}>{tr('Scale')}</span>
-            <select
-              className={selectClass}
-              style={selectStyle}
-              value={scaleKey}
-              onChange={(e) => changeScale(e.target.value)}
-            >
-              {SCALE_CHOICES.map((scale) => (
-                <option key={scale.key} value={scale.key}>
-                  {tr(scale.label)}
-                </option>
-              ))}
-              <option value={GLISSANDO}>{tr('Fluid glissando')}</option>
-            </select>
-          </label>
-        </details>
-      )}
     </div>
   );
 };
