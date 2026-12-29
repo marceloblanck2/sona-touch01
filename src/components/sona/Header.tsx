@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 104 (art on the first screen)';
+const BUILD_TAG = 'build 105 (header on phones)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
@@ -18,7 +18,7 @@ export const Header: React.FC<HeaderProps> = ({ color, showHelp, menu }) => {
   const tr = useTr();
   const lang = useLang();
   return (
-    <header className="flex items-start justify-between gap-3 py-4 bg-transparent">
+    <header className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:py-4 bg-transparent">
       <div className="flex flex-col bg-transparent">
         <div className="flex flex-wrap items-baseline gap-x-3">
         <h1
@@ -57,7 +57,8 @@ export const Header: React.FC<HeaderProps> = ({ color, showHelp, menu }) => {
         )}
       </div>
 
-      <div className="flex shrink-0 items-start gap-2">
+      {/* on a phone the buttons take their own row, so the texts get the full width */}
+      <div className="order-first flex shrink-0 items-start justify-end gap-2 sm:order-none">
       {menu}
       {showHelp && <HelpDialog color={color} />}
         <button

@@ -145,7 +145,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   onInteractionStart,
   watchLoop,
   isFullscreen = false,
-  hint = 'Touch and drag to play',
+  hint,
   noteMarkers = [],
   frequencyAxis = 'x',
   zones,
