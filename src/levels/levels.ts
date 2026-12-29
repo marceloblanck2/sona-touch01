@@ -59,7 +59,8 @@ export function loadProgress(): Progress {
     const step = Number.isInteger(saved.step) ? Math.max(0, Math.min(length, saved.step)) : 0;
     const unlocked = Number.isInteger(saved.unlocked) ? saved.unlocked : phase === 1 && step === length ? 1 : 0;
     return {
-      level: saved.level === 'all' || saved.level === 1 ? saved.level : 'welcome',
+      // who had already pressed "Have fun" gets the full app too
+      level: saved.playing === true ? 'all' : saved.level === 'all' || saved.level === 1 ? saved.level : 'welcome',
       phase,
       step,
       unlocked,

@@ -510,7 +510,7 @@ export const SonaPad: React.FC = () => {
         setProgress(back);
       }}
       onSkip={() => setProgress(skip)}
-      onPlay={() => setProgress((p) => ({ ...p, playing: true }))}
+      onPlay={() => setProgress((p) => ({ ...p, level: 'all' }))} // having fun is the full app
       onUnlock={() => setProgress((p) => ({ ...p, level: 'all' }))}
     />
   );
