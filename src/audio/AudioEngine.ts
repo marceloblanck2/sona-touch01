@@ -195,11 +195,13 @@ export class AudioEngine {
   private reverbHolding = false;
   private reverbTailTimer: ReturnType<typeof setTimeout> | null = null;
   private static readonly REVERB_DAMP_HZ = 3500;
-  // Held tail: it loses only about HOLD_DROP_DB while it lasts, then fades out in FADE seconds
+  // Only trails longer than HOLD_FROM are held (up to there the natural decay already sounds right).
+  // The longer the trail, the less the held tail loses, then it fades out in FADE seconds.
+  private static readonly REVERB_HOLD_FROM = 4;
   private static readonly REVERB_HOLD_DAMP_HZ = 18000;
-  private static readonly REVERB_HOLD_DROP_DB = 9;
+  private static readonly REVERB_HOLD_DROP_DB = { SHORT: 26, LONG: 15 }; // at 4 s and at 8 s
   private static readonly REVERB_FADE = 2;
-  private static readonly REVERB_HOLD_LEVEL = 1.8;
+  private static readonly REVERB_END_EARLY = 0.5; // the ear hears the tail a bit past its end
   private static readonly REVERB_WET = 1.3;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
@@ -320,13 +322,16 @@ export class AudioEngine {
     const ctx = this.audioContext;
     const trail = this.reverbTrailSeconds;
     const fade = AudioEngine.REVERB_FADE;
-    if (!ctx || !this.reverbOut || !this.reverbEnabled || trail <= fade + 0.5) return;
+    if (!ctx || !this.reverbOut || !this.reverbEnabled || trail <= AudioEngine.REVERB_HOLD_FROM) return;
     if (this.activePointers.size > 0 || this.locks.some(Boolean)) return;
 
     this.clearReverbTimer();
     this.reverbHolding = true;
     const now = ctx.currentTime;
-    const size = ((trail - fade) * 60) / AudioEngine.REVERB_HOLD_DROP_DB;
+    const end = trail - AudioEngine.REVERB_END_EARLY;
+    const { SHORT, LONG } = AudioEngine.REVERB_HOLD_DROP_DB;
+    const long = Math.min(1, (trail - AudioEngine.REVERB_HOLD_FROM) / 4);
+    const size = ((end - fade) * 60) / (SHORT + (LONG - SHORT) * long);
     this.reverbCombFeedback.forEach((fb, i) => {
       fb.gain.setTargetAtTime(AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], size), now, 0.02);
     });
@@ -334,12 +339,10 @@ export class AudioEngine {
 
     const out = this.reverbOut.gain;
     out.cancelScheduledValues(now);
-    const level = AudioEngine.REVERB_HOLD_LEVEL;
     out.setValueAtTime(1, now);
-    out.linearRampToValueAtTime(level, now + 0.3); // up a little as the dry note goes away
-    out.setValueAtTime(level, now + trail - fade);
-    out.linearRampToValueAtTime(0, now + trail);
-    this.reverbTailTimer = setTimeout(() => this.endReverbTail(), trail * 1000);
+    out.setValueAtTime(1, now + end - fade);
+    out.linearRampToValueAtTime(0, now + end);
+    this.reverbTailTimer = setTimeout(() => this.endReverbTail(), end * 1000);
   }
 
   /** Silences the tail and empties the combs, ready for the next note. */
