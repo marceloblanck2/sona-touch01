@@ -27,7 +27,7 @@ export interface Progress {
   playing?: boolean;
 }
 
-const KEY = 'sona-guide-v7';
+const KEY = 'sona-guide-v8';
 
 export const stepsOf = (p: Progress): readonly Step[] => PHASE_STEPS[p.phase];
 
