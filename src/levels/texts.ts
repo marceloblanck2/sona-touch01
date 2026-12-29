@@ -22,7 +22,9 @@ interface Texts {
   playNow: string;
   continueParams: string;
   continueTonal: string;
-  nextPhase: string;
+  continueCompose: string;
+  /** Compose steps that need a loop, when there is none. */
+  needRec: string;
   discover: string;
   discoverStart: string;
   iKnow: string;
@@ -68,6 +70,16 @@ export const TEXTS: Record<Lang, Texts> = {
       mood: 'Há escalas maiores e menores. Aperte Menor e toque para ouvir.',
       split: 'Aperte Sim: a tela se divide em 4 escalas. Toque em cada uma.',
       scales: 'Aqui há mais escalas. Escolha uma e toque.',
+      tempo: 'Primeiro o andamento (BPM), a velocidade: use − e +, ou toque em Tap várias vezes no ritmo. Depois de gravar, ele não muda.',
+      sound: 'Escolha um timbre. Dois ou mais dividem a tela.',
+      rec: 'Toque em Gravar, espere contar e toque na área: são 4 compassos.',
+      listen: 'Ouça: agora repete sozinho.',
+      quantize: 'Toque em Quantizar para acertar o ritmo.',
+      edit: 'Toque em Editar, mexa numa nota e toque em Pronto.',
+      listen2: 'Toque em Tocar loop e ouça como ficou.',
+      line: 'Troque o timbre, toque em + Linha, espere o loop voltar e toque por cima.',
+      levels: 'Ajuste o volume de cada linha, ao lado do desenho.',
+      remove: 'Toque em ✕ Linha para apagar a última. Em Editar dá para apagar qualquer uma.',
     },
     mouse: {
       size: 'Este é o Pincel: o tamanho da luz. Aperte + e clique.',
@@ -80,6 +92,13 @@ export const TEXTS: Record<Lang, Texts> = {
       mood: 'Há escalas maiores e menores. Aperte Menor e clique para ouvir.',
       split: 'Aperte Sim: a tela se divide em 4 escalas. Clique em cada uma.',
       scales: 'Aqui há mais escalas. Escolha uma e clique.',
+      tempo: 'Primeiro o andamento (BPM), a velocidade: use − e +, ou clique em Tap várias vezes no ritmo. Depois de gravar, ele não muda.',
+      rec: 'Clique em Gravar, espere contar e toque na área: são 4 compassos.',
+      quantize: 'Clique em Quantizar para acertar o ritmo.',
+      edit: 'Clique em Editar, mexa numa nota e clique em Pronto.',
+      listen2: 'Clique em Tocar loop e ouça como ficou.',
+      line: 'Troque o timbre, clique em + Linha, espere o loop voltar e toque por cima.',
+      remove: 'Clique em ✕ Linha para apagar a última. Em Editar dá para apagar qualquer uma.',
       sides: 'Clique nos dois lados.',
       four: 'Clique nas quatro partes.',
       finger: 'Clique no círculo para começar.',
@@ -101,7 +120,8 @@ export const TEXTS: Record<Lang, Texts> = {
     finished: 'Muito bem!',
     continueParams: 'Continuar: Parâmetros ➜',
     continueTonal: 'Continuar: Tonal ➜',
-    nextPhase: 'Próxima fase: Compose (em breve)',
+    continueCompose: 'Continuar: Compose ➜',
+    needRec: 'Grave primeiro: aperte Gravar, toque na área e aperte OK.',
     playNow: 'Divirta-se ➜',
     discover: 'Descubra',
     discoverStart: 'Quero descobrir',
@@ -154,6 +174,16 @@ export const TEXTS: Record<Lang, Texts> = {
       mood: 'There are major and minor scales. Press Minor and touch to hear it.',
       split: 'Press On: the screen splits into 4 scales. Touch each one.',
       scales: 'Here are more scales. Pick one and touch.',
+      tempo: 'First the tempo (BPM), the speed: use − and +, or press Tap several times to your rhythm. Once you record, it is fixed.',
+      sound: 'Pick a sound. Two or more split the screen.',
+      rec: 'Press Rec, wait for the count and play on the pad: it is 4 bars.',
+      listen: 'Listen: now it repeats by itself.',
+      quantize: 'Press Quantize to tighten the rhythm.',
+      edit: 'Press Edit, move a note and press Done.',
+      listen2: 'Press Play loop and hear how it sounds.',
+      line: 'Change the sound, press + Line, wait for the loop to restart and play over it.',
+      levels: 'Set the volume of each line, next to the drawing.',
+      remove: 'Press ✕ Line to delete the last one. In Edit you can delete any line.',
     },
     mouse: {
       size: 'This is the Brush: the size of the light. Press + and click.',
@@ -166,6 +196,13 @@ export const TEXTS: Record<Lang, Texts> = {
       mood: 'There are major and minor scales. Press Minor and click to hear it.',
       split: 'Press On: the screen splits into 4 scales. Click each one.',
       scales: 'Here are more scales. Pick one and click.',
+      tempo: 'First the tempo (BPM), the speed: use − and +, or click Tap several times to your rhythm. Once you record, it is fixed.',
+      rec: 'Click Rec, wait for the count and play on the pad: it is 4 bars.',
+      quantize: 'Click Quantize to tighten the rhythm.',
+      edit: 'Click Edit, move a note and click Done.',
+      listen2: 'Click Play loop and hear how it sounds.',
+      line: 'Change the sound, click + Line, wait for the loop to restart and play over it.',
+      remove: 'Click ✕ Line to delete the last one. In Edit you can delete any line.',
       sides: 'Click both sides.',
       four: 'Click all four parts.',
       finger: 'Click the circle to start.',
@@ -187,7 +224,8 @@ export const TEXTS: Record<Lang, Texts> = {
     finished: 'Well done!',
     continueParams: 'Next: Parameters ➜',
     continueTonal: 'Next: Tonal ➜',
-    nextPhase: 'Next phase: Compose (soon)',
+    continueCompose: 'Next: Compose ➜',
+    needRec: 'Record first: press Rec, play, then press OK.',
     playNow: 'Have fun ➜',
     discover: 'Discover',
     discoverStart: 'Let me discover',

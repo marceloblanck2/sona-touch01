@@ -30,7 +30,7 @@ import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
-import { back, complete, loadProgress, PARAM_STEPS, TONAL_STEPS, saveProgress, skip, startPhase, stepsOf, type Phase, type Step } from '../../levels/levels';
+import { back, complete, loadProgress, COMPOSE_STEPS, PARAM_STEPS, TONAL_STEPS, saveProgress, skip, startPhase, stepsOf, type Phase, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
 import { PadCue } from './GuideCues';
@@ -470,11 +470,61 @@ export const SonaPad: React.FC = () => {
     if (step === 'drum') padRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [step]);
 
+  // Compose in the guide: the looper is not React state, so the step is watched
+  const composeStep = COMPOSE_STEPS.find((s) => s === step);
+  const [hasTake, setHasTake] = useState(false);
+  const edited = useRef(false); // the editor was opened and closed in this step
+  useEffect(() => {
+    if (guided && progress.phase === 4) setComposing(true);
+  }, [guided, progress.phase]);
+  useEffect(() => {
+    if (!composeStep) return;
+    edited.current = false;
+    setEditing(false);
+    // tempo and recording start from an empty loop: a recorded one holds the tempo fixed
+    if (composeStep === 'tempo' || composeStep === 'rec') looper.clear();
+    const volumes = () => [0, 1, 2, 3].map((i) => looper.getVolume(i)).join();
+    const before = { bpm: looper.bpm, volumes: volumes() };
+    let listening = 0;
+    const timer = setInterval(() => {
+      const playing = looper.state === 'playing';
+      setHasTake(looper.lineCount > 0);
+      listening = playing ? listening + 200 : 0;
+      const finished: Partial<Record<Step, boolean>> = {
+        tempo: looper.bpm !== before.bpm,
+        rec: playing,
+        listen: listening >= 5000,
+        quantize: looper.grid !== 0,
+        edit: edited.current,
+        listen2: listening >= 5000,
+        line: looper.lineCount >= 2 && looper.dub === 'off',
+        levels: volumes() !== before.volumes,
+        remove: looper.lineCount === 1,
+      };
+      if (finished[composeStep]) setReady(true);
+    }, 200);
+    setHasTake(looper.lineCount > 0);
+    return () => clearInterval(timer);
+  }, [composeStep, looper]);
+
+  // the buttons of the step stay on screen with the pad
+  const loopRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!composeStep || window.innerWidth >= 1024) return;
+    const target = composeStep === 'sound' || composeStep === 'line' ? panelRef : loopRef;
+    target.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [composeStep]);
+
   const startGuide = (phase: Phase) => {
     setIsFullscreen(false);
     stopEverything();
-    setComposing(false);
+    setComposing(phase === 4);
     setEditing(false);
+    if (phase === 4) {
+      looper.clear();
+      looper.setBpm(BPM.DEFAULT);
+      while (looper.grid !== 0) looper.cycleGrid();
+    }
     // level 1 is always vertical, whatever was set in the full app
     applySettings({ mappingX: 'pan', mappingY: 'frequency', color });
     updateTonalAxis('y');
@@ -493,6 +543,7 @@ export const SonaPad: React.FC = () => {
       onContinue={() => startGuide((progress.phase + 1) as Phase)}
       mouse={mouse}
       ready={ready}
+      note={composeStep && !hasTake && !['tempo', 'sound', 'rec'].includes(composeStep) ? t.needRec : undefined}
       onNext={() => setProgress(skip)}
       shown={(step === 'hold' || step === 'stop' || step === 'controls') && !isFullscreen ? 'fullscreen' : step}
       scene={finished && !isFullscreen ? picked ?? undefined : undefined}
@@ -500,6 +551,7 @@ export const SonaPad: React.FC = () => {
         setIsFullscreen(false);
         stopEverything();
         setPicked(null);
+        if (progress.phase === 4) return startGuide(4);
         handleLoadScene(SCENES[0]);
         setProgress((p) => ({ ...p, step: 0, playing: false }));
         if (progress.phase === 1) handleLoadScene(SCENES[0]);
@@ -695,7 +747,11 @@ export const SonaPad: React.FC = () => {
   );
 
   const loopPanel = (
-    composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => { looper.stop(); setEditing(true); }} color={color} />
+    composing && !editing && (
+      <div ref={loopRef}>
+        <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => { looper.stop(); setEditing(true); }} color={color} guide={composeStep} />
+      </div>
+    )
   );
 
   const holdBar = (
@@ -747,7 +803,7 @@ export const SonaPad: React.FC = () => {
             {!split && tabs}
             {composing && editing ? (
               <div className="sona-panel p-3">
-                <LoopEditor looper={looper} color={color} onPress={pressLoop} onDone={() => setEditing(false)} />
+                <LoopEditor looper={looper} color={color} onPress={pressLoop} onDone={() => { edited.current = true; setEditing(false); }} />
               </div>
             ) : (
               <div
@@ -821,7 +877,7 @@ export const SonaPad: React.FC = () => {
             )}
           </div>
 
-          <div ref={panelRef} className={`${split ? 'split-controls space-y-4' : 'lg:col-span-4 space-y-6'} ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`${split ? 'split-controls space-y-4' : 'lg:col-span-4 space-y-6'} ${step && step !== 'pulse' && step !== 'scene' && step !== 'sound' && step !== 'line' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             {split && (
               <>
                 {header}
@@ -841,20 +897,23 @@ export const SonaPad: React.FC = () => {
             >
               {/* timbres first: the basic sounds, then the scenes made with them */}
               {guided && step !== 'pulse' && step !== 'scene' && !paramStep && (
-                <TimbrePicker
-                  timbres={timbres}
-                  onChange={
-                    step === 'air' ? () => { updateTimbres(['pure', 'heavy']); done('air'); }
-                    : step === 'off' ? (next) => { if (next.length < timbres.length) setReady(true); updateTimbres(next); }
-                    : updateTimbres
-                  }
-                  only={step === 'air' ? ['heavy'] : step === 'more' ? (['light', 'perc'] as const).filter((o) => !timbres.includes(o)) : undefined}
-                  locked={step === 'sides' || step === 'four'}
-                  color={color}
-                  scaleZoned={scaleZoned}
-                  title={t.timbres}
-                  hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
-                />
+                // Compose asks to pick a sound: keeping the one already lit counts too
+                <div onClickCapture={step === 'sound' ? (e) => { if ((e.target as HTMLElement).closest('button')) setReady(true); } : undefined}>
+                  <TimbrePicker
+                    timbres={timbres}
+                    onChange={
+                      step === 'air' ? () => { updateTimbres(['pure', 'heavy']); done('air'); }
+                      : step === 'off' ? (next) => { if (next.length < timbres.length) setReady(true); updateTimbres(next); }
+                      : updateTimbres
+                    }
+                    only={step === 'air' ? ['heavy'] : step === 'more' ? (['light', 'perc'] as const).filter((o) => !timbres.includes(o)) : undefined}
+                    locked={step === 'sides' || step === 'four'}
+                    color={color}
+                    scaleZoned={scaleZoned}
+                    title={t.timbres}
+                    hint={scaleZoned ? t.timbreScaleZoned : timbres.length > 1 ? t.timbreZones : t.timbreHint}
+                  />
+                </div>
               )}
               {!guided && (
                 <div data-param="timbre">
@@ -862,7 +921,7 @@ export const SonaPad: React.FC = () => {
                 </div>
               )}
               {!step && <div className="my-5 h-px bg-border/30" />}
-              {!paramStep && !TIMBRE_STEPS.includes(step!) && (
+              {!paramStep && !composeStep && !TIMBRE_STEPS.includes(step!) && (
               <div data-param="scenes">
               <ScenePanel
                 onLoad={

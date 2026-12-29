@@ -4,6 +4,14 @@ import React, { useEffect, useState } from 'react';
 import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X, Pencil } from 'lucide-react';
 import { Looper, BPM, METERS, MAX_BARS, MAX_LINES, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
+import type { ComposeStep } from '../../levels/levels';
+
+type Part = 'tempo' | 'loop' | 'clear' | 'quantize' | 'edit' | 'addline' | 'removeline' | 'volume';
+/** In the guide, only what the step under way is about. */
+const GUIDE_PARTS: Record<ComposeStep, Part[]> = {
+  tempo: ['tempo'], sound: [], rec: ['loop', 'clear'], listen: ['loop'], quantize: ['loop', 'quantize'], edit: ['edit'],
+  listen2: ['loop'], line: ['loop', 'addline'], levels: ['loop', 'volume'], remove: ['loop', 'removeline', 'volume'],
+};
 
 /** Re-renders the caller on every frame, so it follows the looper. */
 export function useFrame() {
@@ -111,7 +119,7 @@ function strokes(events: LoopEvent[], length: number): string[] {
   return [...done, ...open.values()];
 }
 
-export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: () => void; color: HSLColor }> = ({ looper, onPress, onEdit, color }) => {
+export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: () => void; color: HSLColor; guide?: ComposeStep }> = ({ looper, onPress, onEdit, color, guide }) => {
   const tr = useTr();
   useFrame();
   const bars = looper.getBars();
@@ -122,63 +130,69 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
   const ink = `hsl(${color.h} ${color.s}% ${color.l}%)`;
   const empty = looper.state === 'empty';
   const lines = Math.max(1, looper.lineCount + (looper.dub !== 'off' ? 1 : 0));
+  const show = (part: Part) => !guide || GUIDE_PARTS[guide].includes(part);
+  if (guide === 'sound') return null;
   return (
     <div className="sona-panel p-3 space-y-3">
       {/* tempo first: it is chosen before recording */}
-      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-        <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
-          // blur so the space bar goes back to the loop button
-          onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
-          {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-        </select>
-        <TempoButtons looper={looper} />
-      </div>
+      {show('tempo') && (
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+          {!guide && (
+            <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
+              // blur so the space bar goes back to the loop button
+              onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
+              {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            </select>
+          )}
+          <TempoButtons looper={looper} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
-        <LoopButton looper={looper} onPress={onPress} />
-        <button type="button" className={box} style={plain} disabled={empty} onClick={() => looper.clear()}>
+        {show('loop') && <LoopButton looper={looper} onPress={onPress} />}
+        {show('clear') && <button type="button" className={box} style={plain} disabled={empty} onClick={() => looper.clear()}>
           <Trash2 size={14} /> {tr('Clear')}
-        </button>
-        <button type="button" className={box} aria-pressed={looper.grid !== 0} onClick={() => looper.cycleGrid()}
+        </button>}
+        {show('quantize') && <button type="button" className={box} aria-pressed={looper.grid !== 0} onClick={() => looper.cycleGrid()}
           style={looper.grid ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}>
           {tr('Quantize {v}', { v: tr(GRID_LABELS[looper.grid]) })}
-        </button>
-        <button type="button" className={box} style={plain} disabled={!looper.lineCount || looper.dub !== 'off'} onClick={onEdit}>
+        </button>}
+        {show('edit') && <button type="button" className={box} style={plain} disabled={!looper.lineCount || looper.dub !== 'off'} onClick={onEdit}>
           <Pencil size={14} /> {tr('Edit')}
-        </button>
-        {looper.lineCount > 0 && looper.lineCount < MAX_LINES && looper.dub === 'off' && (
+        </button>}
+        {show('addline') && looper.lineCount > 0 && looper.lineCount < MAX_LINES && looper.dub === 'off' && (
           <button type="button" className={box} style={plain} disabled={looper.state !== 'playing' || !!region}
             onPointerDown={(e) => { e.preventDefault(); looper.addLine(); }}
             onClick={(e) => { if (e.detail === 0) looper.addLine(); }}>
             <Plus size={14} /> {tr('Line {n}', { n: looper.lineCount + 1 })}
           </button>
         )}
-        {(looper.lineCount > 1 || looper.dub !== 'off') && (
+        {show('removeline') && (looper.lineCount > 1 || looper.dub !== 'off') && (
           <button type="button" className={box} style={looper.dub === 'recording' ? recordingStyle : plain} onClick={() => looper.removeLine()}>
             <X size={14} />
             {looper.dub === 'armed' ? tr('Line {n} in {beats}', { n: looper.lineCount + 1, beats: looper.beatsToRestart() }) : looper.dub === 'recording' ? tr('Recording line {n}', { n: looper.lineCount + 1 }) : tr('Line {n}', { n: looper.lineCount })}
           </button>
         )}
-        {looper.canUndo && (
+        {!guide && looper.canUndo && (
           <button type="button" className={box} style={plain} onClick={() => looper.undo()}>
             <Undo2 size={14} /> {tr('Undo')}
           </button>
         )}
-        {looper.canUndoEdit && looper.dub === 'off' && (
+        {!guide && looper.canUndoEdit && looper.dub === 'off' && (
           <button type="button" className={box} style={plain} onClick={() => looper.undoEdit()}>
             <Undo2 size={14} /> {tr('Undo')}
           </button>
         )}
-        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-          <button type="button" aria-label={tr('Remove a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars <= 1} onClick={() => looper.changeBars(-1)}>
-            <Minus size={14} />
-          </button>
-          <span className="min-w-24 text-center tabular-nums">{tr(bars === 1 ? '{n} bar' : '{n} bars', { n: bars })}</span>
-          <button type="button" aria-label={tr('Add a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars >= MAX_BARS} onClick={() => looper.changeBars(1)}>
-            <Plus size={14} />
-          </button>
-        </div>
+        {!guide && <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <button type="button" aria-label={tr('Remove a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars <= 1} onClick={() => looper.changeBars(-1)}>
+              <Minus size={14} />
+            </button>
+            <span className="min-w-24 text-center tabular-nums">{tr(bars === 1 ? '{n} bar' : '{n} bars', { n: bars })}</span>
+            <button type="button" aria-label={tr('Add a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars >= MAX_BARS} onClick={() => looper.changeBars(1)}>
+              <Plus size={14} />
+            </button>
+          </div>}
       </div>
-      {(looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
+      {!guide && (looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
         <div className="flex gap-1" role="group" aria-label={tr('Bars that repeat')}>
           {Array.from({ length: bars }, (_, i) => {
             const on = !region || (i >= region.from && i <= region.to);
@@ -194,7 +208,8 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
           <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>{tr('All')}</button>
         </div>
       )}
-      {Array.from({ length: lines }, (_, line) => (
+      {/* + Line needs the timbres on screen too: the drawing gives its place on small phones */}
+      {guide !== 'line' && Array.from({ length: lines }, (_, line) => (
       <div key={line} className="flex items-center gap-2">
       <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={`flex-1 min-w-0 rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={tr('Loop line {n}', { n: line + 1 })}>
         {Array.from({ length: beats - 1 }, (_, i) => (
@@ -212,14 +227,14 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
         )}
         {!empty && <line x1={position * 100} x2={position * 100} y1="0" y2="60" stroke="white" vectorEffect="non-scaling-stroke" />}
       </svg>
-        <input type="range" min="0" max="100" step="5" aria-label={tr('Volume of line {n}', { n: line + 1 })} className="w-16 shrink-0 h-8"
+        {show('volume') && <input type="range" min="0" max="100" step="5" aria-label={tr('Volume of line {n}', { n: line + 1 })} className="w-16 shrink-0 h-8"
           style={{ accentColor: lineColor(line, ink) }} disabled={line >= looper.lineCount}
-          value={Math.round(looper.getVolume(line) * 100)} onChange={(e) => looper.setVolume(line, Number(e.target.value) / 100)} />
+          value={Math.round(looper.getVolume(line) * 100)} onChange={(e) => looper.setVolume(line, Number(e.target.value) / 100)} />}
       </div>
       ))}
-      <p className="text-xs text-muted-foreground">
+      {!guide && <p className="text-xs text-muted-foreground">
         {tr('Choose the time signature, tempo and number of bars. Rec counts one bar, then records those bars; OK closes earlier. While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.')}
-      </p>
+      </p>}
     </div>
   );
 };

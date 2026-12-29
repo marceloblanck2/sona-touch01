@@ -25,6 +25,8 @@ interface GuideBarProps {
   scene?: { id: string; name: string };
   onUnlock: () => void;
   onPlay: () => void;
+  /** Said instead of the step's text. */
+  note?: string;
 }
 
 // pointerdown so it also answers while another finger is on the pad
@@ -39,7 +41,7 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, moment, held, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, moment, held, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay, note }) => {
   const t = TEXTS[lang];
   const step = shown ?? stepsOf(progress)[progress.step];
   // playing: the bar only comes back to say what a scene is
@@ -60,7 +62,7 @@ export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, 
             {!step && scene && (
               <span className="text-sm">{scene.name}: {t.about[scene.id]}</span>
             )}
-            {step && (step === 'hold' && held === 1 ? (mouse ? t.hold2.replace('toque', 'clique').replace('touch', 'click') : t.hold2) : step === 'hold' && held === 2 ? t.hold3 : step === 'finger' && moment === 'tap' ? (mouse ? t.tapMouse : t.tap) : step === 'finger' && moment === 'drag' ? (mouse ? t.dragMouse : t.drag) : (mouse && t.mouse[step]) || t.steps[step])}
+            {step && (note || (step === 'hold' && held === 1 ? (mouse ? t.hold2.replace('toque', 'clique').replace('touch', 'click') : t.hold2) : step === 'hold' && held === 2 ? t.hold3 : step === 'finger' && moment === 'tap' ? (mouse ? t.tapMouse : t.tap) : step === 'finger' && moment === 'drag' ? (mouse ? t.dragMouse : t.drag) : (mouse && t.mouse[step]) || t.steps[step]))}
           </>
         )}
       </p>
@@ -95,11 +97,18 @@ export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, 
       )}
       {!step && progress.phase === 3 && (
         <>
-          <button type="button" onClick={onPlay} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+          <button type="button" onClick={onContinue} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+            {t.continueCompose}
+          </button>
+          <button type="button" onClick={onPlay} className="mt-2 min-h-11 w-full rounded-lg border border-border text-base text-foreground touch-manipulation">
             {t.playNow}
           </button>
-          <p className="mt-2 text-xs text-muted-foreground">{t.nextPhase}</p>
         </>
+      )}
+      {!step && progress.phase === 4 && (
+        <button type="button" onClick={onPlay} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+          {t.playNow}
+        </button>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
         {progress.step > 0 && (
