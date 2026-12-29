@@ -131,6 +131,8 @@ export const SonaPad: React.FC = () => {
     setReady(false);
     setTouched(false);
     setMoment('start');
+    touches.current.clear();
+    moved.current.clear();
   }, [progress.step, progress.phase]);
   const reached = useCallback((s: Step) => {
     if (s === step) setReady(true);
@@ -184,27 +186,26 @@ export const SonaPad: React.FC = () => {
     touches.current.delete(id);
     if (!moved.current.delete(id)) played.current.tapped = true;
     const echoes = handleTouchEnd(id); // only a short, still tap leaves an echo
-    if (touches.current.size === 0) {
-      const now = played.current;
-      // the first step: one touch turns the sound on (phones only allow it when the finger lifts),
-      // then it wants both gestures, a tap (it echoes) and a drag (it does not)
-      if (step === 'finger') {
-        if (moment === 'start') {
-          setMoment('tap');
-          now.tapped = now.up = false;
-        } else if (now.tapped) {
-          setMoment('drag');
-          if (now.up) reached('finger');
-        }
+    // every release counts: a touch whose release never arrives (phones do that) must not block the guide
+    const now = played.current;
+    // the first step: one touch turns the sound on (phones only allow it when the finger lifts),
+    // then it wants both gestures, a tap (it echoes) and a drag (it does not)
+    if (step === 'finger') {
+      if (moment === 'start') {
+        setMoment('tap');
+        now.tapped = now.up = false;
+      } else if (now.tapped) {
+        setMoment('drag');
+        if (now.up) reached('finger');
       }
-      if (now.two) reached('twoFingers');
-      if (now.hits >= 4) reached('drum');
-      if (now.left && now.right) reached('sides');
-      if (now.quarters.size === 4) reached('four');
-      // a parameter step: change the control, then play and hear the difference
-      if (now.changed && paramStep && (paramStep !== 'echo' || echoes)) reached(paramStep);
-      if (now.changed) reached('scene');
     }
+    if (now.two) reached('twoFingers');
+    if (now.hits >= 4) reached('drum');
+    if (now.left && now.right) reached('sides');
+    if (now.quarters.size === 4) reached('four');
+    // a parameter step: change the control, then play and hear the difference
+    if (now.changed && paramStep && (paramStep !== 'echo' || echoes)) reached(paramStep);
+    if (now.changed) reached('scene');
     return echoes;
   }, [handleTouchEnd, looper, reached, paramStep, step, moment]);
 
