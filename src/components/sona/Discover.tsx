@@ -15,8 +15,9 @@ export const Welcome: React.FC<{
 }> = ({ lang, onLang, onDiscover, onKnow }) => {
   const t = TEXTS[lang];
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" style={{ background: 'hsl(220 20% 6%)' }} role="dialog" aria-modal="true" aria-label="SØNA Touch">
-      <div className="w-full max-w-sm space-y-4 text-center">
+    <div className="fixed inset-0 z-[60] flex overflow-y-auto p-6" style={{ background: 'hsl(220 20% 6%)' }} role="dialog" aria-modal="true" aria-label="SØNA Touch">
+      <div className="m-auto w-full max-w-sm space-y-4 text-center">
+        <img src="/welcome-art.jpg" alt="" className="mx-auto h-[40vh] w-auto max-w-full rounded-2xl object-contain" />
         <h2 className="text-3xl font-semibold tracking-[0.2em] text-foreground">SØNA Touch</h2>
         <p className="text-muted-foreground">{translate(lang, 'A SØM prototype: sound, light and gesture.')}</p>
         <button type="button" className="min-h-14 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation" onClick={onDiscover}>
