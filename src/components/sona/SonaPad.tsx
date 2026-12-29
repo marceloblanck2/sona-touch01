@@ -11,6 +11,7 @@ import { PresetPanel } from './PresetPanel';
 const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 type QuickParam = 'timbre' | 'scenes' | 'mode' | 'color' | 'volume' | 'size' | 'trail' | 'echo';
 import { StopButton } from './StopButton';
@@ -154,6 +155,11 @@ export const SonaPad: React.FC = () => {
     const control = target.closest('button, input, select, [role="slider"], [role="option"]');
     if (id && control && !control.hasAttribute('aria-expanded')) adjusted.current = id;
   }, []);
+
+  // Wide screens in landscape, full app: the square pad takes the whole height, everything else
+  // sits to its right and scrolls on its own.
+  const wide = useMediaQuery('(orientation: landscape) and (min-width: 900px) and (min-height: 480px)');
+  const split = wide && (!guided || !!progress.playing);
 
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
@@ -642,6 +648,57 @@ export const SonaPad: React.FC = () => {
     ),
   };
 
+  const header = (
+    <Header
+      color={color}
+      showHelp={!guided}
+      menu={
+        <DiscoverMenu
+          lang={lang}
+          onStart={startGuide}
+          onSeeAll={guided ? () => setProgress((p) => ({ ...p, level: 'all' })) : undefined}
+        />
+      }
+    />
+  );
+
+  const tabs = (
+    !guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
+      {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={composing === value}
+          onClick={() => {
+            if (!value) looper.stop(); // leaving Compose: the loop is kept, but silent
+            setComposing(value);
+            setEditing(false);
+          }}
+          className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
+        >
+          {tr(name)}
+        </button>
+      ))}
+    </div>
+  );
+
+  const loopPanel = (
+    composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => { looper.stop(); setEditing(true); }} color={color} />
+  );
+
+  const holdBar = (
+    <div className={`flex items-center justify-between gap-4 px-1 ${step ? 'hidden' : ''}`}>
+      <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />
+      <StopButton
+        onStop={stopEverything}
+        color={color}
+        activeVoices={activeVoices + held}
+      />
+      <VoiceIndicator activeVoices={activeVoices} color={color} />
+    </div>
+  );
+
   return (
     <div
       className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${''}`}
@@ -656,17 +713,7 @@ export const SonaPad: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         <DebugOverlay />
 
-        <Header
-          color={color}
-          showHelp={!guided}
-          menu={
-            <DiscoverMenu
-              lang={lang}
-              onStart={startGuide}
-              onSeeAll={guided ? () => setProgress((p) => ({ ...p, level: 'all' })) : undefined}
-            />
-          }
-        />
+        {!split && header}
 
         {progress.level === 'welcome' && (
           <Welcome
@@ -678,32 +725,15 @@ export const SonaPad: React.FC = () => {
         )}
 
         {/* phone and tablet: under the title, and stays at the top while the page scrolls */}
-        {guided && (
+        {!split && guided && (
           <div className="sticky top-1 z-40 lg:static">
             {guideBar}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
-          <div className="lg:col-span-8 space-y-4">
-            {!guided && <div className="flex gap-1 p-1 rounded-lg w-fit" role="tablist" style={{ background: 'hsl(220 15% 12%)' }}>
-              {([['Play', false], ['Compose', true]] as const).map(([name, value]) => (
-                <button
-                  key={name}
-                  type="button"
-                  role="tab"
-                  aria-selected={composing === value}
-                  onClick={() => {
-                    if (!value) looper.stop(); // leaving Compose: the loop is kept, but silent
-                    setComposing(value);
-                    setEditing(false);
-                  }}
-                  className={`px-5 min-h-10 rounded-md text-sm font-medium ${composing === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}
-                >
-                  {tr(name)}
-                </button>
-              ))}
-            </div>}
+        <div className={split ? 'split' : 'grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6'}>
+          <div className={split ? 'split-pad space-y-4' : 'lg:col-span-8 space-y-4'}>
+            {!split && tabs}
             {composing && editing ? (
               <div className="sona-panel p-3">
                 <LoopEditor looper={looper} color={color} onPress={pressLoop} onDone={() => setEditing(false)} />
@@ -758,20 +788,11 @@ export const SonaPad: React.FC = () => {
               </div>
             )}
 
-            {composing && !editing && <LoopPanel looper={looper} onPress={pressLoop} onEdit={() => { looper.stop(); setEditing(true); }} color={color} />}
+            {!split && loopPanel}
 
-            {/* Hold, Stop and the voice counter sit right under the pad */}
-            <div className={`flex items-center justify-between gap-4 px-1 ${step ? 'hidden' : ''}`}>
-              <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />
-              <StopButton
-                onStop={stopEverything}
-                color={color}
-                activeVoices={activeVoices + held}
-              />
-              <VoiceIndicator activeVoices={activeVoices} color={color} />
-            </div>
+            {!split && holdBar}
 
-            {!guided && quick && (
+            {!split && !guided && quick && (
               <div className="sona-panel p-4" data-testid="quick">
                 {quick === 'timbre' ? <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
                   : quick === 'scenes' ? <ScenePanel onLoad={pickScene} color={color} open onToggle={() => setQuick(null)} activeScene={activeScene} lastScene={lastScene} guided={false} />
@@ -780,7 +801,17 @@ export const SonaPad: React.FC = () => {
             )}
           </div>
 
-          <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
+          <div ref={panelRef} className={`${split ? 'split-controls space-y-4' : 'lg:col-span-4 space-y-6'} ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
+            {split && (
+              <>
+                {header}
+                {guided && guideBar}
+                {tabs}
+                {loopPanel}
+                {/* Hold and Stop stay in reach while the controls scroll */}
+                <div className="sticky top-0 z-30 py-2" style={{ background: 'hsl(220 20% 6%)' }}>{holdBar}</div>
+              </>
+            )}
             <div
               className="sona-panel p-5"
               onClickCapture={guided ? undefined : noteParam}
@@ -864,7 +895,7 @@ export const SonaPad: React.FC = () => {
           </div>
         </div>
 
-        <footer className="mt-8 pt-4 border-t border-border/50">
+        <footer className={`mt-8 pt-4 border-t border-border/50 ${split ? 'hidden' : ''}`}>
           <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
             <p className="opacity-60">
               {tr('Multitouch • Synesthesia • Gesture • Sound • Color')}

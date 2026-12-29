@@ -249,3 +249,21 @@
     line-height: 2rem;
   }
 }
+
+/* Full app in landscape: the pad as tall as the screen on the left, the rest on the right. */
+.split {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+.split > .split-pad {
+  flex: 0 0 min(100svh - 3rem, 100% - 390px);
+  min-width: 0;
+}
+.split > .split-controls {
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(100svh - 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
