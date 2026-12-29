@@ -231,3 +231,16 @@
   from { opacity: var(--ripple-opacity); transform: translate(-50%, -50%) scale(0.35); }
   to { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
 }
+
+/* Guide: the pad stays square, and its side is what the screen height allows,
+   so the control being taught (below it, or beside it) is in view. */
+.guide-pad {
+  width: 100%;
+  margin-inline: auto;
+  max-width: calc(max(300px, 100svh - 440px) + 2rem);
+}
+@media (orientation: landscape) {
+  .guide-pad {
+    max-width: calc(max(320px, 100svh - 200px) + 2rem);
+  }
+}

@@ -711,7 +711,7 @@ export const SonaPad: React.FC = () => {
             ) : (
               <div
                 ref={padRef}
-                className={`sona-panel p-4 relative ${guided ? 'scroll-mt-44 lg:scroll-mt-2' : ''}`}
+                className={`sona-panel p-4 relative ${guided ? 'guide-pad scroll-mt-44 lg:scroll-mt-2' : ''}`}
                 style={{
                   borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}
@@ -735,7 +735,6 @@ export const SonaPad: React.FC = () => {
                 </button>}
 
                 <XYPad
-                  short={!!step && (step === 'pulse' || step === 'scene' || !!paramStep || TIMBRE_STEPS.includes(step))}
                   color={color}
                   trailDuration={trailDuration}
                   glowSize={glowSize}
