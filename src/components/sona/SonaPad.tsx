@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { stepTrail } from '../../utils/trailSteps';
 import { setLang, useLang, useTr } from '../../i18n';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { Header } from './Header';
@@ -345,7 +346,7 @@ export const SonaPad: React.FC = () => {
   }, [updateVolume]);
 
   const handleAdjustTrail = useCallback((delta: number) => {
-    setTrailDuration((prev) => clamp(prev + delta * 1.5, 0.5, 8));
+    setTrailDuration((prev) => stepTrail(prev, delta > 0 ? 1 : -1));
   }, []);
 
   const handleAdjustVolume = useCallback((delta: number) => {

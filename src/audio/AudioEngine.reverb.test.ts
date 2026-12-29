@@ -12,14 +12,14 @@ describe('reverb size follows the trail', () => {
     }
   });
 
-  it('stays between half a second and four seconds, in half-second steps', () => {
+  it('stays between half a second and four seconds, in quarter-second steps', () => {
     expect(AudioEngine.reverbSizeForTrail(0.5)).toBe(0.5);
     expect(AudioEngine.reverbSizeForTrail(8)).toBe(4);
     for (const t of [0.5, 1.2, 3, 5.7, 8]) {
       const size = AudioEngine.reverbSizeForTrail(t);
       expect(size).toBeGreaterThanOrEqual(0.5);
       expect(size).toBeLessThanOrEqual(4);
-      expect(size * 2).toBeCloseTo(Math.round(size * 2));
+      expect(size * 4).toBeCloseTo(Math.round(size * 4));
     }
   });
 

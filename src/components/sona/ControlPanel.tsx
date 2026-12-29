@@ -1,6 +1,7 @@
 // SØNA Pad v2 - Control Panel Component
 
 import { useTr } from '../../i18n';
+import { stepTrail } from '../../utils/trailSteps';
 import React from 'react';
 import { MappingSelector } from './MappingSelector';
 import { ColorPicker } from './ColorPicker';
@@ -321,12 +322,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           label="Trail/Reverb"
           value={trailDuration > 0 ? `${trailDuration.toFixed(1)}s` : 'Off'}
           color={color}
-          onMinus={() => {
-            if (trailDuration <= 0) return;
-            const next = trailDuration - 1.5;
-            onTrailDurationChange(next < 0.5 ? 0 : clamp(next, 0.5, 8));
-          }}
-          onPlus={() => onTrailDurationChange(trailDuration <= 0 ? 0.5 : clamp(trailDuration + 1.5, 0.5, 8))}
+          onMinus={() => onTrailDurationChange(stepTrail(trailDuration, -1))}
+          onPlus={() => onTrailDurationChange(stepTrail(trailDuration, 1))}
         />
         </div>
         )}

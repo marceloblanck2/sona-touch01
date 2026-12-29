@@ -198,14 +198,14 @@ export class AudioEngine {
   // Only trails longer than HOLD_FROM are held (up to there the natural decay already sounds right).
   // The longer the trail, the less the held tail loses, then it fades out in FADE seconds.
   private static readonly REVERB_HOLD_FROM = 4;
-  private static readonly REVERB_HOLD_DAMP_HZ = 18000;
-  private static readonly REVERB_HOLD_DROP_DB = { SHORT: 26, LONG: 15 }; // at 4 s and at 8 s
+  private static readonly REVERB_HOLD_DAMP_HZ = 9000;
+  private static readonly REVERB_HOLD_DROP_DB = 24; // lost by the longest held tail before its fade
   private static readonly REVERB_FADE = 2;
   private static readonly REVERB_END_EARLY = 0.5; // the ear hears the tail a bit past its end
   private static readonly REVERB_WET = 1.3;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
-  private static readonly REVERB_STEP = 0.5;
+  private static readonly REVERB_STEP = 0.25;
   // Delay times (s) of the combs; the right side is a little longer so the two sides differ
   private static readonly REVERB_COMBS_L = [0.0297, 0.0371, 0.0411, 0.0437];
   private static readonly REVERB_COMBS_R = [0.0313, 0.0389, 0.0429, 0.0457];
@@ -329,13 +329,17 @@ export class AudioEngine {
     this.reverbHolding = true;
     const now = ctx.currentTime;
     const end = trail - AudioEngine.REVERB_END_EARLY;
-    const { SHORT, LONG } = AudioEngine.REVERB_HOLD_DROP_DB;
-    const long = Math.min(1, (trail - AudioEngine.REVERB_HOLD_FROM) / 4);
-    const size = ((end - fade) * 60) / (SHORT + (LONG - SHORT) * long);
+    // The hold comes in gradually: just above HOLD_FROM it is almost the natural tail, and only the
+    // longest trails get the whole of it, so one step of the control never jumps in loudness.
+    const amount = Math.min(1, (trail - AudioEngine.REVERB_HOLD_FROM) / 4);
+    const natural = AudioEngine.reverbSizeForTrail(trail);
+    const held = ((end - fade) * 60) / AudioEngine.REVERB_HOLD_DROP_DB;
+    const size = natural * Math.pow(held / natural, amount);
+    const damp = AudioEngine.REVERB_DAMP_HZ * Math.pow(AudioEngine.REVERB_HOLD_DAMP_HZ / AudioEngine.REVERB_DAMP_HZ, amount);
     this.reverbCombFeedback.forEach((fb, i) => {
       fb.gain.setTargetAtTime(AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], size), now, 0.02);
     });
-    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(AudioEngine.REVERB_HOLD_DAMP_HZ, now, 0.02));
+    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(damp, now, 0.02));
 
     const out = this.reverbOut.gain;
     out.cancelScheduledValues(now);
