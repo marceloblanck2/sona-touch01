@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 125';
+const BUILD_TAG = 'build 126';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
@@ -58,7 +58,7 @@ export const Header: React.FC<HeaderProps> = ({ color, showHelp, menu }) => {
       </div>
 
       {/* on a phone the buttons take their own row, so the texts get the full width */}
-      <div className="order-first flex shrink-0 items-start justify-end gap-2 sm:order-none">
+      <div className="relative order-first flex shrink-0 items-start justify-end gap-2 sm:order-none">
       {menu}
       {showHelp && <HelpDialog color={color} />}
         <button

@@ -47,7 +47,8 @@ export const DiscoverMenu: React.FC<{ lang: Lang; onStart: (phase: Phase) => voi
     action();
   };
   return (
-    <div className="relative">
+    // not positioned: the menu aligns to the right edge of the header buttons, so it stays on screen
+    <div>
       <button type="button" aria-expanded={open} className="min-h-11 px-3 rounded-md border border-border/60 text-sm text-foreground touch-manipulation" onClick={() => setOpen((o) => !o)}>
         {t.discover}
       </button>
