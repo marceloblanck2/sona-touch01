@@ -711,7 +711,7 @@ export const SonaPad: React.FC = () => {
             ) : (
               <div
                 ref={padRef}
-                className={`sona-panel p-4 relative ${guided ? 'guide-pad scroll-mt-44 lg:scroll-mt-2' : ''}`}
+                className={`sona-panel p-4 relative ${guided ? `scroll-mt-44 lg:scroll-mt-2 ${progress.playing ? '' : 'guide-pad'}` : ''}`}
                 style={{
                   borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.15)`,
                 }}
