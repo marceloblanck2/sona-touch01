@@ -124,6 +124,15 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
   const lines = Math.max(1, looper.lineCount + (looper.dub !== 'off' ? 1 : 0));
   return (
     <div className="sona-panel p-3 space-y-3">
+      {/* tempo first: it is chosen before recording */}
+      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+        <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
+          // blur so the space bar goes back to the loop button
+          onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
+          {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+        </select>
+        <TempoButtons looper={looper} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <LoopButton looper={looper} onPress={onPress} />
         <button type="button" className={box} style={plain} disabled={empty} onClick={() => looper.clear()}>
@@ -167,14 +176,6 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
           <button type="button" aria-label={tr('Add a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars >= MAX_BARS} onClick={() => looper.changeBars(1)}>
             <Plus size={14} />
           </button>
-        </div>
-        <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
-          <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
-            // blur so the space bar goes back to the loop button
-            onChange={(e) => { looper.setMeter(e.target.value as Meter['name']); e.target.blur(); }}>
-            {METERS.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-          </select>
-          <TempoButtons looper={looper} />
         </div>
       </div>
       {(looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
