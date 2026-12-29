@@ -8,11 +8,14 @@ import { PHI } from '../../utils/constants';
 interface ColorPickerProps {
   color: HSLColor;
   onChange: (color: HSLColor) => void;
+  /** Only the colour dots (the copy under the pad). */
+  dots?: boolean;
 }
 
 export const ColorPicker: React.FC<ColorPickerProps> = ({
   color,
   onChange,
+  dots = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const tr = useTr();
@@ -52,6 +55,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   return (
     <div className="space-y-3">
       {/* Color preview and toggle */}
+      {!dots && (
       <div className="flex items-center gap-3">
         <button
           onClick={() => setIsExpanded(!isExpanded)}
@@ -83,14 +87,15 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           />
         </div>
       </div>
+      )}
 
       {/* Color presets */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className={`flex flex-wrap ${dots ? 'gap-1' : 'gap-1.5'}`}>
         {presets.map((preset, i) => (
           <button
             key={i}
             onClick={() => onChange(preset)}
-            className="w-7 h-7 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full transition-transform duration-200 hover:scale-110"
+            className={`${dots ? 'w-8 h-8' : 'w-7 h-7 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9'} rounded-full transition-transform duration-200 hover:scale-110`}
             style={{
               background: `hsl(${preset.h} ${preset.s}% ${preset.l}%)`,
               boxShadow: color.h === preset.h 

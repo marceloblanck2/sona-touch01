@@ -27,6 +27,8 @@ interface TonalFieldSelectorProps {
   accentColor: HSLColor;
   /** Guide step: that control is circled, and the ones not taught yet stay out of the way. */
   focus?: 'tonal' | 'key' | 'mood' | 'split' | 'scales';
+  /** One line, key and scale (the copy under the pad). */
+  compact?: boolean;
 }
 
 const ORDER = ['tonal', 'key', 'mood', 'split', 'scales'] as const;
@@ -44,6 +46,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   onScaleZones,
   accentColor,
   focus,
+  compact = false,
 }) => {
   const taught = (part: (typeof ORDER)[number]) => !focus || ORDER.indexOf(part) <= ORDER.indexOf(focus);
   const ring = (part: (typeof ORDER)[number]) => (focus === part ? RING : '');
@@ -100,6 +103,34 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
     border: active ? `1px solid ${accent} / 0.45)` : '1px solid hsl(220 15% 18%)',
   });
   const pillClass = 'h-10 [@media(pointer:coarse)]:h-11 rounded-lg text-xs font-medium transition-all';
+
+  if (compact) {
+    return (
+      <div className="grid grid-cols-[88px_1fr] gap-2">
+        <select aria-label={tr('Key')} className={selectClass} style={selectStyle} value={rootPc} onChange={(e) => changeNote(e.target.value)}>
+          {NOTE_NAMES.map((name, pc) => (
+            <option key={name} value={pc}>{name}</option>
+          ))}
+        </select>
+        {zoned ? (
+          <div className="grid grid-cols-2 gap-2">
+            {(['major', 'minor'] as const).map((m) => (
+              <button key={m} type="button" onClick={() => changeMood(m)} aria-pressed={mood === m} className={pillClass} style={pill(mood === m)}>
+                {tr(m === 'major' ? 'Major' : 'Minor')}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <select aria-label={tr('Scale')} className={selectClass} style={selectStyle} value={scaleKey} onChange={(e) => changeScale(e.target.value)}>
+            {SCALE_CHOICES.map((scale) => (
+              <option key={scale.key} value={scale.key}>{tr(scale.label)}</option>
+            ))}
+            <option value={GLISSANDO}>{tr('Fluid glissando')}</option>
+          </select>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">

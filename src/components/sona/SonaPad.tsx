@@ -11,10 +11,11 @@ import { PresetPanel } from './PresetPanel';
 const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
+import { ColorPicker } from './ColorPicker';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
-// only the small one-line controls are copied under the pad
-const QUICK_PARAMS = ['volume', 'size', 'trail', 'echo'] as const;
+// only controls that fit in one or two lines are copied under the pad
+const QUICK_PARAMS = ['volume', 'size', 'trail', 'echo', 'color', 'scales'] as const;
 type QuickParam = (typeof QUICK_PARAMS)[number];
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
@@ -802,9 +803,13 @@ export const SonaPad: React.FC = () => {
 
             {!split && holdBar}
 
-            {!split && !guided && quick && (
+            {!split && !guided && quick && (quick !== 'scales' || isTonal) && (
               <div className="sona-panel p-4 flex flex-wrap items-start gap-x-8 gap-y-2" data-testid="quick">
-                <ControlPanel {...panelProps} only={quick} bare />
+                <div className="min-w-0 max-w-full">
+                  {quick === 'color' ? <ColorPicker color={color} onChange={updateColor} dots />
+                    : quick === 'scales' ? <TonalFieldSelector currentField={tonalField} onSelect={updateTonalField} scaleZones={scaleZones} onScaleZones={updateScaleZones} accentColor={color} compact />
+                    : <ControlPanel {...panelProps} only={quick} bare />}
+                </div>
                 <button
                   type="button"
                   onClick={() => setQuick(null)}

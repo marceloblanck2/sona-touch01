@@ -283,7 +283,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             ? 'Notes snap to a scale, so every touch sounds musical.'
             : 'The pitch glides with your finger, like a string or a theremin.')}
         </p>
-        {isTonal && fieldSelector}
+        {isTonal && <div data-param="scales">{fieldSelector}</div>}
       </div>
 
     </>
