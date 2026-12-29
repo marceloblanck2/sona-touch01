@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 124 (colour dots and scales too)';
+const BUILD_TAG = 'build 125';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

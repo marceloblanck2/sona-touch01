@@ -803,7 +803,7 @@ export const SonaPad: React.FC = () => {
 
             {!split && holdBar}
 
-            {!split && !guided && quick && (quick !== 'scales' || isTonal) && (
+            {!split && !guided && quick && (quick !== 'scales' || isTonal) && (quick !== 'color' || !isTonal) && (
               <div className="sona-panel p-4 flex flex-wrap items-start gap-x-8 gap-y-2" data-testid="quick">
                 <div className="min-w-0 max-w-full">
                   {quick === 'color' ? <ColorPicker color={color} onChange={updateColor} dots />
