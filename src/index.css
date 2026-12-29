@@ -241,6 +241,11 @@
 }
 @media (orientation: landscape) {
   .guide-pad {
-    max-width: calc(max(320px, 100svh - 200px) + 2rem);
+    max-width: calc(max(300px, 100svh - 270px) + 2rem);
+  }
+  /* the smaller square: the title written on it has to fit */
+  .guide-pad .whitespace-nowrap {
+    font-size: 1.5rem;
+    line-height: 2rem;
   }
 }
