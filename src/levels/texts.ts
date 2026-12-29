@@ -9,7 +9,11 @@ interface Texts {
   praise: string;
   echoDone: string;
   /** Touch screens only let sound start when the first finger is lifted. */
-  soundOn: string;
+  /** Second half of the first step, after the first tap. */
+  tap: string;
+  tapMouse: string;
+  drag: string;
+  dragMouse: string;
   next: string;
   finished: string;
   playNow: string;
@@ -36,8 +40,7 @@ interface Texts {
 export const TEXTS: Record<Lang, Texts> = {
   pt: {
     steps: {
-      finger: 'Toque no círculo e solte.',
-      up: 'Segure e arraste.',
+      finger: 'Toque no círculo para começar.',
       twoFingers: 'Toque com dois dedos ou mais.',
       pulse: 'Estas são as Cenas: sons prontos. Aperte Pulse.',
       drum: 'Esta cena usa o som do Hit. Bata!',
@@ -65,8 +68,7 @@ export const TEXTS: Record<Lang, Texts> = {
       volume: 'Este é o Volume: mais alto ou mais baixo. Aperte + e clique.',
       sides: 'Clique nos dois lados.',
       four: 'Clique nas quatro partes.',
-      finger: 'Clique no círculo.',
-      up: 'Clique, segure e arraste.',
+      finger: 'Clique no círculo para começar.',
       twoFingers: 'Clique, aperte a barra de espaço e clique de novo.',
       drum: 'Esta cena usa o som do Hit. Clique várias vezes!',
       scene: 'Agora escolha outra cena e clique.',
@@ -75,7 +77,10 @@ export const TEXTS: Record<Lang, Texts> = {
     mousePadHint: 'Clique e arraste',
     praise: 'Muito bem!',
     echoDone: 'Muito bem! O Hit não tem eco.',
-    soundOn: 'O som ligou! Toque de novo.',
+    tap: 'O som ligou! Toque e solte.',
+    tapMouse: 'O som ligou! Clique e solte.',
+    drag: 'Agora toque e arraste.',
+    dragMouse: 'Agora clique e arraste.',
     next: 'Quero mais ➜',
     finished: 'Muito bem!',
     continueParams: 'Continuar: Parâmetros ➜',
@@ -108,8 +113,7 @@ export const TEXTS: Record<Lang, Texts> = {
   },
   en: {
     steps: {
-      finger: 'Touch the circle and let go.',
-      up: 'Hold and drag.',
+      finger: 'Touch the circle to start.',
       twoFingers: 'Touch with two fingers or more.',
       pulse: 'These are the Scenes: ready-made sounds. Press Pulse.',
       drum: 'This scene uses the Hit sound. Tap!',
@@ -137,8 +141,7 @@ export const TEXTS: Record<Lang, Texts> = {
       volume: 'This is the Volume: louder or softer. Press + and click.',
       sides: 'Click both sides.',
       four: 'Click all four parts.',
-      finger: 'Click the circle.',
-      up: 'Click, hold and drag.',
+      finger: 'Click the circle to start.',
       twoFingers: 'Click, press the space bar, click again.',
       drum: 'This scene uses the Hit sound. Click many times!',
       scene: 'Now pick another scene and click.',
@@ -147,7 +150,10 @@ export const TEXTS: Record<Lang, Texts> = {
     mousePadHint: 'Click and drag to play',
     praise: 'Well done!',
     echoDone: 'Well done! Hit has no echo.',
-    soundOn: 'Sound is on! Touch again.',
+    tap: 'Sound is on! Touch and let go.',
+    tapMouse: 'Sound is on! Click and let go.',
+    drag: 'Now touch and drag.',
+    dragMouse: 'Now click and drag.',
     next: 'Show me more ➜',
     finished: 'Well done!',
     continueParams: 'Next: Parameters ➜',

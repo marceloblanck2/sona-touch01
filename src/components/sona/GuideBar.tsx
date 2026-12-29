@@ -13,6 +13,8 @@ interface GuideBarProps {
   shown?: Step;
   /** The task of the step is done: the player moves on when ready. */
   ready: boolean;
+  /** First step, after the sound is on: ask for a tap, then for a drag. */
+  moment?: 'start' | 'tap' | 'drag';
   onNext: () => void;
   onSkip: () => void;
   onBack: () => void;
@@ -35,7 +37,7 @@ const press = (action: () => void) => ({
   },
 });
 
-export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
+export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, mouse, shown, ready, moment, onNext, scene, onBack, onAgain, onSkip, onUnlock, onPlay }) => {
   const t = TEXTS[lang];
   const step = shown ?? stepsOf(progress)[progress.step];
   // playing: the bar only comes back to say what a scene is
@@ -49,14 +51,14 @@ export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, 
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2" style={{ background: 'hsl(220 15% 10%)' }}>
       <p className="text-lg font-semibold text-foreground" aria-live="polite">
-        {ready && step && <span className="mr-2">{step === 'finger' && !mouse ? t.soundOn : step === 'echo' ? t.echoDone : t.praise}</span>}
+        {ready && step && <span className="mr-2">{step === 'echo' ? t.echoDone : t.praise}</span>}
         {(!ready || !step) && (
           <>
             {!step && !scene && t.finished}
             {!step && scene && (
               <span className="text-sm">{scene.name}: {t.about[scene.id]}</span>
             )}
-            {step && ((mouse && t.mouse[step]) || t.steps[step])}
+            {step && (step === 'finger' && moment === 'tap' ? (mouse ? t.tapMouse : t.tap) : step === 'finger' && moment === 'drag' ? (mouse ? t.dragMouse : t.drag) : (mouse && t.mouse[step]) || t.steps[step])}
           </>
         )}
       </p>

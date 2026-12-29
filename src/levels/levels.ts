@@ -9,7 +9,7 @@ export type Phase = 1 | 2;
 
 /** Phase 1: play, timbres, scenes, fullscreen. */
 export const STEPS = [
-  'finger', 'up', 'twoFingers', 'air', 'sides', 'more', 'four', 'off', 'pulse', 'drum', 'scene', 'fullscreen', 'hold', 'stop', 'controls',
+  'finger', 'twoFingers', 'air', 'sides', 'more', 'four', 'off', 'pulse', 'drum', 'scene', 'fullscreen', 'hold', 'stop', 'controls',
 ] as const;
 /** Phase 2: the parameters, one at a time. */
 export const PARAM_STEPS = ['size', 'trail', 'echo', 'color', 'volume'] as const;
@@ -27,7 +27,7 @@ export interface Progress {
   playing?: boolean;
 }
 
-const KEY = 'sona-guide-v8';
+const KEY = 'sona-guide-v9';
 
 export const stepsOf = (p: Progress): readonly Step[] => PHASE_STEPS[p.phase];
 

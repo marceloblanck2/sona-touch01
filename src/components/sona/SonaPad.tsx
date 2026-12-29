@@ -120,14 +120,17 @@ export const SonaPad: React.FC = () => {
   const touches = useRef(new Map<number, { x: number; y: number }>()); // touch id -> where it started
   // the drawing on the pad only says where to start: it goes away at the first touch of the step
   const [touched, setTouched] = useState(false);
+  const [moment, setMoment] = useState<'start' | 'tap' | 'drag'>('start');
+  const moved = useRef(new Set<number>());
   // What was played in this step. Nothing moves on by itself after playing: the guide shows
   // "Next", and the player tries for as long as they like.
-  const played = useRef({ two: false, up: false, hits: 0, left: false, right: false, quarters: new Set<number>(), changed: false });
+  const played = useRef({ two: false, tapped: false, up: false, hits: 0, left: false, right: false, quarters: new Set<number>(), changed: false });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    played.current = { two: false, up: false, hits: 0, left: false, right: false, quarters: new Set(), changed: false };
+    played.current = { two: false, tapped: false, up: false, hits: 0, left: false, right: false, quarters: new Set(), changed: false };
     setReady(false);
     setTouched(false);
+    setMoment('start');
   }, [progress.step, progress.phase]);
   const reached = useCallback((s: Step) => {
     if (s === step) setReady(true);
@@ -171,16 +174,29 @@ export const SonaPad: React.FC = () => {
     handleTouchMove(id, x, y);
     looper.record('move', id, x, y);
     const from = touches.current.get(id);
-    if (from && Math.hypot(x - from.x, y - from.y) > 0.2) played.current.up = true; // any direction
+    if (from && Math.hypot(x - from.x, y - from.y) > 0.2) {
+      played.current.up = true; // any direction
+      moved.current.add(id);
+    }
   }, [handleTouchMove, looper]);
   const padTouchEnd = useCallback((id: number) => {
     looper.record('up', id);
     touches.current.delete(id);
+    if (!moved.current.delete(id)) played.current.tapped = true;
     const echoes = handleTouchEnd(id); // only a short, still tap leaves an echo
     if (touches.current.size === 0) {
       const now = played.current;
-      reached('finger');
-      if (now.up) reached('up');
+      // the first step: one touch turns the sound on (phones only allow it when the finger lifts),
+      // then it wants both gestures, a tap (it echoes) and a drag (it does not)
+      if (step === 'finger') {
+        if (moment === 'start') {
+          setMoment('tap');
+          now.tapped = now.up = false;
+        } else if (now.tapped) {
+          setMoment('drag');
+          if (now.up) reached('finger');
+        }
+      }
       if (now.two) reached('twoFingers');
       if (now.hits >= 4) reached('drum');
       if (now.left && now.right) reached('sides');
@@ -190,7 +206,7 @@ export const SonaPad: React.FC = () => {
       if (now.changed) reached('scene');
     }
     return echoes;
-  }, [handleTouchEnd, looper, reached, paramStep]);
+  }, [handleTouchEnd, looper, reached, paramStep, step, moment]);
 
   const stopEverything = useCallback(() => {
     looper.stop();
@@ -347,7 +363,11 @@ export const SonaPad: React.FC = () => {
 
   useEffect(() => {
     const pulse = SCENES.find((s) => s.id === 'pulse')!;
-    if (step === 'finger' || step === 'up' || step === 'twoFingers' || step === 'fullscreen') handleLoadScene(SCENES[0]);
+    if (step === 'finger') {
+      // Glide has no echo; here it gets one, so a tap and a drag sound different from the start
+      handleLoadScene(SCENES[0]);
+      setEchoTime(0.5);
+    } else if (step === 'twoFingers' || step === 'fullscreen') handleLoadScene(SCENES[0]);
     else if (step === 'drum') handleLoadScene(pulse);
     else if (step === 'size') handleLoadScene(SCENES[0]);
     else if (step === 'air') handleLoadScene(SCENES[0]);
@@ -412,6 +432,7 @@ export const SonaPad: React.FC = () => {
   const guideBar = guided && (
     <GuideBar
       progress={progress}
+      moment={moment}
       lang={lang}
       onContinue={() => startGuide(2)}
       mouse={mouse}
