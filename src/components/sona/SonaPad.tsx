@@ -237,6 +237,7 @@ export const SonaPad: React.FC = () => {
   // Trail Off turns the reverb off too (no tail at all); any other value sets the room size
   useEffect(() => {
     audioEngine.setReverbEnabled(trailDuration > 0);
+    audioEngine.setReverbTrail(trailDuration);
     if (trailDuration > 0) audioEngine.setReverbSize(AudioEngine.reverbSizeForTrail(trailDuration));
   }, [trailDuration]);
 

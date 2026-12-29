@@ -190,6 +190,16 @@ export class AudioEngine {
   private reverbCombInput: GainNode[] = [];
   private reverbCombDelays: number[] = [];
   private reverbSizeSeconds = 1.5;
+  private reverbDamps: BiquadFilterNode[] = [];
+  private reverbTrailSeconds = 0;
+  private reverbHolding = false;
+  private reverbTailTimer: ReturnType<typeof setTimeout> | null = null;
+  private static readonly REVERB_DAMP_HZ = 3500;
+  // Held tail: it loses only about HOLD_DROP_DB while it lasts, then fades out in FADE seconds
+  private static readonly REVERB_HOLD_DAMP_HZ = 18000;
+  private static readonly REVERB_HOLD_DROP_DB = 9;
+  private static readonly REVERB_FADE = 2;
+  private static readonly REVERB_HOLD_LEVEL = 1.8;
   private static readonly REVERB_WET = 1.3;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
@@ -225,6 +235,7 @@ export class AudioEngine {
   setReverbEnabled(on: boolean): void {
     this.reverbEnabled = on;
     const ctx = this.audioContext;
+    if (!on) this.dropReverbHold();
     if (!ctx || !this.reverbSend || !this.reverbOut || !this.masterGain || !this.masterLimiter) return;
     if (this.reverbOffTimer) {
       clearTimeout(this.reverbOffTimer);
@@ -259,7 +270,7 @@ export class AudioEngine {
   setReverbSize(seconds: number): void {
     this.reverbSizeSeconds = seconds;
     const ctx = this.audioContext;
-    if (!ctx || this.reverbCombFeedback.length === 0) return;
+    if (!ctx || this.reverbCombFeedback.length === 0 || this.reverbHolding) return;
     // Only a gain changes: no new buffer, no click. It glides to the new value.
     this.reverbCombFeedback.forEach((fb, i) => {
       const g = AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], seconds);
@@ -267,6 +278,103 @@ export class AudioEngine {
       // A comb boosts a note that lands on its peak by 1/(1-g): scale the input so the peak stays at 1
       this.reverbCombInput[i].gain.setTargetAtTime(AudioEngine.reverbInputFor(g), ctx.currentTime, 0.12);
     });
+  }
+
+  /** The trail length the player set: how long the tail lasts after the last finger is lifted. */
+  setReverbTrail(seconds: number): void {
+    this.reverbTrailSeconds = seconds;
+  }
+
+  private clearReverbTimer(): void {
+    if (this.reverbTailTimer) clearTimeout(this.reverbTailTimer);
+    this.reverbTailTimer = null;
+  }
+
+  private dropReverbHold(): void {
+    this.clearReverbTimer();
+    if (!this.reverbHolding) return;
+    this.reverbHolding = false;
+    this.restoreReverbDamping();
+    this.setReverbSize(this.reverbSizeSeconds);
+  }
+
+  private restoreReverbDamping(): void {
+    const now = this.audioContext!.currentTime;
+    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(AudioEngine.REVERB_DAMP_HZ, now, 0.02));
+  }
+
+  private setReverbOut(value: number): void {
+    const out = this.reverbOut!.gain;
+    const now = this.audioContext!.currentTime;
+    const current = out.value;
+    out.cancelScheduledValues(now);
+    out.setValueAtTime(current, now);
+    out.setTargetAtTime(value, now, 0.02);
+  }
+
+  /**
+   * Nothing is sounding any more: keep the tail up for the length of the trail, fading only in
+   * the last seconds, instead of letting it die away from the start.
+   */
+  private holdReverbTail(): void {
+    const ctx = this.audioContext;
+    const trail = this.reverbTrailSeconds;
+    const fade = AudioEngine.REVERB_FADE;
+    if (!ctx || !this.reverbOut || !this.reverbEnabled || trail <= fade + 0.5) return;
+    if (this.activePointers.size > 0 || this.locks.some(Boolean)) return;
+
+    this.clearReverbTimer();
+    this.reverbHolding = true;
+    const now = ctx.currentTime;
+    const size = ((trail - fade) * 60) / AudioEngine.REVERB_HOLD_DROP_DB;
+    this.reverbCombFeedback.forEach((fb, i) => {
+      fb.gain.setTargetAtTime(AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], size), now, 0.02);
+    });
+    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(AudioEngine.REVERB_HOLD_DAMP_HZ, now, 0.02));
+
+    const out = this.reverbOut.gain;
+    out.cancelScheduledValues(now);
+    const level = AudioEngine.REVERB_HOLD_LEVEL;
+    out.setValueAtTime(1, now);
+    out.linearRampToValueAtTime(level, now + 0.3); // up a little as the dry note goes away
+    out.setValueAtTime(level, now + trail - fade);
+    out.linearRampToValueAtTime(0, now + trail);
+    this.reverbTailTimer = setTimeout(() => this.endReverbTail(), trail * 1000);
+  }
+
+  /** Silences the tail and empties the combs, ready for the next note. */
+  private endReverbTail(): void {
+    const ctx = this.audioContext;
+    this.clearReverbTimer();
+    if (!ctx || !this.reverbOut || !this.reverbEnabled) return;
+    this.reverbHolding = false;
+    this.setReverbOut(0);
+    this.reverbCombFeedback.forEach((fb) => fb.gain.setTargetAtTime(0, ctx.currentTime, 0.01));
+    this.restoreReverbDamping();
+    this.reverbTailTimer = setTimeout(() => {
+      this.reverbTailTimer = null;
+      this.setReverbSize(this.reverbSizeSeconds);
+      this.setReverbOut(1);
+    }, 150);
+  }
+
+  /** A new note: the old tail steps back quickly, then the room is normal again. */
+  private yieldReverbTail(): void {
+    const ctx = this.audioContext;
+    if (!ctx || !this.reverbOut || !this.reverbEnabled) return;
+    const emptying = !this.reverbHolding && this.reverbTailTimer !== null;
+    if (!this.reverbHolding && !emptying) return;
+    this.clearReverbTimer();
+    this.reverbHolding = false;
+    this.setReverbOut(1);
+    this.restoreReverbDamping();
+    this.reverbCombFeedback.forEach((fb, i) => {
+      fb.gain.setTargetAtTime(AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], 0.8), ctx.currentTime, 0.02);
+    });
+    this.reverbTailTimer = setTimeout(() => {
+      this.reverbTailTimer = null;
+      this.setReverbSize(this.reverbSizeSeconds);
+    }, 300);
   }
 
   private buildReverb(): void {
@@ -285,6 +393,8 @@ export class AudioEngine {
     this.reverbCombFeedback = [];
     this.reverbCombInput = [];
     this.reverbCombDelays = [];
+    this.reverbDamps = [];
+    this.reverbHolding = false;
 
     const buildSide = (delays: number[], pan: number, allpassHz: [number, number]) => {
       const sideSum = ctx.createGain();
@@ -296,7 +406,8 @@ export class AudioEngine {
         delay.channelCountMode = 'explicit';
         const damp = ctx.createBiquadFilter();        // highs die first, like a real room
         damp.type = 'lowpass';
-        damp.frequency.setValueAtTime(3500, ctx.currentTime);
+        damp.frequency.setValueAtTime(AudioEngine.REVERB_DAMP_HZ, ctx.currentTime);
+        this.reverbDamps.push(damp);
         // Q of a lowpass is in dB: 0 dB still has a +1.2 dB peak, which pushes the loop gain above 1.
         // -6 dB is over-damped: no peak at all, so the loop can only fade.
         damp.Q.setValueAtTime(-6, ctx.currentTime);
@@ -1068,6 +1179,7 @@ export class AudioEngine {
   }
 
   private createVoiceNow(touchId: number, x: number, y: number): Voice | null {
+    this.yieldReverbTail();
     if (!this.audioContext || !this.masterGain) {
       console.error('[createVoice] missing context or masterGain');
       return null;
@@ -1710,6 +1822,7 @@ export class AudioEngine {
     VoiceManager.removeVoice(touchId);
     this.resolvedStates.delete(touchId);
     this.lastMoveTimestamps.delete(touchId);
+    this.holdReverbTail();
     return echo;
   }
 
@@ -1796,6 +1909,7 @@ export class AudioEngine {
       lock.oscillators.forEach((osc) => osc.stop(time + LOCK.RELEASE * 6));
       this.locks[i] = null;
     });
+    this.holdReverbTail();
   }
 
   stopAllSound(): void {
@@ -1819,6 +1933,7 @@ export class AudioEngine {
     }
 
     console.log('SØNA Touch 01 — All audio stopped successfully.');
+    if (this.reverbEnabled && this.reverbCombFeedback.length) this.endReverbTail(); // Stop means silence
   }
 
   resetAudioState(): void {
