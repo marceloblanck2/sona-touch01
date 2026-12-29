@@ -110,8 +110,27 @@ describe('looper', () => {
     expect(log).toEqual(['down 1001', 'up 1001', 'down 1001', 'up 1001']);
   });
 
-  it('stops by itself after 8 bars and lifts a finger still down', () => {
+  it('records 4 bars unless told otherwise, then bars can be added or removed', () => {
+    const { looper, at } = setup();
+    expect(looper.getBars()).toBe(4);
+    looper.press();
+    at(3); looper.record('down', 1, 0.5, 0.5); at(3.2); looper.record('up', 1);
+    at(9); looper.record('down', 1, 0.5, 0.5); at(9.2); looper.record('up', 1); // in the last bar
+    at(10.1);
+    expect(looper.state).toBe('playing');
+    expect(looper.getBars()).toBe(4);
+    const notes = () => looper.getEvents().filter((e) => e.type === 'down').length;
+    looper.changeBars(1);
+    expect([looper.getBars(), notes()]).toEqual([5, 2]);
+    looper.changeBars(-1); looper.changeBars(-1);
+    expect([looper.getBars(), notes()]).toEqual([3, 1]);
+    looper.undoEdit();
+    expect([looper.getBars(), notes()]).toEqual([4, 2]);
+  });
+
+  it('stops by itself after the bars chosen and lifts a finger still down', () => {
     const { looper, log, at } = setup();
+    for (let i = 0; i < 4; i++) looper.changeBars(1);
     looper.press();
     at(3); looper.record('down', 1, 0.5, 0.5);
     at(18.06);

@@ -21,6 +21,7 @@ export const METERS: Meter[] = [
   { name: '7/4', clicks: 7, accents: [0, 4], perBeat: 1, clicksPerQuarter: 1 }, // 4+3
 ];
 export const MAX_BARS = 8;
+export const DEFAULT_BARS = 4; // a recording lasts this long unless OK closes it earlier
 export const BPM = { MIN: 50, MAX: 180, DEFAULT: 90, STEP: 5 };
 const EARLY = 0.15; // a touch this close before the first beat still counts
 const LATE_OK = 0.15; // OK pressed just after a bar line closes on that line
@@ -176,6 +177,7 @@ export class Looper {
   bpm = BPM.DEFAULT;
   meter: Meter = METERS[0];
   grid: Grid = 0;
+  private target = DEFAULT_BARS; // bars the next recording lasts
   private region: Region | null = null; // null = the whole loop
   private pending: { region: Region | null; at: number } | null = null; // waits for the bar line
   private events: LoopEvent[] = [];
@@ -512,7 +514,27 @@ export class Looper {
     this.grid = grids[(grids.indexOf(this.grid) + 1) % grids.length];
     this.resync();
   }
-  getBars(): number { return this.take ? this.take.bars : MAX_BARS; }
+  getBars(): number { return this.take ? this.take.bars : this.target; }
+
+  /** Bars can change before recording, and on a recorded loop that is not taking a new line. */
+  get canChangeBars(): boolean {
+    return this.state === 'empty' || ((this.state === 'playing' || this.state === 'stopped') && this.dub === 'off');
+  }
+
+  /** One bar more (empty, at the end) or one less (the last one, with the strokes that start in it). */
+  changeBars(delta: 1 | -1): void {
+    if (!this.canChangeBars) return;
+    const bars = this.getBars() + delta;
+    if (bars < 1 || bars > MAX_BARS) return;
+    const take = this.take;
+    if (!take) { this.target = bars; return; } // a recorded loop keeps the choice for the next one
+    const length = (take.length / take.bars) * bars;
+    this.history.push(take);
+    this.take = { ...take, bars, length, lines: take.lines.map((l) => ({ ...l, events: cut(l.events, 0, length) })) };
+    this.region = null;
+    this.pending = null;
+    this.resync();
+  }
 
   setBpm(bpm: number): void {
     if (this.state !== 'empty') return; // the tempo is fixed once something is recorded
@@ -593,8 +615,8 @@ export class Looper {
   tick(): void {
     const now = this.engine.now();
     if (this.state === 'countIn' && now >= this.startAt) this.state = 'recording';
-    if (this.state === 'recording' && now >= this.startAt + MAX_BARS * this.bar) {
-      this.bars = MAX_BARS;
+    if (this.state === 'recording' && now >= this.startAt + this.target * this.bar) {
+      this.bars = this.target;
       this.finish();
     }
     if (this.state === 'closing' && now >= this.startAt + this.length) this.finish();
@@ -660,7 +682,7 @@ export class Looper {
     this.sound = null;
     this.startAt = now + 0.05 + this.bar;
     const { clicks, accents } = this.meter;
-    for (let i = -clicks; i < MAX_BARS * clicks; i++) {
+    for (let i = -clicks; i < this.target * clicks; i++) {
       const inBar = (i + clicks) % clicks;
       this.clicks.push(this.engine.playClick(this.startAt + i * this.click, inBar === 0 ? 2 : accents.includes(inBar) ? 1 : 0));
     }
@@ -668,7 +690,7 @@ export class Looper {
   }
 
   private close(now: number): void {
-    this.bars = Math.max(1, Math.min(MAX_BARS, Math.ceil((now - this.startAt - LATE_OK) / this.bar)));
+    this.bars = Math.max(1, Math.min(this.target, Math.ceil((now - this.startAt - LATE_OK) / this.bar)));
     this.length = this.bars * this.bar;
     if (now >= this.startAt + this.length) this.finish();
     else this.state = 'closing'; // plays on to the end of the bar

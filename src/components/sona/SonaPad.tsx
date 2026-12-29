@@ -336,7 +336,7 @@ export const SonaPad: React.FC = () => {
     })
       ? lastScene
       : null;
-  const lastTonalField = useRef<TonalField>(buildTonalField(2, 'harmonic_minor')); // Ré menor harmônica
+  const lastTonalField = useRef<TonalField>(buildTonalField(2, 'major')); // Ré maior
   useEffect(() => {
     if (tonalField && tonalField.id !== 'tonal-free') lastTonalField.current = tonalField;
   }, [tonalField]);

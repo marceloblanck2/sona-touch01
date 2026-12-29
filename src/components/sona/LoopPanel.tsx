@@ -2,7 +2,7 @@
 import { useTr } from '../../i18n';
 import React, { useEffect, useState } from 'react';
 import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X, Pencil } from 'lucide-react';
-import { Looper, BPM, METERS, MAX_LINES, Meter, LoopEvent } from '../../loop/looper';
+import { Looper, BPM, METERS, MAX_BARS, MAX_LINES, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
 
 /** Re-renders the caller on every frame, so it follows the looper. */
@@ -154,6 +154,20 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
             <Undo2 size={14} /> {tr('Undo')}
           </button>
         )}
+        {looper.canUndoEdit && looper.dub === 'off' && (
+          <button type="button" className={box} style={plain} onClick={() => looper.undoEdit()}>
+            <Undo2 size={14} /> {tr('Undo')}
+          </button>
+        )}
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+          <button type="button" aria-label={tr('Remove a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars <= 1} onClick={() => looper.changeBars(-1)}>
+            <Minus size={14} />
+          </button>
+          <span className="min-w-24 text-center tabular-nums">{tr(bars === 1 ? '{n} bar' : '{n} bars', { n: bars })}</span>
+          <button type="button" aria-label={tr('Add a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars >= MAX_BARS} onClick={() => looper.changeBars(1)}>
+            <Plus size={14} />
+          </button>
+        </div>
         <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
           <select aria-label={tr('Time signature')} className={box} style={plain} disabled={!empty} value={name}
             // blur so the space bar goes back to the loop button
@@ -203,7 +217,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
       </div>
       ))}
       <p className="text-xs text-muted-foreground">
-        {tr('Choose the time signature and tempo. Rec counts one bar, then play. OK closes the loop at the end of the bar (8 bars at most). While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.')}
+        {tr('Choose the time signature, tempo and number of bars. Rec counts one bar, then records those bars; OK closes earlier. While it plays, + Line records one more pass over it (4 lines at most). Space bar works too.')}
       </p>
     </div>
   );
