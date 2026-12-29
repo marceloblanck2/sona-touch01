@@ -138,6 +138,9 @@ export function useAudioEngine() {
       setLockedNotes(NO_LOCKS);
       return;
     }
+    // Hit alone has no note to hold (holding would add a plain tone): only releasing is allowed
+    const zones = audioEngine.getZones();
+    if (zones.length === 1 && zones[0] === 'perc' && !lockedRef.current[free]) return;
     const note = audioEngine.toggleNoteLock(free);
     const next = lockedRef.current.map((n, i) => (i === free ? note : n));
     lockedRef.current = next;

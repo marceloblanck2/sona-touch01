@@ -108,6 +108,7 @@ export const SonaPad: React.FC = () => {
     getResolvedState,
   } = useAudioEngine();
   const held = lockedNotes.filter(Boolean).length;
+  const hitOnly = timbres.length === 1 && timbres[0] === 'perc';
 
   // Level 1 of the guide, or everything ('all')
   const [progress, setProgress] = useState(loadProgress);
@@ -160,6 +161,11 @@ export const SonaPad: React.FC = () => {
   // sits to its right and scrolls on its own.
   const wide = useMediaQuery('(orientation: landscape) and (min-width: 900px) and (min-height: 480px)');
   const split = wide && (!guided || !!progress.playing);
+
+  // the guide teaches Hold: it needs a sound that can be held
+  useEffect(() => {
+    if (step === 'hold' && hitOnly) updateTimbres(['light']);
+  }, [step, hitOnly, updateTimbres]);
 
   // Compose mode: a loop of recorded gestures
   const [composing, setComposing] = useState(false);
@@ -588,7 +594,7 @@ export const SonaPad: React.FC = () => {
               <span className={step === 'hold' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
               {composing
               ? <LoopButton looper={looper} onPress={pressLoop} />
-              : <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />}
+              : <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} disabled={hitOnly} />}
               </span>
               <span className={step === 'stop' ? 'rounded-lg ring-4 ring-foreground animate-pulse' : step ? 'invisible' : ''}>
             <StopButton
@@ -689,7 +695,7 @@ export const SonaPad: React.FC = () => {
 
   const holdBar = (
     <div className={`flex items-center justify-between gap-4 px-1 ${step ? 'hidden' : ''}`}>
-      <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} />
+      <LockButton lockedNotes={lockedNotes} onToggle={toggleNoteLock} color={color} disabled={hitOnly} />
       <StopButton
         onStop={stopEverything}
         color={color}

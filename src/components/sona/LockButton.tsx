@@ -8,9 +8,11 @@ interface LockButtonProps {
   lockedNotes: (string | null)[];
   onToggle: (slot: number) => void;
   color: HSLColor;
+  /** Percussion alone: there is nothing to hold. */
+  disabled?: boolean;
 }
 
-export const LockButton: React.FC<LockButtonProps> = ({ lockedNotes, onToggle, color }) => {
+export const LockButton: React.FC<LockButtonProps> = ({ lockedNotes, onToggle, color, disabled = false }) => {
   const tr = useTr();
 
   return (
@@ -21,6 +23,7 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNotes, onToggle, c
           <button
             key={i}
             type="button"
+            disabled={disabled && !note}
             // pointerdown so it also answers to a second finger while the first is on the pad
             onPointerDown={(e) => {
               e.preventDefault();
@@ -32,7 +35,7 @@ export const LockButton: React.FC<LockButtonProps> = ({ lockedNotes, onToggle, c
             }}
             aria-pressed={!!note}
             aria-label={`${tr('Hold')} ${i + 1}${note ? `: ${note}` : ''}`}
-            className="h-9 w-11 [@media(pointer:coarse)]:h-11 rounded-lg text-sm font-medium transition-all duration-200 touch-manipulation"
+            className="h-9 w-11 [@media(pointer:coarse)]:h-11 rounded-lg text-sm font-medium transition-all duration-200 touch-manipulation disabled:opacity-30 disabled:cursor-default"
             style={{
               background: note ? `hsl(${color.h} ${color.s}% ${color.l}% / 0.25)` : 'hsl(220 15% 12%)',
               color: note ? `hsl(${color.h} ${color.s}% ${color.l}%)` : 'hsl(220 10% 60%)',
