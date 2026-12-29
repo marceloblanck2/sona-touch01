@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 101 (phase 3: tonal)';
+const BUILD_TAG = 'build 102 (objective scale texts)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
