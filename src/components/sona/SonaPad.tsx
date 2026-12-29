@@ -403,6 +403,8 @@ export const SonaPad: React.FC = () => {
     if (!tonalStep) return;
     if (tonalStep === 'tonal') {
       handleLoadScene(SCENES[0]);
+      // what the Tonal button opens in the guide: major, so Minor is heard when it is taught
+      lastTonalField.current = buildTonalField(2, 'major');
       return;
     }
     const last = lastTonalField.current;
