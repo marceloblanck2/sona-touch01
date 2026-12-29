@@ -13,7 +13,9 @@ import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
-type QuickParam = 'timbre' | 'scenes' | 'mode' | 'color' | 'volume' | 'size' | 'trail' | 'echo';
+// only the small one-line controls are copied under the pad
+const QUICK_PARAMS = ['volume', 'size', 'trail', 'echo'] as const;
+type QuickParam = (typeof QUICK_PARAMS)[number];
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
 import { LoopEditor } from './LoopEditor';
@@ -149,12 +151,14 @@ export const SonaPad: React.FC = () => {
   // Full app: a copy of the last control adjusted sits under the pad, to fine-tune without
   // scrolling. It only changes at the next touch on the pad, so nothing moves under the finger.
   const [quick, setQuick] = useState<QuickParam | null>(null);
-  const adjusted = useRef<QuickParam | null>(null);
+  const adjusted = useRef<QuickParam | 'none' | null>(null);
   const noteParam = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    const id = target.closest('[data-param]')?.getAttribute('data-param') as QuickParam | undefined;
+    const id = target.closest('[data-param]')?.getAttribute('data-param');
     const control = target.closest('button, input, select, [role="slider"], [role="option"]');
-    if (id && control && !control.hasAttribute('aria-expanded')) adjusted.current = id;
+    if (!id || !control || control.hasAttribute('aria-expanded')) return;
+    if (QUICK_PARAMS.includes(id as QuickParam)) adjusted.current = id as QuickParam;
+    else if (id === 'scenes') adjusted.current = 'none'; // a scene sets everything anew: the copy goes
   }, []);
 
   // Wide screens in landscape, full app: the square pad takes the whole height, everything else
@@ -189,7 +193,7 @@ export const SonaPad: React.FC = () => {
   }, [initialize, looper]);
 
   const padTouchStart = useCallback((id: number, x: number, y: number) => {
-    if (adjusted.current) setQuick(adjusted.current);
+    if (adjusted.current) setQuick(adjusted.current === 'none' ? null : adjusted.current);
     adjusted.current = null;
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
@@ -799,10 +803,15 @@ export const SonaPad: React.FC = () => {
             {!split && holdBar}
 
             {!split && !guided && quick && (
-              <div className="sona-panel p-4" data-testid="quick">
-                {quick === 'timbre' ? <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
-                  : quick === 'scenes' ? <ScenePanel onLoad={pickScene} color={color} open onToggle={() => setQuick(null)} activeScene={activeScene} lastScene={lastScene} guided={false} />
-                  : <ControlPanel {...panelProps} only={quick === 'mode' ? 'tonal' : quick} bare />}
+              <div className="sona-panel p-4 flex flex-wrap items-start gap-x-8 gap-y-2" data-testid="quick">
+                <ControlPanel {...panelProps} only={quick} bare />
+                <button
+                  type="button"
+                  onClick={() => setQuick(null)}
+                  className="ml-auto h-9 [@media(pointer:coarse)]:h-11 shrink-0 rounded-md border border-border px-4 text-xs font-medium text-foreground touch-manipulation"
+                >
+                  OK
+                </button>
               </div>
             )}
           </div>

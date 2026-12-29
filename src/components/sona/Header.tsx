@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 122 (no Hold with Hit alone)';
+const BUILD_TAG = 'build 123 (small controls only, with OK)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 
