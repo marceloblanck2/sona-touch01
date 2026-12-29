@@ -11,7 +11,8 @@ import { PresetPanel } from './PresetPanel';
 const SHOW_VISUAL_PRESETS = false;
 import { Preset } from '../../presets/PresetManager';
 import { LockButton } from './LockButton';
-import { blockOrder, moveToTop, BlockId } from '../../utils/blockOrder';
+
+type QuickParam = 'timbre' | 'scenes' | 'mode' | 'color' | 'volume' | 'size' | 'trail' | 'echo';
 import { StopButton } from './StopButton';
 import { LoopButton, LoopPanel, TempoControl } from './LoopPanel';
 import { LoopEditor } from './LoopEditor';
@@ -143,15 +144,15 @@ export const SonaPad: React.FC = () => {
     if (s === step) setReady(true);
   }, [step]);
 
-  // Full app: the block used last moves up, under the pad. Only at the next touch on the pad,
-  // so the buttons never run away from the finger while a value is being adjusted.
-  const [recentBlocks, setRecentBlocks] = useState<BlockId[]>([]);
-  const usedBlock = useRef<BlockId | null>(null);
-  const noteBlock = useCallback((e: React.MouseEvent) => {
+  // Full app: a copy of the last control adjusted sits under the pad, to fine-tune without
+  // scrolling. It only changes at the next touch on the pad, so nothing moves under the finger.
+  const [quick, setQuick] = useState<QuickParam | null>(null);
+  const adjusted = useRef<QuickParam | null>(null);
+  const noteParam = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('summary')) return;
-    const id = target.closest('[data-block]')?.getAttribute('data-block') as BlockId | undefined;
-    if (id && id !== 'advanced' && target.closest('button, input, select, [role="slider"], [role="option"]')) usedBlock.current = id;
+    const id = target.closest('[data-param]')?.getAttribute('data-param') as QuickParam | undefined;
+    const control = target.closest('button, input, select, [role="slider"], [role="option"]');
+    if (id && control && !control.hasAttribute('aria-expanded')) adjusted.current = id;
   }, []);
 
   // Compose mode: a loop of recorded gestures
@@ -176,9 +177,8 @@ export const SonaPad: React.FC = () => {
   }, [initialize, looper]);
 
   const padTouchStart = useCallback((id: number, x: number, y: number) => {
-    const used = usedBlock.current;
-    if (used) setRecentBlocks((r) => moveToTop(r, used));
-    usedBlock.current = null;
+    if (adjusted.current) setQuick(adjusted.current);
+    adjusted.current = null;
     handleTouchStart(id, x, y);
     looper.record('down', id, x, y);
     touches.current.set(id, { x, y });
@@ -604,6 +604,44 @@ export const SonaPad: React.FC = () => {
     );
   }
 
+  const panelProps = {
+    timbres: timbres,
+    onTimbresChange: updateTimbres,
+    mappingX: mappings.x,
+    mappingY: mappings.y,
+    tonalAxis: tonalAxis,
+    expressionMode: expressionMode,
+    color: color,
+    volume: masterVolume,
+    trailDuration: trailDuration,
+    glowSize: glowSize,
+    onMappingXChange: (v) => updateMapping('x', v),
+    onMappingYChange: (v) => updateMapping('y', v),
+    onTonalAxisChange: updateTonalAxis,
+    onExpressionModeChange: updateExpressionMode,
+    onColorChange: tried(updateColor),
+    onVolumeChange: tried(updateVolume),
+    onTrailDurationChange: tried(setTrailDuration),
+    onGlowSizeChange: tried(setGlowSize),
+    echoTime: echoTime,
+    tempo: tempo,
+    tempoControl: <TempoControl looper={looper} />,
+    onEchoTimeChange: tried(setEchoTime),
+    isTonal: isTonal,
+    onModeChange: tried(handleModeChange),
+    scaleZoned: scaleZoned,
+    fieldSelector: (
+      <TonalFieldSelector
+        currentField={tonalField}
+        onSelect={tried(updateTonalField)}
+        scaleZones={scaleZones}
+        onScaleZones={tried(updateScaleZones)}
+        accentColor={color}
+        focus={tonalStep}
+      />
+    ),
+  };
+
   return (
     <div
       className={`min-h-screen w-full px-4 py-4 md:px-8 md:py-6 ${''}`}
@@ -732,12 +770,20 @@ export const SonaPad: React.FC = () => {
               />
               <VoiceIndicator activeVoices={activeVoices} color={color} />
             </div>
+
+            {!guided && quick && (
+              <div className="sona-panel p-4" data-testid="quick">
+                {quick === 'timbre' ? <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
+                  : quick === 'scenes' ? <ScenePanel onLoad={pickScene} color={color} open onToggle={() => setQuick(null)} activeScene={activeScene} lastScene={lastScene} guided={false} />
+                  : <ControlPanel {...panelProps} only={quick === 'mode' ? 'tonal' : quick} bare />}
+              </div>
+            )}
           </div>
 
           <div ref={panelRef} className={`lg:col-span-4 space-y-6 ${step && step !== 'pulse' && step !== 'scene' && !paramStep && !TIMBRE_STEPS.includes(step) ? 'hidden' : ''}`}>
             <div
-              className={`sona-panel p-5 ${guided ? '' : 'flex flex-col gap-4'}`}
-              onClickCapture={guided ? undefined : noteBlock}
+              className="sona-panel p-5"
+              onClickCapture={guided ? undefined : noteParam}
               style={{
                 borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.1)`,
               }}
@@ -760,13 +806,13 @@ export const SonaPad: React.FC = () => {
                 />
               )}
               {!guided && (
-                <div data-block="timbre" className="border-b border-border/30 pb-4" style={{ order: blockOrder(recentBlocks, 'timbre') }}>
+                <div data-param="timbre">
                   <TimbreSection timbres={timbres} onTimbresChange={updateTimbres} color={color} scaleZoned={scaleZoned} />
                 </div>
               )}
-              {guided && !step && <div className="my-5 h-px bg-border/30" />}
+              {!step && <div className="my-5 h-px bg-border/30" />}
               {!paramStep && !TIMBRE_STEPS.includes(step!) && (
-              <div data-block="scenes" className={guided ? undefined : 'border-b border-border/30 pb-4'} style={guided ? undefined : { order: blockOrder(recentBlocks, 'scenes') }}>
+              <div data-param="scenes">
               <ScenePanel
                 onLoad={
                   step === 'pulse' ? (scene) => { handleLoadScene(scene); done('pulse'); }
@@ -787,46 +833,11 @@ export const SonaPad: React.FC = () => {
               {/* the full app, or in the guide the parameter being taught and then all four */}
               {(!guided || paramStep || (!step && progress.unlocked >= 2)) && (
               <>
-              {guided && !step && <div className="my-5 h-px bg-border/30" />}
+              {(!guided || !step) && <div className="my-5 h-px bg-border/30" />}
               <ControlPanel
+                {...panelProps}
                 only={guided ? paramStep ?? 'params' : undefined}
                 withTonal={progress.unlocked >= 3}
-                recent={recentBlocks}
-                timbres={timbres}
-                onTimbresChange={updateTimbres}
-                mappingX={mappings.x}
-                mappingY={mappings.y}
-                tonalAxis={tonalAxis}
-                expressionMode={expressionMode}
-                color={color}
-                volume={masterVolume}
-                trailDuration={trailDuration}
-                glowSize={glowSize}
-                onMappingXChange={(v) => updateMapping('x', v)}
-                onMappingYChange={(v) => updateMapping('y', v)}
-                onTonalAxisChange={updateTonalAxis}
-                onExpressionModeChange={updateExpressionMode}
-                onColorChange={tried(updateColor)}
-                onVolumeChange={tried(updateVolume)}
-                onTrailDurationChange={tried(setTrailDuration)}
-                onGlowSizeChange={tried(setGlowSize)}
-                echoTime={echoTime}
-                tempo={tempo}
-                tempoControl={<TempoControl looper={looper} />}
-                onEchoTimeChange={tried(setEchoTime)}
-                isTonal={isTonal}
-                onModeChange={tried(handleModeChange)}
-                scaleZoned={scaleZoned}
-                fieldSelector={
-                  <TonalFieldSelector
-                    currentField={tonalField}
-                    onSelect={tried(updateTonalField)}
-                    scaleZones={scaleZones}
-                    onScaleZones={tried(updateScaleZones)}
-                    accentColor={color}
-                    focus={tonalStep}
-                  />
-                }
               />
               </>
               )}

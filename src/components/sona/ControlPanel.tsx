@@ -3,7 +3,6 @@
 import { useTr } from '../../i18n';
 import { stepTrail } from '../../utils/trailSteps';
 import React from 'react';
-import { blockOrder, BlockId } from '../../utils/blockOrder';
 import { MappingSelector } from './MappingSelector';
 import { ColorPicker } from './ColorPicker';
 import { ECHO, echoLabel, MappingOption } from '../../utils/constants';
@@ -42,8 +41,8 @@ interface ControlPanelProps {
   only?: 'size' | 'trail' | 'echo' | 'color' | 'volume' | 'params' | 'tonal' | 'key' | 'mood' | 'split' | 'scales';
   /** In the guide: show the tonal controls with the parameters. */
   withTonal?: boolean;
-  /** Full app: blocks used recently, newest first. */
-  recent?: BlockId[];
+  /** With `only`: the control as it is, without the guide's ring (the copy under the pad). */
+  bare?: boolean;
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -244,7 +243,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   scaleZoned = false,
   only,
   withTonal = false,
-  recent = [],
+  bare = false,
 }) => {
   const tr = useTr();
   // Below the shortest repeat time the stepper turns the echo off.
@@ -265,7 +264,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           {tr('Mode')}
         </label>
-        <div className={`flex gap-2 ${only === 'tonal' ? 'w-fit rounded-lg p-1 ring-4 ring-foreground' : ''}`}>
+        <div className={`flex gap-2 ${only === 'tonal' && !bare ? 'w-fit rounded-lg p-1 ring-4 ring-foreground' : ''}`}>
           <PillButton
             active={isTonal}
             label="Tonal"
@@ -291,13 +290,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   );
 
   const show = (name: 'size' | 'trail' | 'echo' | 'volume') => !only || only === 'params' || only === name;
-  const ring = (name: string) => (only === name ? 'w-fit rounded-lg py-1 pl-1 pr-4 ring-4 ring-foreground' : '');
+  const ring = (name: string) => (only === name && !bare ? 'w-fit rounded-lg py-1 pl-1 pr-4 ring-4 ring-foreground' : '');
 
   const levelsBlock = (
     <>
       <div className="space-y-2 pt-1">
         {show('volume') && (
-        <div className={ring('volume')}>
+        <div className={ring('volume')} data-param="volume">
         <InlineStepper
           label="Volume"
           value={`${Math.round(volume * 100)}%`}
@@ -309,7 +308,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         )}
 
         {show('size') && (
-        <div className={ring('size')}>
+        <div className={ring('size')} data-param="size">
         <InlineStepper
           label="Brush Size"
           value={`${Math.round(glowSize * 100)}%`}
@@ -321,7 +320,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         )}
 
         {show('trail') && (
-        <div className={ring('trail')}>
+        <div className={ring('trail')} data-param="trail">
         <InlineStepper
           label="Trail/Reverb"
           value={trailDuration > 0 ? `${trailDuration.toFixed(1)}s` : 'Off'}
@@ -333,7 +332,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         )}
 
         {show('echo') && (
-        <div className={ring('echo')}>
+        <div className={ring('echo')} data-param="echo">
         <InlineStepper
           label="Echo Time"
           value={echoLabel(onlyPerc ? 0 : echoTime)}
@@ -344,7 +343,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
         </div>
         )}
-        {!only && tempoControl}
+        {(!only || (bare && only === 'echo')) && <div data-param="echo">{tempoControl}</div>}
         {!only && <p className="pt-1 text-[10px] leading-snug text-muted-foreground/70">
           {tr('Trail/Reverb: how long the light trail and the room reverb last. Echo Time: the note value between the repeats of a quick tap, at {tempo} BPM (the same tempo as in Compose).', { tempo })}
         </p>}
@@ -372,25 +371,19 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     return (
       <div className="space-y-4">
         {only === 'params' && withTonal && modeBlock}
-        {(only === 'color' || only === 'params') && <div className={only === 'color' ? 'rounded-lg p-1 ring-4 ring-foreground' : ''}>{colorBlock}</div>}
+        {(only === 'color' || only === 'params') && <div className={only === 'color' && !bare ? 'rounded-lg p-1 ring-4 ring-foreground' : ''}>{colorBlock}</div>}
         {only !== 'color' && levelsBlock}
       </div>
     );
   }
 
-  // the blocks sit straight in the parent's column, so they can change places with scenes and timbres
-  const block = (id: BlockId, content: React.ReactNode) => (
-    <div data-block={id} className="border-b border-border/30 pb-4" style={{ order: blockOrder(recent, id, isTonal) }}>
-      {content}
-    </div>
-  );
-
   return (
-    <div className="contents">
-      {block('mode', modeBlock)}
-      {block('color', colorBlock)}
-      {block('levels', levelsBlock)}
-      <details data-block="advanced" style={{ order: blockOrder(recent, 'advanced', isTonal) }}>
+    <div className="space-y-4">
+      <div data-param="mode">{modeBlock}</div>
+      {!isTonal && <div data-param="color">{colorBlock}</div>}
+      {levelsBlock}
+      {isTonal && <div data-param="color">{colorBlock}</div>}
+      <details className="pt-2 border-t border-border/30">
         <summary className="cursor-pointer select-none py-1 [@media(pointer:coarse)]:py-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground hover:text-foreground">
           {tr('Advanced: axes and mapping')}
         </summary>
