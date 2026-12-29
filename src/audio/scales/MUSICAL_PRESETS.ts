@@ -92,13 +92,13 @@ export interface ScaleChoice {
 }
 
 export const SCALE_CHOICES: ScaleChoice[] = [
-  { key: 'major', label: 'Major', character: 'clarity, lightness, openness', hueStart: 30, hueEnd: 140 },
-  { key: 'natural_minor', label: 'Minor', character: 'diffuse melancholy, introspection', hueStart: 260, hueEnd: 180 },
-  { key: 'harmonic_minor', label: 'Harmonic minor', character: 'ritual tension, drama', hueStart: 0, hueEnd: 300 },
-  { key: 'major_pentatonic', label: 'Major pentatonic', character: 'open, simple, no dissonance', hueStart: 40, hueEnd: 150 },
-  { key: 'minor_pentatonic', label: 'Minor pentatonic', character: 'bluesy, introspective without friction', hueStart: 250, hueEnd: 190 },
-  { key: 'whole_tone', label: 'Whole tone', character: 'floating, unresolved', hueStart: 170, hueEnd: 300 },
-  { key: 'chromatic_steps', label: 'Chromatic', character: 'every semitone, in steps', hueStart: 0, hueEnd: 260 },
+  { key: 'major', label: 'Major', character: '7 notes, with a major third', hueStart: 30, hueEnd: 140 },
+  { key: 'natural_minor', label: 'Minor', character: '7 notes, with a minor third', hueStart: 260, hueEnd: 180 },
+  { key: 'harmonic_minor', label: 'Harmonic minor', character: 'minor, with the 7th note a half step higher', hueStart: 0, hueEnd: 300 },
+  { key: 'major_pentatonic', label: 'Major pentatonic', character: '5 notes of the major scale, no half steps', hueStart: 40, hueEnd: 150 },
+  { key: 'minor_pentatonic', label: 'Minor pentatonic', character: '5 notes of the minor scale, no half steps', hueStart: 250, hueEnd: 190 },
+  { key: 'whole_tone', label: 'Whole tone', character: '6 notes, all a whole step apart', hueStart: 170, hueEnd: 300 },
+  { key: 'chromatic_steps', label: 'Chromatic', character: 'all 12 notes, in half steps', hueStart: 0, hueEnd: 260 },
 ];
 
 /** Notes run from Dó4 (MIDI 60) to Si4 (71), like the fields above that start at Ré4. */
