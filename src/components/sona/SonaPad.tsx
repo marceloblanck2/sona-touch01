@@ -735,6 +735,7 @@ export const SonaPad: React.FC = () => {
                 </button>}
 
                 <XYPad
+                  short={!!step && (step === 'pulse' || step === 'scene' || !!paramStep || TIMBRE_STEPS.includes(step))}
                   color={color}
                   trailDuration={trailDuration}
                   glowSize={glowSize}

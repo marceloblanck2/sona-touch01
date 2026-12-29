@@ -36,6 +36,8 @@ interface XYPadProps {
   onInteractionStart: () => void;
   /** Touches played by the loop: they are drawn like the player's own. */
   watchLoop?: (watch: (touch: LoopTouch) => void) => () => void;
+  /** Guide, stacked layout: a lower pad, so the control being taught shows under it. */
+  short?: boolean;
   isFullscreen?: boolean;
   hint?: string;
   noteMarkers?: NoteMarker[];
@@ -144,6 +146,7 @@ export const XYPad: React.FC<XYPadProps> = ({
   onTouchEnd,
   onInteractionStart,
   watchLoop,
+  short = false,
   isFullscreen = false,
   hint,
   noteMarkers = [],
@@ -993,7 +996,7 @@ export const XYPad: React.FC<XYPadProps> = ({
     <div
       ref={containerRef}
       className={`relative w-full overflow-hidden touch-none select-none cursor-crosshair ${
-        isFullscreen ? 'h-full rounded-none' : 'aspect-square rounded-lg'
+        isFullscreen ? 'h-full rounded-none' : `aspect-square rounded-lg ${short ? 'max-h-[45vh] lg:max-h-none' : ''}`
       }`}
       style={{
         background: `
