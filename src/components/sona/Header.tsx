@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 96 (trail, echo, volume)';
+const BUILD_TAG = 'build 97 (language on the first screen)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

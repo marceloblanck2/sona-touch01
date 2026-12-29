@@ -16,9 +16,6 @@ export const Welcome: React.FC<{
   const t = TEXTS[lang];
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" style={{ background: 'hsl(220 20% 6%)' }} role="dialog" aria-modal="true" aria-label="SØNA Touch">
-      <button type="button" className={`absolute right-4 top-4 ${langButton}`} aria-label={lang === 'pt' ? 'Switch to English' : 'Mudar para português'} onClick={() => onLang(lang === 'pt' ? 'en' : 'pt')}>
-        {lang === 'pt' ? 'en' : 'pt'}
-      </button>
       <div className="w-full max-w-sm space-y-4 text-center">
         <h2 className="text-3xl font-semibold tracking-[0.2em] text-foreground">SØNA Touch</h2>
         <p className="text-muted-foreground">{translate(lang, 'A SØM prototype: sound, light and gesture.')}</p>
@@ -28,6 +25,13 @@ export const Welcome: React.FC<{
         <button type="button" className="min-h-14 w-full rounded-lg border border-border text-lg text-foreground touch-manipulation" onClick={onKnow}>
           {t.iKnow}
         </button>
+        <div className="flex justify-center gap-2 pt-2" role="group" aria-label="Idioma / Language">
+          {(['pt', 'en'] as const).map((l) => (
+            <button key={l} type="button" lang={l} aria-pressed={lang === l} className={`${langButton} ${lang === l ? 'bg-foreground !text-background' : ''}`} onClick={() => onLang(l)}>
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
