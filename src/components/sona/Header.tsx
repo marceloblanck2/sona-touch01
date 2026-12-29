@@ -10,7 +10,7 @@ interface HeaderProps {
   menu?: React.ReactNode;
 }
 
-const BUILD_TAG = 'build 112 (smaller trail steps, softer tail)';
+const BUILD_TAG = 'build 113 (flat tail, 2 s decay, up to 9 s)';
 const isPublicSite =
   typeof window !== 'undefined' && window.location.hostname === 'sona-touch01.lovable.app';
 

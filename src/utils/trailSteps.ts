@@ -1,6 +1,6 @@
-// The Trail stepper goes in multiples of 0.6 s (0.6, 1.2, 1.8 ... 7.8): small steps on a 3-6-9 grid.
+// The Trail stepper goes in multiples of 0.6 s (0.6, 1.2, 1.8 ... 9.0): small steps on a 3-6-9 grid.
 const UNIT = 0.6;
-const MAX = 13; // 13 x 0.6 = 7.8 s
+const MAX = 15; // 15 x 0.6 = 9 s
 
 /** The next value of the grid above or below, from any trail length. 0 means off. */
 export function stepTrail(seconds: number, direction: 1 | -1): number {

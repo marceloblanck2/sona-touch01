@@ -195,13 +195,12 @@ export class AudioEngine {
   private reverbHolding = false;
   private reverbTailTimer: ReturnType<typeof setTimeout> | null = null;
   private static readonly REVERB_DAMP_HZ = 3500;
-  // Only trails longer than HOLD_FROM are held (up to there the natural decay already sounds right).
-  // The longer the trail, the less the held tail loses, then it fades out in FADE seconds.
-  private static readonly REVERB_HOLD_FROM = 4;
-  private static readonly REVERB_HOLD_DAMP_HZ = 9000;
-  private static readonly REVERB_HOLD_DROP_DB = 24; // lost by the longest held tail before its fade
+  // Trails longer than HOLD_FROM: after the last finger lifts, the tail stays at one level and
+  // only decays in the last FADE seconds. A longer trail lasts longer; it is not louder.
+  private static readonly REVERB_HOLD_FROM = 2.4;
   private static readonly REVERB_FADE = 2;
-  private static readonly REVERB_END_EARLY = 0.5; // the ear hears the tail a bit past its end
+  private static readonly REVERB_HOLD_LEVEL = 0.7;
+  private static readonly REVERB_HOLD_RT = 600; // seconds to fall 60 dB while held: in practice flat
   private static readonly REVERB_WET = 1.3;
   private static readonly REVERB_MIN_SIZE = 0.5;
   private static readonly REVERB_MAX_SIZE = 4;
@@ -328,25 +327,21 @@ export class AudioEngine {
     this.clearReverbTimer();
     this.reverbHolding = true;
     const now = ctx.currentTime;
-    const end = trail - AudioEngine.REVERB_END_EARLY;
-    // The hold comes in gradually: just above HOLD_FROM it is almost the natural tail, and only the
-    // longest trails get the whole of it, so one step of the control never jumps in loudness.
-    const amount = Math.min(1, (trail - AudioEngine.REVERB_HOLD_FROM) / 4);
-    const natural = AudioEngine.reverbSizeForTrail(trail);
-    const held = ((end - fade) * 60) / AudioEngine.REVERB_HOLD_DROP_DB;
-    const size = natural * Math.pow(held / natural, amount);
-    const damp = AudioEngine.REVERB_DAMP_HZ * Math.pow(AudioEngine.REVERB_HOLD_DAMP_HZ / AudioEngine.REVERB_DAMP_HZ, amount);
     this.reverbCombFeedback.forEach((fb, i) => {
-      fb.gain.setTargetAtTime(AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], size), now, 0.02);
+      const g = AudioEngine.reverbFeedbackFor(this.reverbCombDelays[i], AudioEngine.REVERB_HOLD_RT);
+      fb.gain.setTargetAtTime(g, now, 0.02);
     });
-    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(damp, now, 0.02));
+    // the damping filter is opened all the way, or the held tail would still fade by itself
+    this.reverbDamps.forEach((d) => d.frequency.setTargetAtTime(ctx.sampleRate / 2, now, 0.02));
 
+    const level = AudioEngine.REVERB_HOLD_LEVEL;
     const out = this.reverbOut.gain;
     out.cancelScheduledValues(now);
     out.setValueAtTime(1, now);
-    out.setValueAtTime(1, now + end - fade);
-    out.linearRampToValueAtTime(0, now + end);
-    this.reverbTailTimer = setTimeout(() => this.endReverbTail(), end * 1000);
+    out.linearRampToValueAtTime(level, now + 0.3);
+    out.setValueAtTime(level, now + trail - fade);
+    out.exponentialRampToValueAtTime(level / 1000, now + trail); // a 60 dB decay in the last seconds
+    this.reverbTailTimer = setTimeout(() => this.endReverbTail(), trail * 1000);
   }
 
   /** Silences the tail and empties the combs, ready for the next note. */
