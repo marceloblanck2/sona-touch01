@@ -25,7 +25,12 @@ interface TonalFieldSelectorProps {
   scaleZones?: TonalField[];
   onScaleZones?: (fields: TonalField[]) => void;
   accentColor: HSLColor;
+  /** Guide step: that control is circled, and the ones not taught yet stay out of the way. */
+  focus?: 'tonal' | 'key' | 'mood' | 'split' | 'scales';
 }
+
+const ORDER = ['tonal', 'key', 'mood', 'split', 'scales'] as const;
+const RING = 'rounded-lg p-1 ring-4 ring-foreground';
 
 const GLISSANDO = 'glissando';
 
@@ -38,7 +43,10 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   scaleZones = [],
   onScaleZones,
   accentColor,
+  focus,
 }) => {
+  const taught = (part: (typeof ORDER)[number]) => !focus || ORDER.indexOf(part) <= ORDER.indexOf(focus);
+  const ring = (part: (typeof ORDER)[number]) => (focus === part ? RING : '');
   const tr = useTr();
   const zoned = scaleZones.length > 1;
   const zoneSet = zoned ? scaleZoneSetOf(scaleZones) : null;
@@ -96,7 +104,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1">
+        <label className={`space-y-1 ${ring('key')}`}>
           <span className={labelClass}>{tr('Key')}</span>
           <select
             className={selectClass}
@@ -112,7 +120,7 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
           </select>
         </label>
 
-        <div className="space-y-1">
+        <div className={`space-y-1 ${taught('mood') ? ring('mood') : 'invisible'}`}>
           <span className={labelClass}>{tr('Mood')}</span>
           <div className="grid grid-cols-2 gap-2">
             {(['major', 'minor'] as const).map((m) => (
@@ -131,8 +139,8 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
         </div>
       </div>
 
-      {onScaleZones && (
-        <div className="space-y-1">
+      {onScaleZones && taught('split') && (
+        <div className={`space-y-1 ${ring('split')}`}>
           <span className={labelClass}>{tr('Split the pad in 4 scales')}</span>
           <div className="grid grid-cols-2 gap-2">
             {([false, true] as const).map((on) => (
@@ -161,8 +169,8 @@ export const TonalFieldSelector: React.FC<TonalFieldSelectorProps> = ({
           : tr('No scale: the pitch glides.')}
       </p>
 
-      {!zoned && (
-        <details className="group">
+      {!zoned && taught('scales') && (
+        <details className={`group ${ring('scales')}`} open={focus === 'scales' || undefined}>
           <summary className="cursor-pointer select-none text-[11px] text-muted-foreground/80 hover:text-foreground py-1 [@media(pointer:coarse)]:py-3">
             {tr('More scales')}
           </summary>

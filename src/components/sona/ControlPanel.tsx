@@ -37,7 +37,9 @@ interface ControlPanelProps {
   /** True when the pad is split by scale: timbre zones are off and one timbre is chosen. */
   scaleZoned?: boolean;
   /** Guide: one control of phase 2, ringed, or all four once the phase is done. */
-  only?: 'size' | 'trail' | 'echo' | 'color' | 'volume' | 'params';
+  only?: 'size' | 'trail' | 'echo' | 'color' | 'volume' | 'params' | 'tonal' | 'key' | 'mood' | 'split' | 'scales';
+  /** In the guide: show the tonal controls with the parameters. */
+  withTonal?: boolean;
 }
 
 // 'current' (Atual) is still in the engine but not offered for now
@@ -237,6 +239,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   fieldSelector,
   scaleZoned = false,
   only,
+  withTonal = false,
 }) => {
   const tr = useTr();
   // Below the shortest repeat time the stepper turns the echo off.
@@ -257,7 +260,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           {tr('Mode')}
         </label>
-        <div className="flex gap-2">
+        <div className={`flex gap-2 ${only === 'tonal' ? 'w-fit rounded-lg p-1 ring-4 ring-foreground' : ''}`}>
           <PillButton
             active={isTonal}
             label="Tonal"
@@ -360,9 +363,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     </>
   );
 
+  if (only === 'tonal' || only === 'key' || only === 'mood' || only === 'split' || only === 'scales') {
+    return <div className="space-y-4">{modeBlock}</div>;
+  }
+
   if (only) {
     return (
       <div className="space-y-4">
+        {only === 'params' && withTonal && modeBlock}
         {(only === 'color' || only === 'params') && <div className={only === 'color' ? 'rounded-lg p-1 ring-4 ring-foreground' : ''}>{colorBlock}</div>}
         {only !== 'color' && levelsBlock}
       </div>

@@ -18,6 +18,7 @@ interface Texts {
   finished: string;
   playNow: string;
   continueParams: string;
+  continueTonal: string;
   nextPhase: string;
   discover: string;
   discoverStart: string;
@@ -59,6 +60,11 @@ export const TEXTS: Record<Lang, Texts> = {
       echo: 'Este é o Eco: o som se repete. Aperte + e toque uma vez só, sem arrastar.',
       color: 'Esta é a Cor do pincel. Escolha outra e toque.',
       volume: 'Este é o Volume: mais alto ou mais baixo. Aperte + e toque.',
+      tonal: 'Aperte Tonal. Cada toque vira uma nota de uma escala. Arraste.',
+      key: 'Este é o Tom: a nota principal. Escolha outro e toque.',
+      mood: 'Maior soa claro, Menor soa sério. Aperte Menor e toque.',
+      split: 'Aperte Sim: a tela se divide em 4 escalas. Toque em cada uma.',
+      scales: 'Aqui há outros sabores. Escolha uma escala e toque.',
     },
     mouse: {
       size: 'Este é o Pincel: o tamanho da luz. Aperte + e clique.',
@@ -66,6 +72,11 @@ export const TEXTS: Record<Lang, Texts> = {
       echo: 'Este é o Eco: o som se repete. Aperte + e clique uma vez só, sem arrastar.',
       color: 'Esta é a Cor do pincel. Escolha outra e clique.',
       volume: 'Este é o Volume: mais alto ou mais baixo. Aperte + e clique.',
+      tonal: 'Aperte Tonal. Cada clique vira uma nota de uma escala. Arraste.',
+      key: 'Este é o Tom: a nota principal. Escolha outro e clique.',
+      mood: 'Maior soa claro, Menor soa sério. Aperte Menor e clique.',
+      split: 'Aperte Sim: a tela se divide em 4 escalas. Clique em cada uma.',
+      scales: 'Aqui há outros sabores. Escolha uma escala e clique.',
       sides: 'Clique nos dois lados.',
       four: 'Clique nas quatro partes.',
       finger: 'Clique no círculo para começar.',
@@ -84,7 +95,8 @@ export const TEXTS: Record<Lang, Texts> = {
     next: 'Quero mais ➜',
     finished: 'Muito bem!',
     continueParams: 'Continuar: Parâmetros ➜',
-    nextPhase: 'Próxima fase: Tonal (em breve)',
+    continueTonal: 'Continuar: Tonal ➜',
+    nextPhase: 'Próxima fase: Compose (em breve)',
     playNow: 'Divirta-se ➜',
     discover: 'Descubra',
     discoverStart: 'Quero descobrir',
@@ -132,6 +144,11 @@ export const TEXTS: Record<Lang, Texts> = {
       echo: 'This is the Echo: the sound repeats. Press + and tap just once, without dragging.',
       color: 'This is the Brush Color. Pick another and touch.',
       volume: 'This is the Volume: louder or softer. Press + and touch.',
+      tonal: 'Press Tonal. Every touch becomes a note of a scale. Drag.',
+      key: 'This is the Key: the home note. Pick another and touch.',
+      mood: 'Major sounds bright, Minor sounds serious. Press Minor and touch.',
+      split: 'Press On: the screen splits into 4 scales. Touch each one.',
+      scales: 'Here are other flavours. Pick a scale and touch.',
     },
     mouse: {
       size: 'This is the Brush: the size of the light. Press + and click.',
@@ -139,6 +156,11 @@ export const TEXTS: Record<Lang, Texts> = {
       echo: 'This is the Echo: the sound repeats. Press + and click just once, without dragging.',
       color: 'This is the Brush Color. Pick another and click.',
       volume: 'This is the Volume: louder or softer. Press + and click.',
+      tonal: 'Press Tonal. Every click becomes a note of a scale. Drag.',
+      key: 'This is the Key: the home note. Pick another and click.',
+      mood: 'Major sounds bright, Minor sounds serious. Press Minor and click.',
+      split: 'Press On: the screen splits into 4 scales. Click each one.',
+      scales: 'Here are other flavours. Pick a scale and click.',
       sides: 'Click both sides.',
       four: 'Click all four parts.',
       finger: 'Click the circle to start.',
@@ -157,7 +179,8 @@ export const TEXTS: Record<Lang, Texts> = {
     next: 'Show me more ➜',
     finished: 'Well done!',
     continueParams: 'Next: Parameters ➜',
-    nextPhase: 'Next phase: Tonal (soon)',
+    continueTonal: 'Next: Tonal ➜',
+    nextPhase: 'Next phase: Compose (soon)',
     playNow: 'Have fun ➜',
     discover: 'Discover',
     discoverStart: 'Let me discover',

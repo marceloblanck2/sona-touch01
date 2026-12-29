@@ -23,7 +23,7 @@ import { Maximize2, SlidersHorizontal } from 'lucide-react';
 import { DebugOverlay } from '../DebugOverlay';
 import { audioEngine, AudioEngine } from '../../audio/AudioEngine';
 import { ECHO } from '../../utils/constants';
-import { back, complete, loadProgress, PARAM_STEPS, saveProgress, skip, startPhase, stepsOf, type Phase, type Step } from '../../levels/levels';
+import { back, complete, loadProgress, PARAM_STEPS, TONAL_STEPS, saveProgress, skip, startPhase, stepsOf, type Phase, type Step } from '../../levels/levels';
 import { TEXTS } from '../../levels/texts';
 import { GuideBar } from './GuideBar';
 import { PadCue } from './GuideCues';
@@ -113,7 +113,9 @@ export const SonaPad: React.FC = () => {
   const done = useCallback((step: Step) => setProgress((p) => complete(p, step)), []);
   // The step under way; undefined outside level 1 or once it is finished
   const step: Step | undefined = guided ? stepsOf(progress)[progress.step] : undefined;
-  const paramStep = PARAM_STEPS.find((s) => s === step);
+  // steps where a control is changed and then heard
+  const paramStep = [...PARAM_STEPS, ...TONAL_STEPS].find((s) => s === step);
+  const tonalStep = TONAL_STEPS.find((s) => s === step);
   const finished = guided && !step;
   // no touch screen: a mouse has one pointer
   const mouse = typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0;
@@ -394,6 +396,21 @@ export const SonaPad: React.FC = () => {
     set(value);
   };
 
+  // Each tonal step starts from a known sound, so that what it asks for makes a difference
+  useEffect(() => {
+    if (!tonalStep) return;
+    if (tonalStep === 'tonal') {
+      handleLoadScene(SCENES[0]);
+      return;
+    }
+    const last = lastTonalField.current;
+    const rootPc = last.rootMidi % 12;
+    // mood asks for Minor, so it has to start on Major; the others keep the scale, on one zone
+    updateTonalField(tonalStep === 'mood' ? buildTonalField(rootPc, 'major') : last);
+    // only when the step starts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tonalStep]);
+
   // The scene the player tapped, explained in the guide. On a phone, go back up to the pad.
   const [picked, setPicked] = useState<Scene | null>(null);
   const padRef = useRef<HTMLDivElement>(null);
@@ -435,7 +452,7 @@ export const SonaPad: React.FC = () => {
       progress={progress}
       moment={moment}
       lang={lang}
-      onContinue={() => startGuide(2)}
+      onContinue={() => startGuide((progress.phase + 1) as Phase)}
       mouse={mouse}
       ready={ready}
       onNext={() => setProgress(skip)}
@@ -743,6 +760,7 @@ export const SonaPad: React.FC = () => {
               {(!guided || !step) && <div className="my-5 h-px bg-border/30" />}
               <ControlPanel
                 only={guided ? paramStep ?? 'params' : undefined}
+                withTonal={progress.unlocked >= 3}
                 timbres={timbres}
                 onTimbresChange={updateTimbres}
                 mappingX={mappings.x}
@@ -766,15 +784,16 @@ export const SonaPad: React.FC = () => {
                 tempoControl={<TempoControl looper={looper} />}
                 onEchoTimeChange={tried(setEchoTime)}
                 isTonal={isTonal}
-                onModeChange={handleModeChange}
+                onModeChange={tried(handleModeChange)}
                 scaleZoned={scaleZoned}
                 fieldSelector={
                   <TonalFieldSelector
                     currentField={tonalField}
-                    onSelect={updateTonalField}
+                    onSelect={tried(updateTonalField)}
                     scaleZones={scaleZones}
-                    onScaleZones={updateScaleZones}
+                    onScaleZones={tried(updateScaleZones)}
                     accentColor={color}
+                    focus={tonalStep}
                   />
                 }
               />

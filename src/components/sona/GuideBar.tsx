@@ -83,6 +83,16 @@ export const GuideBar: React.FC<GuideBarProps> = ({ lang, onContinue, progress, 
       )}
       {!step && progress.phase === 2 && (
         <>
+          <button type="button" onClick={onContinue} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
+            {t.continueTonal}
+          </button>
+          <button type="button" onClick={onPlay} className="mt-2 min-h-11 w-full rounded-lg border border-border text-base text-foreground touch-manipulation">
+            {t.playNow}
+          </button>
+        </>
+      )}
+      {!step && progress.phase === 3 && (
+        <>
           <button type="button" onClick={onPlay} className="mt-1 min-h-12 w-full rounded-lg bg-foreground text-lg font-semibold text-background touch-manipulation">
             {t.playNow}
           </button>

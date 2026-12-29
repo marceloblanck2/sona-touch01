@@ -5,7 +5,7 @@ export type { Lang };
 
 // 'welcome' is the first visit, before the player chooses
 export type Level = 'welcome' | 1 | 'all';
-export type Phase = 1 | 2;
+export type Phase = 1 | 2 | 3;
 
 /** Phase 1: play, timbres, scenes, fullscreen. */
 export const STEPS = [
@@ -13,8 +13,10 @@ export const STEPS = [
 ] as const;
 /** Phase 2: the parameters, one at a time. */
 export const PARAM_STEPS = ['size', 'trail', 'echo', 'color', 'volume'] as const;
-export const PHASE_STEPS = { 1: STEPS, 2: PARAM_STEPS } as const;
-export type Step = (typeof STEPS)[number] | (typeof PARAM_STEPS)[number];
+/** Phase 3: tonal mode and scales, one control at a time. */
+export const TONAL_STEPS = ['tonal', 'key', 'mood', 'split', 'scales'] as const;
+export const PHASE_STEPS = { 1: STEPS, 2: PARAM_STEPS, 3: TONAL_STEPS } as const;
+export type Step = (typeof STEPS)[number] | (typeof PARAM_STEPS)[number] | (typeof TONAL_STEPS)[number];
 
 export interface Progress {
   level: Level;
@@ -52,7 +54,7 @@ export function loadProgress(): Progress {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!saved) return fresh;
-    const phase: Phase = saved.phase === 2 ? 2 : 1;
+    const phase: Phase = saved.phase === 2 || saved.phase === 3 ? saved.phase : 1;
     const length = PHASE_STEPS[phase].length;
     const step = Number.isInteger(saved.step) ? Math.max(0, Math.min(length, saved.step)) : 0;
     const unlocked = Number.isInteger(saved.unlocked) ? saved.unlocked : phase === 1 && step === length ? 1 : 0;

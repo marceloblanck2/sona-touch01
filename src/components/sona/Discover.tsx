@@ -53,7 +53,7 @@ export const DiscoverMenu: React.FC<{ lang: Lang; onStart: (phase: Phase) => voi
       {open && (
         <div className="absolute right-0 z-50 mt-1 w-64 rounded-lg border border-border p-1" style={{ background: 'hsl(220 15% 10%)' }}>
           {t.phases.map((name, i) => {
-            const ready = i < 2;
+            const ready = i < 3;
             return (
               <button key={name} type="button" disabled={!ready} className={`${item} ${ready ? 'text-foreground' : 'text-muted-foreground/60'}`} onClick={choose(() => onStart((i + 1) as Phase))}>
                 {i + 1}. {name}{ready ? '' : ` (${t.soon})`}
