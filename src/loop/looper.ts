@@ -378,6 +378,7 @@ export class Looper {
   undoEdit(): void {
     const before = this.history.pop();
     if (!before || !this.take) return;
+    if (before.bars !== this.take.bars) { this.region = null; this.pending = null; }
     this.take = before;
     this.applyLevels();
     this.resync();
@@ -388,6 +389,61 @@ export class Looper {
     if (!take?.lines[line] || this.dub !== 'off') return;
     this.history.push(take);
     this.take = { ...take, lines: take.lines.map((l, i) => (i === line ? { ...l, events: change(l.events) } : l)) };
+    this.resync();
+  }
+
+  // the strokes that sound starting inside a bar (on the grid, when Quantize is on)
+  private strokesIn(line: Line, bar: number): Set<number> {
+    const length = this.take!.length / this.take!.bars;
+    return new Set(this.playedEvents(line)
+      .filter((e) => e.type === 'down' && e.t >= bar * length - 1e-6 && e.t < (bar + 1) * length - 1e-6)
+      .map((e) => e.id));
+  }
+
+  /** Writes one bar over another: in one line, or in all of them when `line` is null. */
+  copyBar(from: number, to: number, line: number | null): void {
+    const take = this.take;
+    if (!take || this.dub !== 'off' || from === to || from < 0 || to < 0 || from >= take.bars || to >= take.bars) return;
+    const shift = ((to - from) * take.length) / take.bars;
+    this.changeLines(line, (l) => {
+      const source = this.strokesIn(l, from);
+      const old = this.strokesIn(l, to);
+      const played = this.playedEvents(l);
+      let id = Math.max(0, ...l.events.map((e) => e.id));
+      const copies: LoopEvent[] = [];
+      source.forEach((stroke) => {
+        const raw = l.events.filter((e) => e.id === stroke);
+        // a touch just before the first beat that the grid sent to the start of the loop
+        const wrap = raw[0].t - played.find((e) => e.id === stroke)!.t > take.length / 2 ? take.length : 0;
+        id++;
+        raw.forEach((e) => copies.push({ ...e, id, t: Math.max(0, Math.min(take.length, e.t - wrap + shift)) }));
+      });
+      return [...l.events.filter((e) => !old.has(e.id)), ...copies].sort((a, b) => a.t - b.t);
+    });
+  }
+
+  /** Empties one bar of a line. */
+  clearBar(bar: number, line: number): void {
+    if (!this.take || this.dub !== 'off') return;
+    this.changeLines(line, (l) => {
+      const gone = this.strokesIn(l, bar);
+      return l.events.filter((e) => !gone.has(e.id));
+    });
+  }
+
+  private changeLines(line: number | null, change: (l: Line) => LoopEvent[]): void {
+    const take = this.take!;
+    let changed = false;
+    const lines = take.lines.map((l, i) => {
+      if (line !== null && i !== line) return l;
+      const events = change(l);
+      if (events.length === l.events.length && events.every((e, n) => e === l.events[n])) return l;
+      changed = true;
+      return { ...l, events };
+    });
+    if (!changed) return;
+    this.history.push(take);
+    this.take = { ...take, lines };
     this.resync();
   }
 
@@ -429,9 +485,9 @@ export class Looper {
     if (this.dub !== 'off') this.cancelDub();
     else if (this.take.lines.length > 1) {
       this.silence(this.take.lines.length - 1);
+      this.history.push(this.take);
       this.take = { ...this.take, lines: this.take.lines.slice(0, -1) };
       this.applyLevels();
-      this.history = [];
     }
   }
 
@@ -769,8 +825,8 @@ export class Looper {
     else if (this.dub === 'recording') {
       const events = this.closeLine(this.dubEvents, length);
       if (events && this.dubSound) {
+        this.history.push(this.take!); // Undo takes the new line away
         this.take = { ...this.take!, lines: [...this.take!.lines, { events, sound: this.dubSound }] };
-        this.history = [];
       }
       this.cancelDub();
     }

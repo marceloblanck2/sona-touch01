@@ -128,6 +128,27 @@ describe('looper', () => {
     expect([looper.getBars(), notes()]).toEqual([4, 2]);
   });
 
+  it('copies a bar over another, in one line or in all, and empties one, with Undo', () => {
+    const { looper, at } = setup();
+    looper.press();
+    at(3); looper.record('down', 1, 0.2, 0.2); at(3.2); looper.record('up', 1); // bar 1
+    at(9); looper.record('down', 1, 0.8, 0.8); at(9.2); looper.record('up', 1); // bar 4
+    at(13.5);
+    const xs = () => looper.getEvents().filter((e) => e.type === 'down').map((e) => [Math.floor(e.t / 2), e.x]);
+    const before = xs();
+    expect(before.map((n) => n[1])).toEqual([0.2, 0.8]);
+    looper.copyBar(before[0][0], before[1][0], 0);
+    expect(xs()).toEqual([before[0], [before[1][0], 0.2]]);
+    looper.copyBar(before[0][0], 2, null);
+    expect(xs()).toHaveLength(3);
+    expect(new Set(looper.getEvents().map((e) => e.id)).size).toBe(3);
+    looper.clearBar(2, 0);
+    expect(xs()).toHaveLength(2);
+    looper.undoEdit(); looper.undoEdit(); looper.undoEdit();
+    expect(xs()).toEqual(before);
+    expect(looper.canUndoEdit).toBe(false);
+  });
+
   it('stops by itself after the bars chosen and lifts a finger still down', () => {
     const { looper, log, at } = setup();
     for (let i = 0; i < 4; i++) looper.changeBars(1);

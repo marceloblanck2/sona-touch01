@@ -5,6 +5,7 @@ import { Circle, Check, Square, Play, Trash2, Undo2, Minus, Plus, X, Pencil } fr
 import { Looper, BPM, METERS, MAX_BARS, MAX_LINES, Meter, LoopEvent } from '../../loop/looper';
 import { HSLColor } from '../../utils/colorUtils';
 import type { ComposeStep } from '../../levels/levels';
+import { LoopGrid } from './LoopGrid';
 
 type Part = 'tempo' | 'loop' | 'clear' | 'quantize' | 'edit' | 'addline' | 'removeline' | 'volume';
 /** In the guide, only what the step under way is about. */
@@ -132,6 +133,7 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
   const lines = Math.max(1, looper.lineCount + (looper.dub !== 'off' ? 1 : 0));
   const show = (part: Part) => !guide || GUIDE_PARTS[guide].includes(part);
   if (guide === 'sound') return null;
+  const grid = !guide && looper.lineCount > 0; // outside the guide, a recorded loop is edited in blocks
   return (
     <div className="sona-panel p-3 space-y-3">
       {/* tempo first: it is chosen before recording */}
@@ -166,22 +168,23 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
             <Plus size={14} /> {tr('Line {n}', { n: looper.lineCount + 1 })}
           </button>
         )}
-        {show('removeline') && (looper.lineCount > 1 || looper.dub !== 'off') && (
+        {show('removeline') && (looper.dub !== 'off' || (!grid && looper.lineCount > 1)) && (
           <button type="button" className={box} style={looper.dub === 'recording' ? recordingStyle : plain} onClick={() => looper.removeLine()}>
             <X size={14} />
             {looper.dub === 'armed' ? tr('Line {n} in {beats}', { n: looper.lineCount + 1, beats: looper.beatsToRestart() }) : looper.dub === 'recording' ? tr('Recording line {n}', { n: looper.lineCount + 1 }) : tr('Line {n}', { n: looper.lineCount })}
           </button>
         )}
-        {!guide && looper.canUndo && (
+        {/* Undo is always there: a step back each time, down to the empty loop, and back again */}
+        {!guide && (looper.canUndo ? (
           <button type="button" className={box} style={plain} onClick={() => looper.undo()}>
+            <Undo2 size={14} /> {tr('Bring back')}
+          </button>
+        ) : (
+          <button type="button" className={box} style={plain} disabled={!looper.lineCount || looper.dub !== 'off'}
+            onClick={() => (looper.canUndoEdit ? looper.undoEdit() : looper.clear())}>
             <Undo2 size={14} /> {tr('Undo')}
           </button>
-        )}
-        {!guide && looper.canUndoEdit && looper.dub === 'off' && (
-          <button type="button" className={box} style={plain} onClick={() => looper.undoEdit()}>
-            <Undo2 size={14} /> {tr('Undo')}
-          </button>
-        )}
+        ))}
         {!guide && <div className="flex items-center gap-1 text-sm text-muted-foreground">
             <button type="button" aria-label={tr('Remove a bar')} className={box} style={plain} disabled={!looper.canChangeBars || bars <= 1} onClick={() => looper.changeBars(-1)}>
               <Minus size={14} />
@@ -192,24 +195,9 @@ export const LoopPanel: React.FC<{ looper: Looper; onPress: () => void; onEdit: 
             </button>
           </div>}
       </div>
-      {!guide && (looper.state === 'playing' || looper.state === 'stopped') && bars > 1 && (
-        <div className="flex gap-1" role="group" aria-label={tr('Bars that repeat')}>
-          {Array.from({ length: bars }, (_, i) => {
-            const on = !region || (i >= region.from && i <= region.to);
-            return (
-              <button key={i} type="button" className={`${box} flex-1 !px-0`} aria-pressed={!!region && on}
-                style={region && on ? { borderColor: `hsl(${color.h} ${color.s}% ${color.l}% / 0.45)`, background: `hsl(${color.h} ${color.s}% ${color.l}% / 0.2)`, color: ink } : plain}
-                disabled={looper.dub !== 'off'}
-                onClick={() => looper.selectBar(i)}>
-                {i + 1}
-              </button>
-            );
-          })}
-          <button type="button" className={box} style={plain} disabled={!region} onClick={() => looper.selectBar(null)}>{tr('All')}</button>
-        </div>
-      )}
       {/* + Line needs the timbres on screen too: the drawing gives its place on small phones */}
-      {guide !== 'line' && Array.from({ length: lines }, (_, line) => (
+      {grid && <LoopGrid looper={looper} strokes={strokes} colorOf={(line) => lineColor(line, ink)} ink={ink} />}
+      {!grid && guide !== 'line' && Array.from({ length: lines }, (_, line) => (
       <div key={line} className="flex items-center gap-2">
       <svg viewBox="0 0 100 60" preserveAspectRatio="none" className={`flex-1 min-w-0 rounded-md ${lines > 2 ? 'h-10' : lines > 1 ? 'h-14' : 'h-20'}`} style={{ background: 'hsl(220 18% 9%)' }} aria-label={tr('Loop line {n}', { n: line + 1 })}>
         {Array.from({ length: beats - 1 }, (_, i) => (
